@@ -10,7 +10,6 @@ Every limit and every amount is encrypted onchain. Your agent pays inside your r
 ![Privacy](https://img.shields.io/badge/privacy-Zama%20FHE-1f1f1f)
 ![Tests](https://img.shields.io/badge/contract%20tests-35%20passing-6db597)
 
-Built with [Arc Studio](https://studio.arc.io)
 
 </div>
 
