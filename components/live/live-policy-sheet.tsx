@@ -1,104 +1,189 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
-import { Loader2, Lock, X } from "lucide-react";
+import { useState } from "react";
+import { Loader2, Lock, Plus, X } from "lucide-react";
 import { isAddress, parseUnits, type Address } from "viem";
+import { AmountInput } from "@/components/ui/amount-input";
 import { button } from "@/components/ui/button";
+import { Sheet } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
-import { MAX_AMOUNT, NO_THRESHOLD, TOKENS } from "@/lib/veil/config";
 import type { PolicyInput } from "@/lib/veil/actions";
+import { MAX_AMOUNT, NO_THRESHOLD, TOKENS } from "@/lib/veil/config";
 import type { LivePolicy } from "@/lib/veil/reads";
+import { shortAddress } from "@/lib/wallet";
 
 export const CATEGORIES = ["Employees", "Contractors", "Agents", "Other"] as const;
-const input = "field mt-2";
 
-function Field({ label, hint, error, children }: { label: string; hint?: string; error?: string; children: React.ReactNode }) {
-  return (
-    <label className="block text-sm">
-      {label}{children}
-      {hint && !error && <span className="mt-1.5 block text-xs text-muted-foreground">{hint}</span>}
-      {error && <span role="alert" className="mt-1.5 block text-xs text-warning">{error}</span>}
-    </label>
-  );
-}
+const TEMPLATES = [
+  { id: "salary", name: "Salaries", category: 0, daily: "10000", weekly: "25000", threshold: "5000" },
+  { id: "contractors", name: "Contractors", category: 1, daily: "5000", weekly: "15000", threshold: "2500" },
+  { id: "agents", name: "Agent services", category: 2, daily: "500", weekly: "2500", threshold: "250" },
+  { id: "custom", name: "Custom", category: 3, daily: "", weekly: "", threshold: "" },
+] as const;
 
 const toUnits = (s: string): bigint | undefined => {
   try { const v = parseUnits(s.trim(), TOKENS.decimals); return v > 0n && v <= MAX_AMOUNT ? v : undefined; } catch { return undefined; }
 };
+const usd = (s: string) => `$${Number(s).toLocaleString()}`;
 
-type Props = { policy?: LivePolicy; busy: boolean; onClose: () => void; onSave: (p: PolicyInput) => void };
+function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <section className="mt-7 first:mt-0">
+      <h3 className="text-sm font-medium">{title}</h3>
+      {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
+      <div className="mt-3">{children}</div>
+    </section>
+  );
+}
 
-export function LivePolicySheet({ policy, busy, onClose, onSave }: Props) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => { if (!ref.current?.open) ref.current?.showModal(); }, []);
-  const [f, setF] = useState({ label: policy?.label ?? "", category: policy?.category ?? 0, recipients: "", daily: "", weekly: "", threshold: "" });
-  const [tried, setTried] = useState(false);
-  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+function RecipientsInput({ value, onChange, me }: { value: string[]; onChange: (v: string[]) => void; me?: Address }) {
+  const [draft, setDraft] = useState("");
+  const [bad, setBad] = useState("");
 
-  const daily = toUnits(f.daily), weekly = toUnits(f.weekly), threshold = f.threshold.trim() ? toUnits(f.threshold) : NO_THRESHOLD;
-  const list = f.recipients.split(/[\s,]+/).filter(Boolean);
-  const errors = {
-    label: f.label.trim() && f.label.trim().length <= 64 ? "" : "Give this policy a name (up to 64 characters).",
-    daily: daily ? "" : "Enter a daily limit above $0.",
-    weekly: weekly && daily && weekly >= daily ? "" : "Weekly limit must be at least the daily limit.",
-    threshold: threshold && (threshold === NO_THRESHOLD || (daily && threshold < daily)) ? "" : "Leave empty, or set it above $0 and below the daily limit.",
-    recipients: policy || (list.length > 0 && list.length <= 50 && list.every((a) => isAddress(a))) ? "" : "Add 1 to 50 valid wallet addresses.",
-  };
-  const err = (k: keyof typeof errors) => (tried ? errors[k] : "");
-
-  function submit(e: React.FormEvent) {
-    e.preventDefault();
-    setTried(true);
-    if (Object.values(errors).some(Boolean) || !daily || !weekly || !threshold) return;
-    onSave({ label: f.label.trim(), category: f.category, recipients: list as Address[], daily, weekly, threshold });
+  function take(raw: string) {
+    const tokens = raw.split(/[\s,;]+/).filter(Boolean);
+    const next = [...value];
+    const rejected: string[] = [];
+    for (const t of tokens) {
+      if (!isAddress(t)) rejected.push(t);
+      else if (!next.some((x) => x.toLowerCase() === t.toLowerCase())) next.push(t);
+    }
+    onChange(next.slice(0, 50));
+    setDraft(rejected.join(" "));
+    setBad(rejected.length ? "That doesn't look like a wallet address." : "");
   }
 
   return (
-    <dialog ref={ref} onClose={onClose} aria-labelledby="live-sheet-title"
-      className="sheet fixed inset-x-0 bottom-0 top-auto m-0 h-[92dvh] max-h-none w-full max-w-none rounded-t-3xl border-t border-border bg-card text-foreground backdrop:bg-black/60 backdrop:backdrop-blur-sm md:inset-y-0 md:left-auto md:right-0 md:h-dvh md:max-w-md md:rounded-none md:border-l md:border-t-0">
-      <div className="flex h-full flex-col">
-        <header className="flex items-center justify-between border-b border-border px-6 py-5">
-          <h2 id="live-sheet-title" className="text-lg font-medium">{policy ? "Update limits" : "Create encrypted policy"}</h2>
-          <button type="button" aria-label="Close" onClick={onClose} className="grid size-10 place-items-center rounded-lg hover:bg-muted"><X className="size-4" /></button>
-        </header>
-        <form onSubmit={submit} noValidate className="flex min-h-0 flex-1 flex-col">
-          <div className="flex-1 space-y-5 overflow-y-auto p-6">
-            <p className="flex gap-2.5 rounded-xl bg-primary/10 p-3 text-xs leading-relaxed text-ring">
-              <Lock className="mt-0.5 size-3.5 shrink-0" />Limits are encrypted in your browser before they leave it. Only your wallet can decrypt them.
-            </p>
-            <Field label="Name" hint="The name and group are public onchain." error={err("label")}>
-              <input className={input} value={f.label} onChange={set("label")} placeholder="Design contractors" maxLength={64} />
-            </Field>
-            <fieldset>
-              <legend className="text-sm">Group</legend>
-              <div className="mt-2 grid grid-cols-2 gap-2">
-                {CATEGORIES.map((c, i) => (
-                  <button type="button" key={c} aria-pressed={f.category === i} onClick={() => setF({ ...f, category: i })}
-                    className={cn("min-h-11 rounded-xl border px-3 text-sm transition", f.category === i ? "border-primary bg-primary/10" : "border-border text-muted-foreground hover:bg-muted")}>{c}</button>
-                ))}
-              </div>
-            </fieldset>
-            {!policy && (
-              <Field label="Who can be paid, one address per line" hint="Recipient addresses are public. Their amounts are not." error={err("recipients")}>
-                <textarea rows={3} className={cn(input, "font-mono text-xs")} value={f.recipients} onChange={set("recipients")} placeholder="0x…" />
-              </Field>
-            )}
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Daily limit (USDC)" error={err("daily")}><input type="number" min="0" step="any" inputMode="decimal" className={input} value={f.daily} onChange={set("daily")} /></Field>
-              <Field label="Weekly limit (USDC)" error={err("weekly")}><input type="number" min="0" step="any" inputMode="decimal" className={input} value={f.weekly} onChange={set("weekly")} /></Field>
-            </div>
-            <Field label="Ask me to approve above (optional)" error={err("threshold")}>
-              <input type="number" min="0" step="any" inputMode="decimal" className={input} value={f.threshold} onChange={set("threshold")} />
-            </Field>
-            {policy && <p className="text-xs text-muted-foreground">Limits are encrypted, so existing values can’t be prefilled. Enter the new ones. Spend so far is kept.</p>}
-          </div>
-          <footer className="flex justify-end gap-3 border-t border-border p-4 pb-safe">
-            <button type="button" onClick={onClose} className={button("ghost")}>Cancel</button>
-            <button className={button("primary")} disabled={busy}>
-              {busy && <Loader2 className="size-4 animate-spin" />}{busy ? "Encrypting and sending" : policy ? "Save limits" : "Create policy"}
-            </button>
-          </footer>
-        </form>
+    <div>
+      <div className="flex gap-2">
+        <input
+          className="field font-mono text-xs" placeholder="Paste one or more 0x… addresses" value={draft} aria-label="Recipient address"
+          onChange={(e) => { setDraft(e.target.value); setBad(""); }}
+          onPaste={(e) => { e.preventDefault(); take(draft + " " + e.clipboardData.getData("text")); }}
+          onKeyDown={(e) => { if (e.key === "Enter" || e.key === ",") { e.preventDefault(); take(draft); } }}
+          onBlur={() => draft.trim() && take(draft)}
+        />
+        <button type="button" className={button("secondary", "px-3")} onClick={() => take(draft)} aria-label="Add address" disabled={!draft.trim()}><Plus className="size-4" /></button>
       </div>
-    </dialog>
+      {bad && <p role="alert" className="mt-2 text-xs text-warning">{bad}</p>}
+      <ul className="mt-3 flex flex-wrap gap-2">
+        {value.map((a) => (
+          <li key={a} className="inline-flex items-center gap-1.5 rounded-full bg-muted py-1 pl-3 pr-1.5 font-mono text-xs">
+            {shortAddress(a)}{me && a.toLowerCase() === me.toLowerCase() && <span className="font-sans text-[10px] text-ring">you</span>}
+            <button type="button" aria-label={`Remove ${a}`} onClick={() => onChange(value.filter((x) => x !== a))} className="grid size-6 place-items-center rounded-full hover:bg-background"><X className="size-3" /></button>
+          </li>
+        ))}
+      </ul>
+      {me && !value.some((a) => a.toLowerCase() === me.toLowerCase()) && (
+        <button type="button" onClick={() => take(me)} className="mt-3 text-xs text-ring hover:underline">Add my wallet for testing</button>
+      )}
+    </div>
+  );
+}
+
+type Props = { policy?: LivePolicy; busy: boolean; me?: Address; onClose: () => void; onSave: (p: PolicyInput) => void };
+
+export function LivePolicySheet({ policy, busy, me, onClose, onSave }: Props) {
+  const editing = !!policy;
+  const [tpl, setTpl] = useState<string>(editing ? "custom" : "salary");
+  const first = TEMPLATES[0];
+  const [label, setLabel] = useState(policy?.label ?? first.name);
+  const [category, setCategory] = useState<number>(policy?.category ?? first.category);
+  const [daily, setDaily] = useState<string>(editing ? "" : first.daily);
+  const [weekly, setWeekly] = useState<string>(editing ? "" : first.weekly);
+  const [approval, setApproval] = useState(true);
+  const [threshold, setThreshold] = useState<string>(editing ? "" : first.threshold);
+  const [recipients, setRecipients] = useState<string[]>([]);
+  const [tried, setTried] = useState(false);
+
+  function pick(id: string) {
+    const t = TEMPLATES.find((x) => x.id === id)!;
+    setTpl(id); setCategory(t.category); setDaily(t.daily); setWeekly(t.weekly); setThreshold(t.threshold); setApproval(true);
+    if (id !== "custom") setLabel(t.name);
+  }
+
+  const d = toUnits(daily), w = toUnits(weekly), th = approval ? toUnits(threshold) : NO_THRESHOLD;
+  const errors = {
+    label: label.trim() && label.trim().length <= 64 ? "" : "Give this policy a name.",
+    daily: d ? "" : "Enter a daily limit above $0.",
+    weekly: w && d && w >= d ? "" : "The weekly limit must be at least the daily limit.",
+    threshold: !approval || (th && d && th <= d) ? "" : "Set an amount above $0, at or below the daily limit.",
+    recipients: editing || recipients.length > 0 ? "" : "Add at least one recipient.",
+  };
+  const valid = !Object.values(errors).some(Boolean);
+
+  function submit() {
+    setTried(true);
+    if (!valid || !d || !w || !th) return;
+    onSave({ label: label.trim(), category, recipients: recipients as Address[], daily: d, weekly: w, threshold: th });
+  }
+
+  return (
+    <Sheet
+      title={editing ? "Update limits" : "New policy"}
+      subtitle={editing ? "Enter the new limits. Spend so far is kept." : "Pick a starting point. You can change everything."}
+      onClose={onClose}
+      footer={
+        <div className="space-y-3 pb-1">
+          {valid && d && w && (
+            <p className="rounded-xl bg-muted/60 p-3 text-xs leading-relaxed text-muted-foreground">
+              Your agent can pay up to <b className="font-medium text-foreground">{usd(daily)}</b> a day and <b className="font-medium text-foreground">{usd(weekly)}</b> a week
+              {approval && threshold ? <>. Anything above <b className="font-medium text-foreground">{usd(threshold)}</b> waits for your approval.</> : ", with no approval step."}
+            </p>
+          )}
+          <button className={button("primary", "w-full py-3")} disabled={busy} onClick={submit}>
+            {busy ? <Loader2 className="size-4 animate-spin" /> : <Lock className="size-4" />}{busy ? "Encrypting and sending" : editing ? "Encrypt and save" : "Encrypt and create"}
+          </button>
+        </div>
+      }
+    >
+      {!editing && (
+        <Section title="Start from">
+          <div className="grid grid-cols-2 gap-2">
+            {TEMPLATES.map((t) => (
+              <button key={t.id} type="button" aria-pressed={tpl === t.id} onClick={() => pick(t.id)}
+                className={cn("min-h-12 rounded-2xl border px-3 text-left text-sm transition", tpl === t.id ? "border-primary bg-primary/10" : "border-border text-muted-foreground hover:border-border-strong hover:text-foreground")}>
+                {t.name}
+              </button>
+            ))}
+          </div>
+        </Section>
+      )}
+
+      <Section title="Name" hint="The name and group are public onchain.">
+        <input className="field" value={label} maxLength={64} onChange={(e) => setLabel(e.target.value)} aria-label="Policy name" />
+        {tried && errors.label && <p role="alert" className="mt-2 text-xs text-warning">{errors.label}</p>}
+        <div className="mt-3 flex flex-wrap gap-2">
+          {CATEGORIES.map((c, i) => (
+            <button key={c} type="button" aria-pressed={category === i} onClick={() => setCategory(i)}
+              className={cn("min-h-9 rounded-full border px-3.5 text-xs transition", category === i ? "border-primary bg-primary/15" : "border-border text-muted-foreground hover:text-foreground")}>{c}</button>
+          ))}
+        </div>
+      </Section>
+
+      <Section title="Limits" hint="Encrypted in your browser before they leave it. Only your wallet can read them.">
+        <div className="space-y-5">
+          <AmountInput label="Per day" value={daily} onChange={setDaily} chips={["500", "1000", "5000", "10000"]} error={tried ? errors.daily : ""} />
+          <AmountInput label="Per week" value={weekly} onChange={setWeekly} chips={["2500", "5000", "15000", "25000"]} error={tried ? errors.weekly : ""} />
+        </div>
+      </Section>
+
+      <Section title="Approval">
+        <label className="flex min-h-12 cursor-pointer items-center justify-between gap-4 rounded-2xl border border-border px-4 py-3">
+          <span className="text-sm">Ask me before large payments</span>
+          <button type="button" role="switch" aria-checked={approval} aria-label="Ask me before large payments" onClick={() => setApproval(!approval)}
+            className={cn("h-7 w-12 shrink-0 rounded-full p-0.5 transition-colors", approval ? "bg-primary" : "bg-muted")}>
+            <span className={cn("block size-6 rounded-full bg-foreground transition-transform", approval && "translate-x-5")} />
+          </button>
+        </label>
+        {approval && <div className="mt-4"><AmountInput label="Approve payments above" value={threshold} onChange={setThreshold} chips={["250", "1000", "2500", "5000"]} error={tried ? errors.threshold : ""} /></div>}
+      </Section>
+
+      {!editing && (
+        <Section title="Who can be paid" hint="Recipient addresses are public. Their amounts are not.">
+          <RecipientsInput value={recipients} onChange={setRecipients} me={me} />
+          {tried && errors.recipients && <p role="alert" className="mt-2 text-xs text-warning">{errors.recipients}</p>}
+        </Section>
+      )}
+    </Sheet>
   );
 }

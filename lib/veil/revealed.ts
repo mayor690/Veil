@@ -1,6 +1,7 @@
 "use client";
 import { useSyncExternalStore } from "react";
 import type { Address } from "viem";
+import { setStage } from "./stage";
 import { decryptValues, type Ref } from "./zama";
 
 /**
@@ -23,7 +24,12 @@ export function hideAll() {
 export async function reveal(user: Address, refs: Ref[]): Promise<void> {
   const todo = refs.filter((r) => !(r.handle in snapshot));
   if (!todo.length) return;
-  const clear = await decryptValues(user, todo);
-  snapshot = { ...snapshot, ...clear };
-  emit();
+  setStage("decrypting");
+  try {
+    const clear = await decryptValues(user, todo);
+    snapshot = { ...snapshot, ...clear };
+    emit();
+  } finally {
+    setStage(null);
+  }
 }

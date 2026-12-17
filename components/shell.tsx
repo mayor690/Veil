@@ -2,19 +2,30 @@
 import { button } from "@/components/ui/button";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { MotionConfig } from "framer-motion";
-import { Activity, Eye, EyeOff, LayoutGrid, Send, Settings, ShieldCheck } from "lucide-react";
+import { LayoutGroup, MotionConfig, motion } from "framer-motion";
+import { Activity, Eye, EyeOff, LayoutGrid, Plus, Send, Settings, ShieldCheck, Wallet, type LucideIcon } from "lucide-react";
 import { useStore } from "@/lib/store";
-import { useLive } from "@/lib/veil/use-live";
 import { events, resolve } from "@/lib/activity";
+import { ACTIVE_NETWORK } from "@/lib/chains";
+import { useLive } from "@/lib/veil/use-live";
+import { useWallet } from "@/lib/use-wallet";
+import { shortAddress } from "@/lib/wallet";
 import { cn } from "@/lib/utils";
 import { ChainBadge } from "./chain-badge";
 import { Logo, Mark } from "./logo";
+import { Notifications } from "./ui/notifications";
 import { PrivacyProvider, usePrivacy } from "./privacy";
 import { WalletButton, WalletNotice } from "./wallet-button";
 
-const NAV = [["/dashboard", "Dashboard", LayoutGrid], ["/policies", "Policies", ShieldCheck], ["/payouts", "Payouts", Send], ["/activity", "Activity", Activity], ["/settings", "Agent", Settings]] as const;
-type Item = (typeof NAV)[number];
+type Item = { href: string; label: string; icon: LucideIcon };
+const DASH = { href: "/dashboard", label: "Dashboard", icon: LayoutGrid };
+const PAY = { href: "/payouts", label: "Payouts", icon: Send };
+const POLICIES = { href: "/policies", label: "Policies", icon: ShieldCheck };
+const ACTIVITY = { href: "/activity", label: "Activity", icon: Activity };
+const SETTINGS = { href: "/settings", label: "Settings", icon: Settings };
+
+const SIDE: Item[] = [DASH, PAY, POLICIES, ACTIVITY, SETTINGS];
+const TABS: Item[] = [{ ...DASH, label: "Home" }, POLICIES, PAY, ACTIVITY, SETTINGS];
 
 function usePending() {
   const [state] = useStore();
@@ -22,29 +33,33 @@ function usePending() {
   return live ? 0 : resolve(events, state?.decisions).filter((e) => e.pending).length; // sample approvals only exist in demo mode
 }
 
-function SideLink({ item: [href, label, Icon], path }: { item: Item; path: string }) {
+function SideLink({ item: { href, label, icon: Icon }, path }: { item: Item; path: string }) {
   const on = path.startsWith(href);
   const pending = usePending();
   return (
     <Link href={href} aria-current={on ? "page" : undefined}
-      className={cn("flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors", on ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground")}>
+      className={cn("relative flex min-h-10 items-center gap-3 rounded-xl px-3 text-sm transition-colors", on ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground")}>
+      {on && <span className="absolute inset-y-2 left-0 w-0.5 rounded-full bg-primary" aria-hidden />}
       <Icon className={cn("size-4", on && "text-primary")} />{label}
       {href === "/activity" && pending > 0 && <span className="ml-auto rounded-full bg-warning/15 px-2 py-0.5 text-xs text-warning tabular-nums">{pending}</span>}
     </Link>
   );
 }
 
-function TabLink({ item: [href, label, Icon], path }: { item: Item; path: string }) {
-  const on = path.startsWith(href);
-  const pending = usePending();
+function SideWallet() {
+  const w = useWallet();
+  if (!w.ready) return null;
+  if (!w.address) {
+    return <button onClick={w.connect} disabled={w.busy} className={button("secondary", "w-full")}><Wallet className="size-4" />{w.busy ? "Connecting" : "Connect wallet"}</button>;
+  }
+  const ok = w.demo || w.onNetwork;
   return (
-    <Link href={href} aria-current={on ? "page" : undefined}
-      className={cn("relative flex min-h-14 flex-1 flex-col items-center justify-center gap-1 rounded-xl text-[11px] transition-colors", on ? "text-foreground" : "text-muted-foreground active:bg-muted/60")}>
-      <span className={cn("relative grid h-7 w-12 place-items-center rounded-full transition-colors", on && "bg-primary/15")}>
-        <Icon className={cn("size-5", on && "text-primary")} />
-        {href === "/activity" && pending > 0 && <span className="absolute right-2 top-0.5 size-2 rounded-full bg-warning ring-2 ring-background" aria-label={`${pending} waiting`} />}
+    <Link href="/settings#wallet" className="block rounded-2xl border border-border bg-card/60 p-3.5 transition hover:border-border-strong">
+      <span className="flex items-center gap-2 text-sm">
+        <span className={cn("size-1.5 rounded-full", ok ? "bg-success" : "bg-warning")} />
+        <span className="font-mono text-xs">{w.demo ? "Demo wallet" : shortAddress(w.address)}</span>
       </span>
-      {label}
+      <span className="mt-1.5 block text-xs text-muted-foreground">{ok ? ACTIVE_NETWORK.short + " Testnet" : "Wrong network"}{w.balance ? ` · ${w.balance} ${ACTIVE_NETWORK.currency.symbol}` : ""}</span>
     </Link>
   );
 }
@@ -55,23 +70,61 @@ function Header() {
   const [state] = useStore();
   const paused = state?.agent.paused;
   return (
-    <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-border bg-background/80 px-4 backdrop-blur-xl md:px-10">
+    <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-border bg-background/75 px-4 backdrop-blur-xl md:px-10">
       <div className="flex min-w-0 items-center gap-3">
-        <Link href="/" aria-label="Veil home" className="md:hidden"><Mark /></Link>
-        <span className="flex items-center gap-2 text-sm text-muted-foreground">
+        <Link href="/" aria-label="Veil home" className="md:hidden"><Mark className="size-8" /></Link>
+        <span className="hidden items-center gap-2 text-sm text-muted-foreground sm:flex">
           <span className={cn("size-1.5 rounded-full", paused ? "bg-warning" : "bg-success")} />
-          <span className="truncate">Agent {paused ? "paused" : "active"}</span>
+          Agent {paused ? "paused" : "active"}
         </span>
-        <ChainBadge className="hidden sm:inline-flex" />
+        <ChainBadge className="hidden sm:inline-flex md:hidden lg:inline-flex" />
       </div>
       <div className="flex items-center gap-2">
         <WalletButton />
-        <button onClick={toggle} aria-pressed={revealed} aria-label={revealed ? "Hide values" : "Reveal values"}
-          className={button("secondary", "px-3")}>
-          <Icon className="size-4" /><span className="hidden sm:inline">{revealed ? "Hide values" : "Reveal values"}</span>
+        <button onClick={toggle} aria-pressed={revealed} aria-label={revealed ? "Hide values" : "Reveal values"} className={button("secondary", "px-3")}>
+          <Icon className="size-4" /><span className="hidden lg:inline">{revealed ? "Hide values" : "Reveal values"}</span>
         </button>
       </div>
     </header>
+  );
+}
+
+/** Floating tab bar: four destinations and a raised primary action in the middle. */
+function BottomNav({ path }: { path: string }) {
+  const pending = usePending();
+  return (
+    <nav aria-label="Main" className="pointer-events-none fixed inset-x-0 bottom-0 z-30 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:hidden">
+      <LayoutGroup id="tabs">
+        <ul className="pointer-events-auto mx-auto grid max-w-md grid-cols-5 items-end rounded-[28px] border border-border-strong bg-[#151418]/90 px-1.5 pb-1.5 pt-1.5 shadow-[0_18px_50px_-12px_rgb(0_0_0/0.8),inset_0_1px_0_rgb(255_255_255/0.06)] backdrop-blur-2xl">
+          {TABS.map(({ href, label, icon: Icon }) => {
+            const on = path.startsWith(href);
+            if (href === "/payouts") {
+              return (
+                <li key={href} className="flex justify-center">
+                  <Link href={href} aria-label="Send a payout" aria-current={on ? "page" : undefined}
+                    className="-mt-6 grid size-[58px] place-items-center rounded-full bg-gradient-to-b from-[#b3a8fa] to-[#6a59df] text-[#120d2b] shadow-[0_10px_28px_-6px_rgb(141_124_240/0.75)] ring-[5px] ring-[#151418] transition active:scale-95">
+                    <Plus className="size-7" strokeWidth={2.4} />
+                  </Link>
+                </li>
+              );
+            }
+            return (
+              <li key={href}>
+                <Link href={href} aria-current={on ? "page" : undefined}
+                  className={cn("relative flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-2xl text-[10.5px] font-medium tracking-wide transition-colors active:scale-95", on ? "text-foreground" : "text-muted-foreground")}>
+                  {on && <motion.span layoutId="tab-pill" className="absolute inset-x-1 inset-y-0.5 rounded-2xl bg-primary/[0.14]" transition={{ type: "spring", stiffness: 500, damping: 36 }} />}
+                  <span className="relative">
+                    <Icon className={cn("size-[22px]", on && "text-primary")} strokeWidth={on ? 2.2 : 1.8} />
+                    {href === "/activity" && pending > 0 && <span className="absolute -right-1 -top-0.5 size-2 rounded-full bg-warning ring-2 ring-[#151418]" aria-label={`${pending} waiting`} />}
+                  </span>
+                  <span className="relative">{label}</span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </LayoutGroup>
+    </nav>
   );
 }
 
@@ -80,15 +133,16 @@ export function Shell({ children }: { children: React.ReactNode }) {
   return (
     <MotionConfig reducedMotion="user">
       <PrivacyProvider>
-        <div className="min-h-dvh md:grid md:grid-cols-[248px_1fr]">
-          <aside className="sticky top-0 hidden h-dvh flex-col border-r border-border p-4 md:flex">
-            <Link href="/" className="block px-3 py-2"><Logo /></Link>
-            <nav aria-label="Main" className="mt-6 space-y-1 text-sm">
-              {NAV.map((n) => <SideLink key={n[0]} item={n} path={path} />)}
+        <div className="min-h-dvh md:grid md:grid-cols-[256px_1fr]">
+          <aside className="sticky top-0 hidden h-dvh flex-col gap-6 border-r border-border p-4 md:flex">
+            <Link href="/" className="block px-3 pt-2"><Logo /></Link>
+            <Link href="/payouts" className={button("primary", "w-full py-2.5")}><Plus className="size-4" />New payout</Link>
+            <nav aria-label="Main" className="space-y-1">
+              {SIDE.map((n) => <SideLink key={n.href} item={n} path={path} />)}
             </nav>
-            <div className="mt-auto rounded-2xl border border-border bg-card/60 p-4 text-xs leading-relaxed text-muted-foreground">
-              <ChainBadge long className="mb-3" />
-              Testnet only. Sample data shows until you connect a wallet and deploy the contract.
+            <div className="mt-auto space-y-3">
+              <SideWallet />
+              <p className="px-1 text-[11px] leading-relaxed text-muted-foreground">Testnet only. Sample data shows until you connect a wallet.</p>
             </div>
           </aside>
           <div className="min-w-0">
@@ -97,9 +151,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
             {children}
           </div>
         </div>
-        <nav aria-label="Main" className="pb-safe fixed inset-x-0 bottom-0 z-30 flex gap-1 border-t border-border bg-background/90 px-2 pt-1.5 backdrop-blur-xl md:hidden">
-          {NAV.map((n) => <TabLink key={n[0]} item={n} path={path} />)}
-        </nav>
+        <BottomNav path={path} />
+        <Notifications />
       </PrivacyProvider>
     </MotionConfig>
   );

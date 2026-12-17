@@ -1,4 +1,5 @@
 "use client";
+import { useState } from "react";
 import { ModeBanner } from "@/components/live/live-banner";
 import { Card } from "@/components/ui/card";
 import { Page, PageHeader } from "@/components/ui/page";
@@ -6,7 +7,9 @@ import { ACTIVE_NETWORK } from "@/lib/chains";
 import { PAYROLL_ADDRESS } from "@/lib/veil/config";
 import { useLive, usePayroll } from "@/lib/veil/use-live";
 import { AgentCard } from "./agent-card";
-import { FundCard } from "./fund-card";
+import { FundSheet } from "./fund-card";
+import { TreasuryCard } from "./treasury-card";
+import { useTokenState } from "@/lib/veil/token-state";
 import { PayCard } from "./pay-card";
 
 const Code = ({ children }: { children: string }) => (
@@ -38,18 +41,26 @@ function GoLive() {
 }
 
 function Live() {
-  const { address, snap, error, setError, busy, run, lastTx } = usePayroll();
+  const { address, snap, setError, busy, run, lastTx } = usePayroll();
+  const [funding, setFunding] = useState(false);
+  const { state: t, shielded } = useTokenState(address);
   if (!address) return null;
+  const ready = shielded && !!t?.operator;
   return (
     <>
-      {error && <p role="alert" className="mb-4 rounded-xl border border-warning/25 bg-warning/[0.06] p-3 text-sm text-warning">{error}</p>}
-      <div className="grid gap-6 lg:grid-cols-2">
-        <FundCard address={address} run={run} busy={busy} onError={setError} />
+      <div className="grid gap-6 lg:grid-cols-[1.35fr_1fr]">
+        <PayCard address={address} policies={snap?.policies ?? []} payments={snap?.payments ?? []} run={run} busy={busy} lastTx={lastTx} ready={ready || !t} onAddFunds={() => setFunding(true)} onError={setError} />
         <div className="space-y-6">
-          <PayCard address={address} policies={snap?.policies ?? []} run={run} busy={busy} lastTx={lastTx} />
-          <AgentCard address={address} paused={snap?.paused ?? false} run={run} busy={busy} />
+          <TreasuryCard address={address} onAddFunds={() => setFunding(true)} onError={setError} />
+          <details className="group rounded-2xl border border-border bg-card/40">
+            <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between px-5 text-sm marker:hidden">
+              <span>Agent access</span><span className="text-xs text-muted-foreground group-open:hidden">Optional</span>
+            </summary>
+            <div className="border-t border-border"><AgentCard address={address} paused={snap?.paused ?? false} run={run} busy={busy} bare /></div>
+          </details>
         </div>
       </div>
+      {funding && <FundSheet address={address} run={run} busy={busy} onClose={() => setFunding(false)} />}
     </>
   );
 }

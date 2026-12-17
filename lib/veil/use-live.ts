@@ -2,9 +2,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Address } from "viem";
 import { useWallet } from "@/lib/use-wallet";
+import { notify } from "@/lib/toast";
+import { explorerTx } from "./config";
 import { friendlyError, type Tx } from "./actions";
 import { PAYROLL_ADDRESS } from "./config";
 import { loadSnapshot, type LiveSnapshot } from "./reads";
+import { invalidateTokens } from "./token-state";
 
 export type LiveReason = "no-contract" | "no-wallet" | "wrong-network" | null;
 
@@ -53,15 +56,19 @@ export function usePayroll() {
   }, [live, refresh]);
 
   /** Run one transaction flow, show its progress, and refresh afterwards. Resolves true on success. */
-  const run = useCallback(async (label: string, fn: () => Promise<Tx | void>): Promise<boolean> => {
+  const run = useCallback(async (label: string, fn: () => Promise<Tx | void>, success = "Done"): Promise<boolean> => {
     setBusy(label); setError("");
     try {
       const tx = await fn();
       if (tx) setLastTx(tx);
       await refresh();
+      invalidateTokens();
+      notify({ tone: "success", title: success, ...(tx ? { href: explorerTx(tx.hash), linkLabel: "View on BscScan" } : {}) });
       return true;
     } catch (e) {
-      setError(friendlyError(e));
+      const message = friendlyError(e);
+      setError(message);
+      notify({ tone: "error", title: "That didn't go through", body: message });
       return false;
     } finally {
       setBusy("");

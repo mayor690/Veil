@@ -1,15 +1,18 @@
 "use client";
-import { useState } from "react";
-import { Loader2, Pause, Pencil, Play, Plus, ShieldCheck, UserPlus, X } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { Loader2, Pause, Pencil, Play, Plus, Send, ShieldCheck, UserPlus, X } from "lucide-react";
 import { isAddress, type Address } from "viem";
 import { Badge } from "@/components/ui/badge";
 import { button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState, PageHeader } from "@/components/ui/page";
 import * as act from "@/lib/veil/actions";
-import { explorerTx, PAYROLL_ADDRESS } from "@/lib/veil/config";
+import { PAYROLL_ADDRESS } from "@/lib/veil/config";
 import type { LivePolicy } from "@/lib/veil/reads";
+import { useRevealed } from "@/lib/veil/revealed";
 import { usePayroll } from "@/lib/veil/use-live";
+import { cn } from "@/lib/utils";
 import { shortAddress } from "@/lib/wallet";
 import { ModeBanner } from "./live-banner";
 import { CATEGORIES, LivePolicySheet } from "./live-policy-sheet";
@@ -17,98 +20,118 @@ import { RevealButton, Secret } from "./secret";
 
 type Ctx = { address: Address; run: ReturnType<typeof usePayroll>["run"]; busy: string; window: { day: number; week: number }; onError: (m: string) => void };
 
-function AddRecipient({ policy, ctx }: { policy: LivePolicy; ctx: Ctx }) {
+function Manage({ policy, ctx }: { policy: LivePolicy; ctx: Ctx }) {
   const [value, setValue] = useState("");
-  const ok = isAddress(value);
+  const [audit, setAudit] = useState("");
+  const [mode, setMode] = useState<"recipients" | "audit">("recipients");
   return (
-    <form className="mt-3 flex gap-2" onSubmit={async (e) => { e.preventDefault(); if (ok && (await ctx.run(`rec-${policy.id}`, () => act.setRecipient(ctx.address, policy.id, value, true)))) setValue(""); }}>
-      <input className="field font-mono text-xs" placeholder="Add recipient 0x…" value={value} onChange={(e) => setValue(e.target.value)} aria-label="Recipient address" />
-      <button className={button("secondary", "px-3")} disabled={!ok || !!ctx.busy} aria-label="Add recipient">
-        {ctx.busy === `rec-${policy.id}` ? <Loader2 className="size-4 animate-spin" /> : <UserPlus className="size-4" />}
-      </button>
-    </form>
-  );
-}
-
-function Audit({ policy, ctx }: { policy: LivePolicy; ctx: Ctx }) {
-  const [open, setOpen] = useState(false);
-  const [value, setValue] = useState("");
-  if (!open) return <button className={button("ghost", "px-3 py-1.5")} onClick={() => setOpen(true)}>Share with auditor</button>;
-  return (
-    <form className="w-full space-y-2" onSubmit={async (e) => { e.preventDefault(); if (await ctx.run(`audit-${policy.id}`, () => act.grantPolicyAudit(ctx.address, policy.id, value))) { setOpen(false); setValue(""); } }}>
-      <p className="text-xs text-muted-foreground">This address can decrypt this policy’s current limits and spend. You can’t take that access back.</p>
-      <div className="flex gap-2">
-        <input className="field font-mono text-xs" placeholder="Auditor address 0x…" value={value} onChange={(e) => setValue(e.target.value)} aria-label="Auditor address" />
-        <button className={button("primary", "px-3")} disabled={!isAddress(value) || !!ctx.busy}>Share</button>
-        <button type="button" className={button("ghost", "px-3")} onClick={() => setOpen(false)} aria-label="Cancel"><X className="size-4" /></button>
+    <div className="mt-4 space-y-4 rounded-2xl bg-muted/40 p-4">
+      <div className="flex gap-1 rounded-xl bg-background/60 p-1 text-xs">
+        {(["recipients", "audit"] as const).map((m) => (
+          <button key={m} onClick={() => setMode(m)} aria-pressed={mode === m} className={cn("min-h-9 flex-1 rounded-lg transition", mode === m ? "bg-muted text-foreground" : "text-muted-foreground")}>{m === "recipients" ? "Recipients" : "Share with auditor"}</button>
+        ))}
       </div>
-    </form>
+      {mode === "recipients" ? (
+        <>
+          <ul className="flex flex-wrap gap-2">
+            {policy.recipients.map((r) => (
+              <li key={r} className="inline-flex items-center gap-1.5 rounded-full bg-background py-1 pl-3 pr-1.5 font-mono text-xs">
+                {shortAddress(r)}
+                <button aria-label={`Remove ${r}`} className="grid size-6 place-items-center rounded-full hover:bg-muted" disabled={!!ctx.busy} onClick={() => ctx.run(`rec-${policy.id}`, () => act.setRecipient(ctx.address, policy.id, r, false), "Recipient removed")}><X className="size-3" /></button>
+              </li>
+            ))}
+            {!policy.recipients.length && <li className="text-xs text-warning">No recipients. Nobody can be paid.</li>}
+          </ul>
+          <form className="flex gap-2" onSubmit={async (e) => { e.preventDefault(); if (isAddress(value) && (await ctx.run(`rec-${policy.id}`, () => act.setRecipient(ctx.address, policy.id, value, true), "Recipient added"))) setValue(""); }}>
+            <input className="field font-mono text-xs" placeholder="Add recipient 0x…" value={value} onChange={(e) => setValue(e.target.value.trim())} aria-label="Recipient address" />
+            <button className={button("secondary", "px-3")} disabled={!isAddress(value) || !!ctx.busy} aria-label="Add recipient">
+              {ctx.busy === `rec-${policy.id}` ? <Loader2 className="size-4 animate-spin" /> : <UserPlus className="size-4" />}
+            </button>
+          </form>
+        </>
+      ) : (
+        <form className="space-y-3" onSubmit={async (e) => { e.preventDefault(); if (await ctx.run(`audit-${policy.id}`, () => act.grantPolicyAudit(ctx.address, policy.id, audit), "Auditor can now decrypt this policy")) setAudit(""); }}>
+          <p className="text-xs leading-relaxed text-muted-foreground">This address will be able to decrypt this policy’s current limits and spend. You can’t take that access back.</p>
+          <div className="flex gap-2">
+            <input className="field font-mono text-xs" placeholder="Auditor address 0x…" value={audit} onChange={(e) => setAudit(e.target.value.trim())} aria-label="Auditor address" />
+            <button className={button("primary", "px-4")} disabled={!isAddress(audit) || !!ctx.busy}>Share</button>
+          </div>
+        </form>
+      )}
+    </div>
   );
 }
 
 function PolicyCard({ p, ctx, onEdit }: { p: LivePolicy; ctx: Ctx; onEdit: () => void }) {
+  const clear = useRevealed();
+  const [open, setOpen] = useState(false);
   const h = p.handles;
-  const stale = p.dayIndex < ctx.window.day;
-  const staleWeek = p.weekIndex < ctx.window.week;
-  const rows: [string, string, boolean?][] = [
-    ["Daily limit", h.daily], ["Weekly limit", h.weekly], ["Approval above", h.threshold, true],
-    ["Spent today", stale ? "" : h.spentDay], ["Spent this week", staleWeek ? "" : h.spentWeek],
-  ];
+  const dayStale = p.dayIndex < ctx.window.day, weekStale = p.weekIndex < ctx.window.week;
+  const spentDay = dayStale ? 0n : clear[h.spentDay], spentWeek = weekStale ? 0n : clear[h.spentWeek];
+  const daily = clear[h.daily], weekly = clear[h.weekly];
+  const pct = (spent?: bigint, limit?: bigint) => (spent === undefined || !limit ? 0 : Math.min(100, Number((spent * 100n) / limit)));
+  const used = pct(spentDay, daily);
+
   return (
     <Card className="flex flex-col p-5 md:p-6">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="truncate font-medium">{p.label}</h2>
-          <p className="mt-1 text-sm text-muted-foreground">{CATEGORIES[p.category] ?? "Other"} · {p.recipients.length} recipient{p.recipients.length === 1 ? "" : "s"}</p>
+          <h2 className="truncate text-base font-medium">{p.label}</h2>
+          <p className="mt-1 text-xs text-muted-foreground">{CATEGORIES[p.category] ?? "Other"} · {p.recipients.length} recipient{p.recipients.length === 1 ? "" : "s"}</p>
         </div>
         <Badge tone={p.active ? "success" : "neutral"}>{p.active ? "Active" : "Paused"}</Badge>
       </div>
 
-      <dl className="mt-5 space-y-2.5 text-sm">
-        {rows.map(([k, handle, off]) => (
-          <div key={k} className="flex items-center justify-between gap-3">
-            <dt className="text-muted-foreground">{k}</dt>
-            <dd className="tabular-nums">{handle ? <Secret handle={handle} maxIsOff={off} /> : <span className="text-muted-foreground">$0.00</span>}</dd>
+      <dl className="mt-5 grid grid-cols-3 gap-2 text-sm">
+        {([["Per day", h.daily], ["Per week", h.weekly], ["Approval", h.threshold]] as const).map(([k, handle]) => (
+          <div key={k} className="rounded-xl bg-muted/40 p-3">
+            <dt className="text-[11px] text-muted-foreground">{k}</dt>
+            <dd className="mt-1.5 truncate tabular-nums"><Secret handle={handle} width="4ch" maxIsOff /></dd>
           </div>
         ))}
       </dl>
-      <div className="mt-4"><RevealButton user={ctx.address} contract={PAYROLL_ADDRESS!} handles={Object.values(h)} label="Decrypt with wallet" onError={ctx.onError} /></div>
 
-      <div className="mt-5 border-t border-border pt-4">
-        <p className="text-xs text-muted-foreground">Allowed recipients (public)</p>
-        <ul className="mt-2 flex flex-wrap gap-2">
-          {p.recipients.map((r) => (
-            <li key={r} className="inline-flex items-center gap-1.5 rounded-lg bg-muted py-1 pl-2.5 pr-1 font-mono text-xs">
-              {shortAddress(r)}
-              <button aria-label={`Remove ${r}`} className="grid size-6 place-items-center rounded-md hover:bg-background" disabled={!!ctx.busy} onClick={() => ctx.run(`rec-${p.id}`, () => act.setRecipient(ctx.address, p.id, r, false))}><X className="size-3" /></button>
-            </li>
-          ))}
-          {!p.recipients.length && <li className="text-xs text-warning">No recipients. Nobody can be paid.</li>}
-        </ul>
-        <AddRecipient policy={p} ctx={ctx} />
+      {daily !== undefined && (
+        <div className="mt-4">
+          <div className="flex justify-between text-xs text-muted-foreground"><span>Spent today</span><span className="tabular-nums">{Math.round(used)}%</span></div>
+          <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted"><div className={cn("h-full rounded-full transition-all duration-500", used > 85 ? "bg-warning" : "bg-primary")} style={{ width: `${used}%` }} /></div>
+          {weekly !== undefined && spentWeek !== undefined && <p className="mt-2 text-[11px] text-muted-foreground tabular-nums">{Math.round(pct(spentWeek, weekly))}% of the weekly limit used</p>}
+        </div>
+      )}
+
+      <div className="mt-5 flex flex-wrap items-center gap-2">
+        <Link href={`/payouts?policy=${p.id}`} className={button("primary", "px-3.5 py-1.5")} aria-disabled={!p.active}><Send className="size-3.5" />Pay</Link>
+        <RevealButton user={ctx.address} contract={PAYROLL_ADDRESS!} handles={Object.values(h)} label="Decrypt" onError={ctx.onError} />
+        <button className={button("ghost", "ml-auto px-2.5 py-1.5")} aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Done" : "Manage"}</button>
       </div>
 
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
-        <button className={button("ghost", "px-3 py-1.5")} onClick={onEdit}><Pencil className="size-3.5" />Update limits</button>
-        <button className={button("ghost", "px-3 py-1.5")} disabled={!!ctx.busy} onClick={() => ctx.run(`active-${p.id}`, () => act.setPolicyActive(ctx.address, p.id, !p.active))}>
-          {ctx.busy === `active-${p.id}` ? <Loader2 className="size-3.5 animate-spin" /> : p.active ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}{p.active ? "Pause" : "Resume"}
-        </button>
-        <Audit policy={p} ctx={ctx} />
-      </div>
+      {open && (
+        <>
+          <Manage policy={p} ctx={ctx} />
+          <div className="mt-3 flex gap-2">
+            <button className={button("secondary", "flex-1 px-3 py-1.5")} onClick={onEdit}><Pencil className="size-3.5" />Update limits</button>
+            <button className={button("secondary", "flex-1 px-3 py-1.5")} disabled={!!ctx.busy} onClick={() => ctx.run(`active-${p.id}`, () => act.setPolicyActive(ctx.address, p.id, !p.active), p.active ? "Policy paused" : "Policy resumed")}>
+              {ctx.busy === `active-${p.id}` ? <Loader2 className="size-3.5 animate-spin" /> : p.active ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}{p.active ? "Pause" : "Resume"}
+            </button>
+          </div>
+        </>
+      )}
     </Card>
   );
 }
 
 export function LivePolicies() {
-  const { address, snap, loading, error, setError, busy, run, lastTx } = usePayroll();
+  const { address, snap, loading, setError, busy, run } = usePayroll();
   const [editing, setEditing] = useState<LivePolicy | "new" | null>(null);
+  useEffect(() => { if (new URLSearchParams(window.location.search).has("new")) setEditing("new"); }, []);
   if (!address) return null;
   const ctx: Ctx = { address, run, busy, window: snap?.window ?? { day: 0, week: 0 }, onError: setError };
-  const create = <button className={button("primary")} onClick={() => setEditing("new")}><Plus className="size-4" />Create policy</button>;
+  const create = <button className={button("primary", "max-sm:w-full")} onClick={() => setEditing("new")}><Plus className="size-4" />New policy</button>;
   const items = snap?.policies ?? [];
 
   async function save(input: act.PolicyInput) {
-    const ok = await run("save", () => (editing === "new" || !editing ? act.createPolicy(address!, input) : act.updatePolicy(address!, editing.id, input)));
+    const isNew = editing === "new" || !editing;
+    const ok = await run("save", () => (isNew ? act.createPolicy(address!, input) : act.updatePolicy(address!, (editing as LivePolicy).id, input)), isNew ? "Policy created" : "Limits updated");
     if (ok) setEditing(null);
   }
 
@@ -116,18 +139,16 @@ export function LivePolicies() {
     <>
       <PageHeader title="Policies" note="Encrypted limits your agent has to stay within. Only your wallet can read them.">{items.length > 0 && create}</PageHeader>
       <ModeBanner />
-      {error && <p role="alert" className="mb-4 rounded-xl border border-warning/25 bg-warning/[0.06] p-3 text-sm text-warning">{error}</p>}
-      {lastTx && <p role="status" className="mb-4 text-xs text-muted-foreground">Last transaction confirmed. <a className="text-ring hover:underline" target="_blank" rel="noopener noreferrer" href={explorerTx(lastTx.hash)}>View on BscScan</a></p>}
       {loading && !snap ? (
-        <div className="h-48 animate-pulse rounded-2xl bg-card" role="status" aria-label="Loading policies" />
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{[0, 1].map((i) => <div key={i} className="h-56 animate-pulse rounded-2xl bg-card" role="status" aria-label="Loading policies" />)}</div>
       ) : items.length ? (
-        <div className="grid gap-4 md:grid-cols-2 md:gap-6 xl:grid-cols-3">
+        <div className="grid items-start gap-4 md:grid-cols-2 md:gap-6 xl:grid-cols-3">
           {items.map((p) => <PolicyCard key={p.id} p={p} ctx={ctx} onEdit={() => setEditing(p)} />)}
         </div>
       ) : (
-        <EmptyState icon={ShieldCheck} title="Create your first encrypted policy" note="Set who can be paid and how much. The limits are encrypted before they leave your browser.">{create}</EmptyState>
+        <EmptyState icon={ShieldCheck} title="Create your first policy" note="Pick a template, set encrypted limits and add who can be paid. It takes under a minute.">{create}</EmptyState>
       )}
-      {editing && <LivePolicySheet policy={editing === "new" ? undefined : editing} busy={busy === "save"} onClose={() => setEditing(null)} onSave={save} />}
+      {editing && <LivePolicySheet policy={editing === "new" ? undefined : editing} me={address} busy={busy === "save"} onClose={() => setEditing(null)} onSave={save} />}
     </>
   );
 }

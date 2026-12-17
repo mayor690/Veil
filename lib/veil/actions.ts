@@ -2,7 +2,8 @@ import { BaseError, ContractFunctionRevertedError, isAddress, type Abi, type Add
 import { ERROR_COPY, cusdcAbi, payrollAbi, usdcAbi } from "./abi";
 import { getWalletClient, publicClient } from "./clients";
 import { PAYROLL_ADDRESS, TOKENS } from "./config";
-import { encryptUint64 } from "./zama";
+import { setStage } from "./stage";
+import { encryptUint64 as encrypt } from "./zama";
 
 export type Tx = { hash: `0x${string}` };
 
@@ -24,12 +25,24 @@ const payroll = () => {
   return PAYROLL_ADDRESS;
 };
 
+/** Encrypt in the browser, and tell the UI while it happens. */
+async function encryptUint64(values: bigint[], contract: Address, user: Address) {
+  setStage("encrypting");
+  try { return await encrypt(values, contract, user); } finally { setStage(null); }
+}
+
 async function send(account: Address, request: { address: Address; abi: Abi; functionName: string; args?: readonly unknown[] }): Promise<Tx> {
   const wallet = getWalletClient(account);
-  const hash = await wallet.writeContract({ ...request, account, chain: wallet.chain } as never);
-  const receipt = await publicClient.waitForTransactionReceipt({ hash });
-  if (receipt.status !== "success") throw new Error("The transaction failed onchain.");
-  return { hash };
+  try {
+    setStage("signing");
+    const hash = await wallet.writeContract({ ...request, account, chain: wallet.chain } as never);
+    setStage("confirming");
+    const receipt = await publicClient.waitForTransactionReceipt({ hash });
+    if (receipt.status !== "success") throw new Error("The transaction failed onchain.");
+    return { hash };
+  } finally {
+    setStage(null);
+  }
 }
 
 // ---------------------------------------------------------------- funding

@@ -1,84 +1,80 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
-import { Check, Coins, Loader2, ShieldCheck, Wallet } from "lucide-react";
+import { useState } from "react";
+import { Check, Loader2 } from "lucide-react";
 import { formatUnits, parseUnits, type Address } from "viem";
-import { RevealButton, Secret } from "@/components/live/secret";
-import { Badge } from "@/components/ui/badge";
+import { AmountInput } from "@/components/ui/amount-input";
 import { button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Sheet } from "@/components/ui/sheet";
 import * as act from "@/lib/veil/actions";
 import { TOKENS } from "@/lib/veil/config";
-import { loadTokenState, type TokenState } from "@/lib/veil/reads";
+import { useTokenState } from "@/lib/veil/token-state";
 import type { usePayroll } from "@/lib/veil/use-live";
 import { cn } from "@/lib/utils";
 
 type Run = ReturnType<typeof usePayroll>["run"];
 
-function Step({ n, done, title, children }: { n: number; done?: boolean; title: string; children: React.ReactNode }) {
+function Step({ n, title, done, current, children }: { n: number; title: string; done: boolean; current: boolean; children?: React.ReactNode }) {
   return (
-    <li className="flex gap-4">
-      <span className={cn("mt-0.5 grid size-7 shrink-0 place-items-center rounded-full text-xs", done ? "bg-success/15 text-success" : "bg-muted text-muted-foreground")}>
-        {done ? <Check className="size-3.5" /> : n}
-      </span>
-      <div className="min-w-0 flex-1">
+    <li className={cn("rounded-2xl border p-4 transition", current ? "border-primary/40 bg-primary/[0.06]" : "border-border", !current && !done && "opacity-60")}>
+      <div className="flex items-center gap-3">
+        <span className={cn("grid size-7 shrink-0 place-items-center rounded-full text-xs", done ? "bg-success/15 text-success" : current ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")}>
+          {done ? <Check className="size-3.5" /> : n}
+        </span>
         <h3 className="text-sm font-medium">{title}</h3>
-        <div className="mt-2 text-sm text-muted-foreground">{children}</div>
       </div>
+      {current && <div className="mt-3 pl-10 text-sm text-muted-foreground">{children}</div>}
     </li>
   );
 }
 
-export function FundCard({ address, run, busy, onError }: { address: Address; run: Run; busy: string; onError: (m: string) => void }) {
-  const [t, setT] = useState<TokenState>();
+/** Add funds in three guided steps. The current step is always the first one that isn't done. */
+export function FundSheet({ address, run, busy, onClose }: { address: Address; run: Run; busy: string; onClose: () => void }) {
+  const { state: t, shielded } = useTokenState(address);
   const [amount, setAmount] = useState("500");
-  const refresh = useCallback(() => loadTokenState(address).then(setT, () => undefined), [address]);
-  useEffect(() => { void refresh(); }, [refresh]);
-  const exec = async (label: string, fn: () => Promise<act.Tx>) => { await run(label, fn); await refresh(); };
 
   let units: bigint | undefined;
   try { units = amount ? parseUnits(amount, TOKENS.decimals) : undefined; } catch { units = undefined; }
   const usdc = t ? Number(formatUnits(t.usdc, TOKENS.decimals)) : 0;
-  const enough = !!units && !!t && units > 0n && units <= t.usdc;
+  const hasUsdc = usdc > 0 || shielded;
+  const authorized = !!t?.operator;
+  const current = !hasUsdc ? 1 : !shielded ? 2 : !authorized ? 3 : 0;
+  const enough = !!units && units > 0n && !!t && units <= t.usdc;
 
   return (
-    <Card className="p-5 md:p-6">
-      <div className="flex items-center gap-3">
-        <span className="grid size-10 place-items-center rounded-xl bg-primary/10"><Coins className="size-5 text-primary" strokeWidth={1.6} /></span>
-        <div><h2 className="font-medium">Fund your payroll</h2><p className="text-xs text-muted-foreground">Test tokens on BNB Chain Testnet. No real value.</p></div>
-      </div>
-      <ol className="mt-6 space-y-6">
-        <Step n={1} done={usdc > 0} title="Get test USDC">
-          <p>Public balance: <span className="tabular-nums text-foreground">{usdc.toLocaleString()} USDC</span></p>
-          <button className={button("secondary", "mt-3")} disabled={!!busy} onClick={() => exec("mint", () => act.mintTestUsdc(address, parseUnits("1000", TOKENS.decimals)))}>
-            {busy === "mint" ? <Loader2 className="size-4 animate-spin" /> : <Wallet className="size-4" />}Mint 1,000 test USDC
+    <Sheet
+      title="Add funds"
+      subtitle="Test tokens on BNB Chain Testnet. No real value."
+      onClose={onClose}
+      footer={<div className="pb-1"><button className={button(current === 0 ? "primary" : "secondary", "w-full py-3")} onClick={onClose}>{current === 0 ? "You're ready to pay" : "Close"}</button></div>}
+    >
+      <ol className="space-y-3">
+        <Step n={1} title="Get test USDC" done={hasUsdc} current={current === 1}>
+          <p>Mint free test USDC to your wallet.</p>
+          <button className={button("primary", "mt-3")} disabled={!!busy} onClick={() => run("mint", () => act.mintTestUsdc(address, parseUnits("1000", TOKENS.decimals)), "1,000 test USDC minted")}>
+            {busy === "mint" && <Loader2 className="size-4 animate-spin" />}Mint 1,000 USDC
           </button>
         </Step>
-        <Step n={2} title="Shield it into confidential USDC">
-          <p>Shielding turns public USDC into cUSDC, whose balance and transfers are encrypted.</p>
-          <div className="mt-3 flex gap-2">
-            <input className="field max-w-36" type="number" min="0" step="any" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="Amount to shield" />
-            <button className={button("primary")} disabled={!!busy || !enough} onClick={() => exec("shield", () => act.shield(address, units!))}>
-              {busy === "shield" ? <Loader2 className="size-4 animate-spin" /> : <ShieldCheck className="size-4" />}{busy === "shield" ? "Shielding" : "Shield"}
-            </button>
+        <Step n={2} title="Shield into confidential USDC" done={shielded} current={current === 2}>
+          <p>Shielding turns public USDC into cUSDC, whose balance and transfers are encrypted. You hold {usdc.toLocaleString()} public USDC.</p>
+          <div className="mt-3">
+            <AmountInput value={amount} onChange={setAmount} chips={["100", "500", "1000"]} error={units && t && !enough ? "More than your public balance." : ""} />
           </div>
-          {t && !enough && units && <p className="mt-2 text-xs text-warning">You only have {usdc.toLocaleString()} public USDC.</p>}
-          <div className="mt-4 flex flex-wrap items-center gap-3">
-            <span>Confidential balance:</span>
-            <span className="text-foreground tabular-nums">{t ? <Secret handle={t.cusdcHandle} width="7ch" /> : "…"}</span>
-            {t && <RevealButton user={address} contract={TOKENS.cusdc} handles={[t.cusdcHandle]} onError={onError} />}
-          </div>
+          <button className={button("primary", "mt-4")} disabled={!!busy || !enough} onClick={() => run("shield", () => act.shield(address, units!), "Shielded into cUSDC")}>
+            {busy === "shield" && <Loader2 className="size-4 animate-spin" />}{busy === "shield" ? "Shielding" : "Shield"}
+          </button>
         </Step>
-        <Step n={3} done={t?.operator} title="Let Veil pay from your balance">
-          <p>Veil never holds your funds. You authorize it as an operator for 30 days, and each payout moves cUSDC straight from you to the recipient.</p>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            {t?.operator && <Badge tone="success">Authorized</Badge>}
-            <button className={button(t?.operator ? "secondary" : "primary")} disabled={!!busy} onClick={() => exec("auth", () => act.authorizePayroll(address, 30))}>
-              {busy === "auth" && <Loader2 className="size-4 animate-spin" />}{t?.operator ? "Renew for 30 days" : "Authorize Veil"}
-            </button>
-            {t?.operator && <button className={button("ghost")} disabled={!!busy} onClick={() => exec("revoke", () => act.revokePayroll(address))}>Revoke</button>}
-          </div>
+        <Step n={3} title="Let Veil pay from your balance" done={authorized} current={current === 3}>
+          <p>Veil never holds your funds. You authorize it for 30 days, and each payout moves cUSDC straight from you to the recipient.</p>
+          <button className={button("primary", "mt-3")} disabled={!!busy} onClick={() => run("auth", () => act.authorizePayroll(address, 30), "Veil authorized for 30 days")}>
+            {busy === "auth" && <Loader2 className="size-4 animate-spin" />}Authorize Veil
+          </button>
         </Step>
       </ol>
-    </Card>
+      {authorized && (
+        <p className="mt-5 text-xs text-muted-foreground">
+          Authorization lasts 30 days. <button className="text-ring hover:underline" disabled={!!busy} onClick={() => run("revoke", () => act.revokePayroll(address), "Authorization removed")}>Remove it now</button>
+        </p>
+      )}
+    </Sheet>
   );
 }

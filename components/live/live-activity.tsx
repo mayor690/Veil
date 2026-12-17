@@ -1,12 +1,12 @@
 "use client";
 import { useState } from "react";
-import { Check, ExternalLink, Loader2, ReceiptText, X } from "lucide-react";
+import { Check, Loader2, ReceiptText, X } from "lucide-react";
 import { isAddress, type Address } from "viem";
 import { Badge } from "@/components/ui/badge";
 import { button } from "@/components/ui/button";
 import { EmptyState, PageHeader } from "@/components/ui/page";
 import * as act from "@/lib/veil/actions";
-import { explorerTx, PAYROLL_ADDRESS } from "@/lib/veil/config";
+import { PAYROLL_ADDRESS } from "@/lib/veil/config";
 import type { LivePayment, LivePolicy } from "@/lib/veil/reads";
 import { useRevealed } from "@/lib/veil/revealed";
 import { usePayroll } from "@/lib/veil/use-live";
@@ -31,7 +31,7 @@ function Row({ p, policy, me, busy, run, onError }: { p: LivePayment; policy?: L
   const pending = clear[p.pending];
   const canDecide = pending !== undefined && pending > 0n && !p.resolved;
   return (
-    <li className="rounded-2xl border border-border bg-card p-4 md:p-5">
+    <li className="rounded-2xl border border-border bg-card p-4 transition-colors hover:border-border-strong md:p-5">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
           <h3 className="text-sm font-medium">Payment #{p.id} · {policy?.label ?? `Policy ${p.policyId}`}</h3>
@@ -46,10 +46,10 @@ function Row({ p, policy, me, busy, run, onError }: { p: LivePayment; policy?: L
       <div className="mt-4 flex flex-wrap gap-2">
         {canDecide ? (
           <>
-            <button className={button("primary", "flex-1 px-3 py-1.5 sm:flex-none")} disabled={!!busy} onClick={() => run(`ok-${p.id}`, () => act.approvePayment(me, p.id))}>
+            <button className={button("primary", "flex-1 px-3 py-1.5 sm:flex-none")} disabled={!!busy} onClick={() => run(`ok-${p.id}`, () => act.approvePayment(me, p.id), "Payment approved")}>
               {busy === `ok-${p.id}` ? <Loader2 className="size-3.5 animate-spin" /> : <Check className="size-3.5" />}Approve
             </button>
-            <button className={button("secondary", "flex-1 px-3 py-1.5 sm:flex-none")} disabled={!!busy} onClick={() => run(`no-${p.id}`, () => act.declinePayment(me, p.id))}>
+            <button className={button("secondary", "flex-1 px-3 py-1.5 sm:flex-none")} disabled={!!busy} onClick={() => run(`no-${p.id}`, () => act.declinePayment(me, p.id), "Payment declined")}>
               {busy === `no-${p.id}` ? <Loader2 className="size-3.5 animate-spin" /> : <X className="size-3.5" />}Decline
             </button>
           </>
@@ -58,7 +58,7 @@ function Row({ p, policy, me, busy, run, onError }: { p: LivePayment; policy?: L
         {auditor === undefined ? (
           <button className={button("ghost", "px-3 py-1.5")} onClick={() => setAuditor("")}>Share with auditor</button>
         ) : (
-          <form className="flex w-full gap-2" onSubmit={async (e) => { e.preventDefault(); if (await run(`audit-${p.id}`, () => act.grantPaymentAudit(me, p.id, auditor))) setAuditor(undefined); }}>
+          <form className="flex w-full gap-2" onSubmit={async (e) => { e.preventDefault(); if (await run(`audit-${p.id}`, () => act.grantPaymentAudit(me, p.id, auditor), "Auditor can now decrypt this payment")) setAuditor(undefined); }}>
             <input className="field font-mono text-xs" placeholder="Auditor address 0x…" value={auditor} onChange={(e) => setAuditor(e.target.value)} aria-label="Auditor address" />
             <button className={button("primary", "px-3")} disabled={!isAddress(auditor) || !!busy}>Share</button>
             <button type="button" className={button("ghost", "px-3")} aria-label="Cancel" onClick={() => setAuditor(undefined)}><X className="size-4" /></button>
@@ -70,7 +70,7 @@ function Row({ p, policy, me, busy, run, onError }: { p: LivePayment; policy?: L
 }
 
 export function LiveActivity() {
-  const { address, snap, loading, error, setError, busy, run, lastTx } = usePayroll();
+  const { address, snap, loading, setError, busy, run } = usePayroll();
   if (!address) return null;
   const payments = snap?.payments ?? [];
   const policyOf = (id: number) => snap?.policies.find((x) => x.id === id);
@@ -82,12 +82,6 @@ export function LiveActivity() {
         )}
       </PageHeader>
       <ModeBanner />
-      {error && <p role="alert" className="mb-4 rounded-xl border border-warning/25 bg-warning/[0.06] p-3 text-sm text-warning">{error}</p>}
-      {lastTx && (
-        <p role="status" className="mb-4 text-xs text-muted-foreground">
-          Confirmed. <a className="inline-flex items-center gap-1 text-ring hover:underline" target="_blank" rel="noopener noreferrer" href={explorerTx(lastTx.hash)}>View on BscScan<ExternalLink className="size-3" /></a>
-        </p>
-      )}
       <div className="max-w-3xl">
         {loading && !snap ? (
           <div className="h-40 animate-pulse rounded-2xl bg-card" role="status" aria-label="Loading activity" />

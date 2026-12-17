@@ -1,7 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 
 export const Page = ({ children }: { children: React.ReactNode }) => (
-  <main className="mx-auto max-w-6xl px-4 pb-32 pt-6 sm:px-6 md:p-10 md:pb-12">{children}</main>
+  <main className="mx-auto max-w-6xl px-4 pb-40 pt-6 sm:px-6 md:p-10 md:pb-12">{children}</main>
 );
 
 export function PageHeader({ title, note, children }: { title: string; note: string; children?: React.ReactNode }) {
