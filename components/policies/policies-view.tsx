@@ -40,7 +40,7 @@ function DemoPolicies() {
             <div key={k} className="px-4 py-3.5 md:px-6"><p className="text-xs text-muted-foreground">{k}</p><p className="mt-1 text-lg tabular-nums md:text-xl">{v}</p></div>
           ))}
         </Card>
-        <div className="grid gap-4 md:grid-cols-2 md:gap-6 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-6 xl:grid-cols-3">
           {items.map((p) => (
             <PolicyCard key={p.id} p={p} onEdit={() => setEditing(p)}
               onToggle={() => setItems((all) => all.map((x) => (x.id === p.id ? { ...x, active: !x.active } : x)))} />

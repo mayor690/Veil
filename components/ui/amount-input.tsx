@@ -21,7 +21,7 @@ export function AmountInput({ label, value, onChange, chips, error, hint, size =
         <input
           id={id} autoFocus={autoFocus} disabled={disabled} inputMode="decimal" placeholder="0" autoComplete="off" value={value}
           onChange={(e) => onChange(clean(e.target.value))}
-          className={cn("min-w-0 flex-1 bg-transparent tabular-nums outline-none placeholder:text-muted-foreground/40", size === "lg" ? "text-5xl font-medium tracking-tight" : "text-lg")}
+          className={cn("w-0 min-w-0 flex-1 bg-transparent tabular-nums outline-none placeholder:text-muted-foreground/40", size === "lg" ? "text-5xl font-medium tracking-tight" : "text-lg")}
         />
         <span className="text-xs text-muted-foreground">USDC</span>
       </div>

@@ -153,7 +153,7 @@ export function LivePolicies() {
       <PageHeader title="Policies" note="Encrypted limits your agent has to stay within. Only your wallet can read them.">{items.length > 0 && create}</PageHeader>
       <ModeBanner />
       {loading && !snap ? (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{[0, 1].map((i) => <div key={i} className="h-56 animate-pulse rounded-2xl bg-card" role="status" aria-label="Loading policies" />)}</div>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">{[0, 1].map((i) => <div key={i} className="h-56 animate-pulse rounded-2xl bg-card" role="status" aria-label="Loading policies" />)}</div>
       ) : items.length ? (
         <div className="grid items-start gap-4 md:grid-cols-2 md:gap-6 xl:grid-cols-3">
           {items.map((p) => <PolicyCard key={p.id} p={p} ctx={ctx} onEdit={() => setEditing(p)} />)}

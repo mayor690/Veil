@@ -69,7 +69,7 @@ function Live() {
       {sorted.length === 0 ? (
         <EmptyState icon={CalendarClock} title="Run payroll in one tap" note="Add your team once with amounts and a schedule. Veil reminds you when it’s due, then sends each payment encrypted.">{create}</EmptyState>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {sorted.map((r) => <RunCard key={r.id} run={r} owner={address} onRun={() => setRunning(r)} onEdit={() => setEditing(r)} onDelete={() => setConfirmDelete(r)} />)}
         </div>
       )}
