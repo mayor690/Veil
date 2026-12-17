@@ -2,15 +2,16 @@
 import { button } from "@/components/ui/button";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutGroup, MotionConfig, motion } from "framer-motion";
+import { LayoutGroup, LazyMotion, MotionConfig, m } from "framer-motion";
 import { Activity, CalendarClock, ChevronRight, Eye, EyeOff, LayoutGrid, MoreHorizontal, Plus, Search, Send, Settings, ShieldCheck, Users, Wallet, type LucideIcon } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Sheet } from "./ui/sheet";
 import { CommandPalette, openPalette } from "./command-palette";
 import { useStore } from "@/lib/store";
 import { events, resolve } from "@/lib/activity";
 import { ACTIVE_NETWORK } from "@/lib/chains";
 import { useLive } from "@/lib/veil/use-live";
+import { warmZama } from "@/lib/veil/zama";
 import { useWallet } from "@/lib/use-wallet";
 import { shortAddress } from "@/lib/wallet";
 import { cn } from "@/lib/utils";
@@ -114,7 +115,7 @@ function BottomNav({ path }: { path: string }) {
               return (
                 <li key={href}>
                   <button onClick={() => setMore(true)} aria-haspopup="dialog" className={cn("relative flex min-h-14 w-full flex-col items-center justify-center gap-0.5 rounded-2xl text-[10.5px] font-medium tracking-wide transition-colors active:scale-95", on ? "text-foreground" : "text-muted-foreground")}>
-                    {on && <motion.span layoutId="tab-pill" className="absolute inset-x-1 inset-y-0.5 rounded-2xl bg-primary/[0.14]" transition={{ type: "spring", stiffness: 500, damping: 36 }} />}
+                    {on && <m.span layoutId="tab-pill" className="absolute inset-x-1 inset-y-0.5 rounded-2xl bg-primary/[0.14]" transition={{ type: "spring", stiffness: 500, damping: 36 }} />}
                     <Icon className={cn("relative size-[22px]", on && "text-primary")} strokeWidth={on ? 2.2 : 1.8} />
                     <span className="relative">{label}</span>
                   </button>
@@ -135,7 +136,7 @@ function BottomNav({ path }: { path: string }) {
               <li key={href}>
                 <Link href={href} aria-current={on ? "page" : undefined}
                   className={cn("relative flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-2xl text-[10.5px] font-medium tracking-wide transition-colors active:scale-95", on ? "text-foreground" : "text-muted-foreground")}>
-                  {on && <motion.span layoutId="tab-pill" className="absolute inset-x-1 inset-y-0.5 rounded-2xl bg-primary/[0.14]" transition={{ type: "spring", stiffness: 500, damping: 36 }} />}
+                  {on && <m.span layoutId="tab-pill" className="absolute inset-x-1 inset-y-0.5 rounded-2xl bg-primary/[0.14]" transition={{ type: "spring", stiffness: 500, damping: 36 }} />}
                   <span className="relative">
                     <Icon className={cn("size-[22px]", on && "text-primary")} strokeWidth={on ? 2.2 : 1.8} />
                     {href === "/activity" && pending > 0 && <span className="absolute -right-1 -top-0.5 size-2 rounded-full bg-warning ring-2 ring-[#151418]" aria-label={`${pending} waiting`} />}
@@ -169,10 +170,22 @@ function BottomNav({ path }: { path: string }) {
   );
 }
 
+function Warmup() {
+  const { live } = useLive();
+  useEffect(() => {
+    if (!live) return;
+    const idle = (window as unknown as { requestIdleCallback?: (cb: () => void) => number }).requestIdleCallback;
+    const id = idle ? idle(warmZama) : window.setTimeout(warmZama, 1500);
+    return () => { if (!idle) clearTimeout(id); };
+  }, [live]);
+  return null;
+}
+
 export function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   return (
     <MotionConfig reducedMotion="user">
+      <LazyMotion features={() => import("@/lib/motion-features").then((r) => r.default)}>
       <PrivacyProvider>
         <div className="min-h-dvh md:grid md:grid-cols-[256px_1fr]">
           <aside className="sticky top-0 hidden h-dvh flex-col gap-6 border-r border-border p-4 md:flex">
@@ -195,7 +208,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <BottomNav path={path} />
         <Notifications />
         <CommandPalette />
+        <Warmup />
       </PrivacyProvider>
+      </LazyMotion>
     </MotionConfig>
   );
 }

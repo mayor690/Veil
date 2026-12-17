@@ -72,3 +72,8 @@ function toHex(value: unknown): `0x${string}` {
   const bytes = value as Uint8Array;
   return `0x${Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("")}`;
 }
+
+/** Fetch the encryption code ahead of the first Decrypt or payout, so that first click is not the slow one. */
+export function warmZama() {
+  void Promise.all([import("@zama-fhe/sdk"), import("@zama-fhe/sdk/viem"), import("@zama-fhe/sdk/web"), import("@zama-fhe/sdk/chains")]).catch(() => {});
+}

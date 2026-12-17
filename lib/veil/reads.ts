@@ -106,3 +106,54 @@ export async function loadTokenState(owner: Address): Promise<TokenState> {
 export async function readIsAgent(owner: Address, agent: Address): Promise<boolean> {
   return publicClient.readContract({ address: payroll(), abi: payrollAbi, functionName: "isAgent", args: [owner, agent] });
 }
+
+// ---------------------------------------------------------------- snapshot cache
+const SNAP_KEY = (owner: Address) => `veil:snap:${owner.toLowerCase()}`;
+const snapMem = new Map<string, { snap: LiveSnapshot; at: number }>();
+const snapInflight = new Map<string, Promise<LiveSnapshot>>();
+
+/** Last known snapshot for instant paint. Contains only public onchain data (handles, labels, recipients). */
+export function peekSnapshot(owner: Address): LiveSnapshot | undefined {
+  const hit = snapMem.get(owner.toLowerCase());
+  if (hit) return hit.snap;
+  try {
+    const raw = typeof window === "undefined" ? null : localStorage.getItem(SNAP_KEY(owner));
+    if (raw) { const snap = JSON.parse(raw) as LiveSnapshot; snapMem.set(owner.toLowerCase(), { snap, at: 0 }); return snap; }
+  } catch { /* ignore a corrupt cache */ }
+  return undefined;
+}
+
+/** Load the snapshot once for everyone who asks. `maxAgeMs` reuses a recent result. */
+export function loadSnapshotCached(owner: Address, maxAgeMs = 0): Promise<LiveSnapshot> {
+  const key = owner.toLowerCase();
+  const hit = snapMem.get(key);
+  if (hit && maxAgeMs > 0 && Date.now() - hit.at < maxAgeMs) return Promise.resolve(hit.snap);
+  const pending = snapInflight.get(key);
+  if (pending) return pending;
+  const p = loadSnapshot(owner)
+    .then((snap) => {
+      snapMem.set(key, { snap, at: Date.now() });
+      try { localStorage.setItem(SNAP_KEY(owner), JSON.stringify(snap)); } catch { /* storage full or blocked */ }
+      return snap;
+    })
+    .finally(() => { snapInflight.delete(key); });
+  snapInflight.set(key, p);
+  return p;
+}
+
+const tokMem = new Map<string, { s: TokenState; at: number }>();
+const tokInflight = new Map<string, Promise<TokenState>>();
+export const peekTokenState = (owner: Address) => tokMem.get(owner.toLowerCase())?.s;
+
+export function loadTokenStateCached(owner: Address, maxAgeMs = 0): Promise<TokenState> {
+  const key = owner.toLowerCase();
+  const hit = tokMem.get(key);
+  if (hit && maxAgeMs > 0 && Date.now() - hit.at < maxAgeMs) return Promise.resolve(hit.s);
+  const pending = tokInflight.get(key);
+  if (pending) return pending;
+  const p = loadTokenState(owner)
+    .then((s) => { tokMem.set(key, { s, at: Date.now() }); return s; })
+    .finally(() => { tokInflight.delete(key); });
+  tokInflight.set(key, p);
+  return p;
+}

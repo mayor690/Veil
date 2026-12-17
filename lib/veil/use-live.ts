@@ -6,7 +6,7 @@ import { notify } from "@/lib/toast";
 import { explorerTx } from "./config";
 import { friendlyError, type Tx } from "./actions";
 import { PAYROLL_ADDRESS } from "./config";
-import { loadSnapshot, type LiveSnapshot } from "./reads";
+import { loadSnapshotCached, peekSnapshot, type LiveSnapshot } from "./reads";
 import { invalidateTokens } from "./token-state";
 
 export type LiveReason = "no-contract" | "no-wallet" | "wrong-network" | null;
@@ -35,10 +35,11 @@ export function usePayroll() {
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
 
-  const refresh = useCallback(async () => {
+  /** Pass `maxAgeMs` to reuse a recent result. With no argument it always reads fresh data. */
+  const refresh = useCallback(async (maxAgeMs = 0) => {
     if (!live || !address) return;
     try {
-      const next = await loadSnapshot(address);
+      const next = await loadSnapshotCached(address, maxAgeMs);
       if (alive.current) { setSnap(next); setError(""); }
     } catch (e) {
       if (alive.current) setError(friendlyError(e));
@@ -48,12 +49,15 @@ export function usePayroll() {
   }, [live, address]);
 
   useEffect(() => {
-    if (!live) { setLoading(false); return; }
-    setLoading(true);
-    void refresh();
-    const t = setInterval(() => void refresh(), 20_000);
-    return () => clearInterval(t);
-  }, [live, refresh]);
+    if (!live || !address) { setLoading(false); return; }
+    const cached = peekSnapshot(address); // paint the last known data at once, then revalidate
+    if (cached) { setSnap(cached); setLoading(false); } else setLoading(true);
+    void refresh(10_000);
+    const tick = () => { if (document.visibilityState === "visible") void refresh(10_000); };
+    const t = setInterval(tick, 30_000);
+    document.addEventListener("visibilitychange", tick);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", tick); };
+  }, [live, address, refresh]);
 
   /** Run one transaction flow, show its progress, and refresh afterwards. Resolves true on success. */
   const run = useCallback(async (label: string, fn: () => Promise<Tx | void>, success = "Done"): Promise<boolean> => {

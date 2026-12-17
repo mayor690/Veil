@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import type { Address } from "viem";
 import { isUnset } from "./zama";
-import { loadTokenState, type TokenState } from "./reads";
+import { loadTokenStateCached, peekTokenState, type TokenState } from "./reads";
 
 let version = 0;
 const listeners = new Set<() => void>();
@@ -18,15 +18,15 @@ const useVersion = () => useSyncExternalStore((l) => { listeners.add(l); return 
 /** Public USDC balance, the confidential balance handle and the operator approval for `owner`. */
 export function useTokenState(owner?: Address) {
   const v = useVersion();
-  const [state, setState] = useState<TokenState>();
-  const load = useCallback(async () => {
+  const [state, setState] = useState<TokenState | undefined>(() => (owner ? peekTokenState(owner) : undefined));
+  const load = useCallback(async (force = true) => {
     if (!owner) return;
-    try { setState(await loadTokenState(owner)); } catch { /* keep the last good state */ }
+    try { setState(await loadTokenStateCached(owner, force ? 0 : 8000)); } catch { /* keep the last good state */ }
   }, [owner]);
-  useEffect(() => { void load(); }, [load, v]);
+  useEffect(() => { void load(v > 0); }, [load, v]);
   return {
     state,
-    refresh: load,
+    refresh: () => load(true),
     /** True once the owner holds shielded cUSDC. */
     shielded: !!state && !isUnset(state.cusdcHandle),
   };

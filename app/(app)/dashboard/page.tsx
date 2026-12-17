@@ -6,7 +6,12 @@ import { ActivityFeed } from "@/components/activity-feed";
 import { WalletCard } from "@/components/dashboard/wallet-card";
 import { PolicyUsage } from "@/components/dashboard/policy-usage";
 import { Veiled } from "@/components/privacy";
-import { SpendChart } from "@/components/spend-chart";
+import dynamic from "next/dynamic";
+
+const SpendChart = dynamic(() => import("@/components/spend-chart").then((m) => m.SpendChart), {
+  ssr: false,
+  loading: () => <div className="h-56 animate-pulse rounded-xl bg-muted/40" aria-hidden />,
+});
 import { Badge } from "@/components/ui/badge";
 import { button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
