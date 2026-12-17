@@ -1,0 +1,31 @@
+@import "tailwindcss";
+
+/* Design tokens. Names follow shadcn/ui so added components inherit the theme. */
+@theme {
+  --color-background: #0c0c0d;
+  --color-card: #131214;
+  --color-muted: #1a191c;
+  --color-border: rgb(240 232 220 / 0.08);
+  --color-foreground: #f2f0ec;
+  --color-muted-foreground: #9e9a95;
+  --color-primary: #8d7cf0;
+  --color-primary-foreground: #0f0c1f;
+  --color-ring: #a99cf6;
+  --color-success: #6db597;
+  --color-warning: #cfa36b;
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui;
+}
+:root { color-scheme: dark; }
+body { @apply bg-background text-foreground font-sans antialiased; }
+h1, h2 { letter-spacing: -0.025em; }
+:focus-visible { outline: 2px solid var(--color-ring); outline-offset: 2px; }
+.sheet[open] { animation: sheet-in 0.25s ease-out; }
+@keyframes sheet-in { from { transform: translateX(24px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .sheet[open] { animation: none; } }
+.field { width: 100%; border-radius: 0.75rem; border: 1px solid var(--color-border); background: var(--color-background); padding: 0.625rem 0.875rem; font-size: 0.875rem; transition: border-color .15s, box-shadow .15s; }
+.field:hover { border-color: rgb(240 232 220 / 0.18); }
+.field:focus { outline: none; border-color: var(--color-primary); box-shadow: 0 0 0 3px rgb(141 124 240 / 0.2); }
+.veil-in { animation: veil-in .35s ease-out; }
+@keyframes veil-in { from { opacity: 0; filter: blur(6px); } }
+@media (prefers-reduced-motion: reduce) { .veil-in, .animate-pulse { animation: none; } * { transition-duration: 0s !important; } }
+[tabindex="-1"]:focus-visible { outline: none; }

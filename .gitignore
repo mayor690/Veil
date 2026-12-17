@@ -1,0 +1,24 @@
+# dependencies
+node_modules/
+
+# build output
+.next/
+out/
+build/
+coverage/
+
+# environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+
+# TypeScript
+*.tsbuildinfo
+next-env.d.ts
+
+# logs, OS and tooling
+*.log
+.DS_Store
+Thumbs.db
+.vercel

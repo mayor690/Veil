@@ -1,0 +1,97 @@
+"use client";
+import { button } from "@/components/ui/button";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { AnimatePresence, MotionConfig, motion } from "framer-motion";
+import { Check, ShieldCheck, Wallet } from "lucide-react";
+import { PolicyForm } from "@/components/policies/policy-form";
+import { mockPolicies, type Policy } from "@/lib/policies";
+import { connectWallet } from "@/lib/wallet";
+import { useStore } from "@/lib/store";
+import { cn, usd } from "@/lib/utils";
+
+const STEPS = ["Connect wallet", "Create policy", "Activate agent"];
+const TITLES = ["Connect your wallet", "Set your first limit", "Ready to activate"];
+const NOTES = ["Veil only asks for your address here. Nothing is signed or moved.",
+  "Your agent has to stay inside this. You can change it any time.", "Check the details. This demo sends nothing onchain."];
+const primary = button("primary", "w-full py-3");
+const quiet = button("ghost", "w-full");
+const slide = { enter: (d: number) => ({ opacity: 0, x: 24 * d }), center: { opacity: 1, x: 0 }, exit: (d: number) => ({ opacity: 0, x: -24 * d }) };
+const focusHeading = (el: HTMLHeadingElement | null) => el?.focus(); // stable, so it runs once per step
+
+export default function Onboarding() {
+  const router = useRouter();
+  const [, update] = useStore();
+  const [[step, dir], setPos] = useState([0, 1]);
+  const setStep = (n: number) => setPos(([s]) => [n, n > s ? 1 : -1]);
+  const [wallet, setWallet] = useState("");
+  const [policy, setPolicy] = useState<Policy>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const finish = (policies: Policy[]) => { update({ policies, wallet, onboarded: true }); router.push("/dashboard"); };
+
+  async function connect() {
+    setBusy(true); setError("");
+    try { setWallet(await connectWallet()); setStep(1); }
+    catch (e) { setError(`${(e as Error).message} You can also use the demo wallet.`); }
+    finally { setBusy(false); }
+  }
+
+  return (
+    <MotionConfig reducedMotion="user">
+      <main className="mx-auto flex min-h-dvh max-w-md flex-col px-5 py-10">
+        <p className="text-center text-lg font-semibold tracking-tight">Veil</p>
+        <ol className="mt-8 grid grid-cols-3 gap-2">
+          {STEPS.map((label, i) => (
+            <li key={label} aria-current={i === step ? "step" : undefined} className={cn("text-xs", i > step && "text-muted-foreground")}>
+              <span className="mb-2 block h-1 overflow-hidden rounded-full bg-muted">
+                <motion.span className="block h-full bg-primary" initial={false} animate={{ width: i <= step ? "100%" : "0%" }} />
+              </span>{label}
+            </li>
+          ))}
+        </ol>
+        <AnimatePresence mode="wait" initial={false} custom={dir}>
+          <motion.section key={step} className="mt-14" custom={dir} variants={slide} initial="enter" animate="center" exit="exit" transition={{ duration: 0.2, ease: "easeOut" }}>
+            <h1 ref={focusHeading} tabIndex={-1} className="text-center text-3xl font-medium outline-none">{TITLES[step]}</h1>
+            <p className="mx-auto mt-3 max-w-xs text-center text-sm text-muted-foreground">{NOTES[step]}</p>
+
+            {step === 0 && (
+              <div className="mt-10 space-y-3">
+                <Wallet className="mx-auto mb-8 size-10 text-primary" strokeWidth={1.25} />
+                <button className={primary} onClick={connect} disabled={busy}>{busy ? "Waiting for wallet…" : "Connect wallet"}</button>
+                {error && <p role="alert" className="text-sm text-warning">{error}</p>}
+                <button className={quiet} onClick={() => { setWallet("Demo wallet"); setStep(1); }}>Continue with a demo wallet</button>
+                <button className={quiet} onClick={() => finish(mockPolicies)}>Explore with sample data</button>
+              </div>
+            )}
+
+            {step === 1 && (
+              <div className="mt-8">
+                <div className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card">
+                  <PolicyForm policy={policy} submitLabel="Continue" cancelLabel="Back" onCancel={() => setStep(0)} onSave={(p) => { setPolicy(p); setStep(2); }} />
+                </div>
+                <button className={cn(quiet, "mt-3")} onClick={() => finish([])}>Skip for now</button>
+              </div>
+            )}
+
+            {step === 2 && policy && (
+              <div className="mt-10 space-y-3">
+                <ShieldCheck className="mx-auto mb-8 size-10 text-primary" strokeWidth={1.25} />
+                <dl className="mb-6 space-y-3 rounded-2xl border border-border bg-card p-5 text-sm">
+                  {[["Wallet", wallet.startsWith("0x") ? `${wallet.slice(0, 6)}…${wallet.slice(-4)}` : wallet], ["Policy", policy.name],
+                    ["Can pay", policy.recipient], ["Daily limit", usd(policy.daily)], ["Weekly limit", usd(policy.weekly)],
+                    ["Approval above", policy.threshold ? usd(policy.threshold) : "Not set"]].map(([k, v]) => (
+                    <div key={k} className="flex justify-between gap-4"><dt className="text-muted-foreground">{k}</dt><dd className="truncate">{v}</dd></div>
+                  ))}
+                </dl>
+                <button className={primary} onClick={() => finish([policy])}><Check className="mr-2 inline size-4" />Activate agent</button>
+                <button className={quiet} onClick={() => setStep(1)}>Back</button>
+              </div>
+            )}
+          </motion.section>
+        </AnimatePresence>
+      </main>
+    </MotionConfig>
+  );
+}
