@@ -12,8 +12,8 @@ export function Preview() {
   const [show, setShow] = useState(false);
   const Icon = show ? LockOpen : Lock;
   return (
-    <Card className={cn("w-full overflow-hidden transition-colors", show && "border-primary/40")}>
-      <div className="flex items-center justify-between border-b border-border px-5 py-4">
+    <Card className={cn("surface-glow w-full overflow-hidden transition-colors", show && "border-primary/40")}>
+      <div className="flex items-center justify-between border-b border-border px-5 py-3.5">
         <span className="text-sm text-muted-foreground">{show ? "What you see" : "What stays hidden"}</span>
         <button aria-pressed={show} onClick={() => setShow(!show)} className={button("secondary", "px-3 py-1.5")}>{show ? "Hide" : "Reveal"}</button>
       </div>
@@ -25,11 +25,11 @@ export function Preview() {
               <span className="block text-sm">{type}</span>
               <span className="mt-1 block truncate text-xs text-muted-foreground"><Veiled show={show} width="12ch">{who}</Veiled></span>
             </span>
-            <span className="text-lg"><Veiled show={show}>{amount}</Veiled></span>
+            <span className="text-lg tabular-nums"><Veiled show={show}>{amount}</Veiled></span>
           </li>
         ))}
       </ul>
-      <p className="border-t border-border px-5 py-3 text-xs text-muted-foreground">Sample payments</p>
+      <p className="border-t border-border px-5 py-3 text-xs text-muted-foreground">Sample payments. Tap Reveal to see how it works.</p>
     </Card>
   );
 }

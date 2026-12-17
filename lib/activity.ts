@@ -1,7 +1,9 @@
 import { usd } from "./utils";
+import type { Decision } from "./store";
+
 export type Event = {
   id: string; kind: "payment" | "policy"; day: "Today" | "Yesterday" | "Earlier"; time: string;
-  policy: string; title: string; secret: [label: string, value: string][]; pending?: boolean;
+  policy: string; title: string; secret: [label: string, value: string][]; pending?: boolean; decision?: Decision;
 };
 const pay = (id: string, day: Event["day"], time: string, policy: string, to: string, amount: number, pending = false): Event => ({
   id, kind: "payment", day, time, policy, pending,
@@ -19,3 +21,14 @@ export const events: Event[] = [
   pay("a5", "Yesterday", "11:02", "Agent services", "Indexer agent", 42),
   change("a6", "Earlier", "Dec 12", "Core team salaries", "Weekly limit raised", 80000, 90000),
 ];
+
+/** Applies the owner's approve / decline choices to the sample events. */
+export const resolve = (list: Event[], decisions: Record<string, Decision> = {}): Event[] =>
+  list.map((e) => {
+    const decision = decisions[e.id];
+    if (!e.pending || !decision) return e;
+    return {
+      ...e, pending: false, decision,
+      title: decision === "approved" ? "Private payment approved by you" : "Private payment declined by you",
+    };
+  });

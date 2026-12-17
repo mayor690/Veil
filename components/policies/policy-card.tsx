@@ -11,7 +11,7 @@ export function PolicyCard({ p, onEdit, onToggle }: { p: Policy; onEdit: () => v
   const { revealed } = usePrivacy();
   const used = Math.min(100, (p.spentWeek / p.weekly) * 100);
   return (
-    <Card className="flex flex-col p-6 transition-colors hover:border-primary/30">
+    <Card className="flex flex-col p-5 transition-colors hover:border-primary/30 md:p-6">
       <div className="flex items-start justify-between gap-4">
         <div>
           <h2 className="font-medium">{p.name}</h2>

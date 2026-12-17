@@ -25,6 +25,6 @@ export function Veiled({ children, show, width = "6ch" }: { children: React.Reac
   if (show ?? revealed) return <span className="veil-in tabular-nums">{children}</span>;
   return (
     <span role="img" aria-label="Hidden" style={{ width }}
-      className="inline-block h-[0.7em] rounded-full bg-gradient-to-r from-primary/45 via-primary/20 to-primary/5 align-baseline" />
+      className="veil-bar inline-block h-[0.7em] max-w-full rounded-full bg-gradient-to-r from-primary/45 via-primary/15 to-primary/45 align-baseline" />
   );
 }

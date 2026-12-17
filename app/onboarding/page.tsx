@@ -9,10 +9,13 @@ import { mockPolicies, type Policy } from "@/lib/policies";
 import { connectWallet } from "@/lib/wallet";
 import { useStore } from "@/lib/store";
 import { cn, usd } from "@/lib/utils";
+import { ChainBadge } from "@/components/chain-badge";
+import { Logo } from "@/components/logo";
+import { shortAddress } from "@/lib/wallet";
 
 const STEPS = ["Connect wallet", "Create policy", "Activate agent"];
 const TITLES = ["Connect your wallet", "Set your first limit", "Ready to activate"];
-const NOTES = ["Veil only asks for your address here. Nothing is signed or moved.",
+const NOTES = ["Veil only asks for your address and will help you switch to BNB Chain Testnet. Nothing is signed or moved.",
   "Your agent has to stay inside this. You can change it any time.", "Check the details. This demo sends nothing onchain."];
 const primary = button("primary", "w-full py-3");
 const quiet = button("ghost", "w-full");
@@ -40,8 +43,8 @@ export default function Onboarding() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <main className="mx-auto flex min-h-dvh max-w-md flex-col px-5 py-10">
-        <p className="text-center text-lg font-semibold tracking-tight">Veil</p>
+      <main className="mx-auto flex min-h-dvh max-w-md flex-col px-5 pb-10 pt-8">
+        <div className="flex flex-col items-center gap-3"><Logo /><ChainBadge long /></div>
         <ol className="mt-8 grid grid-cols-3 gap-2">
           {STEPS.map((label, i) => (
             <li key={label} aria-current={i === step ? "step" : undefined} className={cn("text-xs", i > step && "text-muted-foreground")}>
@@ -52,13 +55,13 @@ export default function Onboarding() {
           ))}
         </ol>
         <AnimatePresence mode="wait" initial={false} custom={dir}>
-          <motion.section key={step} className="mt-14" custom={dir} variants={slide} initial="enter" animate="center" exit="exit" transition={{ duration: 0.2, ease: "easeOut" }}>
+          <motion.section key={step} className="mt-10 md:mt-12" custom={dir} variants={slide} initial="enter" animate="center" exit="exit" transition={{ duration: 0.2, ease: "easeOut" }}>
             <h1 ref={focusHeading} tabIndex={-1} className="text-center text-3xl font-medium outline-none">{TITLES[step]}</h1>
             <p className="mx-auto mt-3 max-w-xs text-center text-sm text-muted-foreground">{NOTES[step]}</p>
 
             {step === 0 && (
               <div className="mt-10 space-y-3">
-                <Wallet className="mx-auto mb-8 size-10 text-primary" strokeWidth={1.25} />
+                <span className="mx-auto mb-8 grid size-16 place-items-center rounded-2xl bg-primary/10"><Wallet className="size-8 text-primary" strokeWidth={1.25} /></span>
                 <button className={primary} onClick={connect} disabled={busy}>{busy ? "Waiting for wallet…" : "Connect wallet"}</button>
                 {error && <p role="alert" className="text-sm text-warning">{error}</p>}
                 <button className={quiet} onClick={() => { setWallet("Demo wallet"); setStep(1); }}>Continue with a demo wallet</button>
@@ -77,9 +80,9 @@ export default function Onboarding() {
 
             {step === 2 && policy && (
               <div className="mt-10 space-y-3">
-                <ShieldCheck className="mx-auto mb-8 size-10 text-primary" strokeWidth={1.25} />
+                <span className="mx-auto mb-8 grid size-16 place-items-center rounded-2xl bg-primary/10"><ShieldCheck className="size-8 text-primary" strokeWidth={1.25} /></span>
                 <dl className="mb-6 space-y-3 rounded-2xl border border-border bg-card p-5 text-sm">
-                  {[["Wallet", wallet.startsWith("0x") ? `${wallet.slice(0, 6)}…${wallet.slice(-4)}` : wallet], ["Policy", policy.name],
+                  {[["Wallet", shortAddress(wallet)], ["Policy", policy.name],
                     ["Can pay", policy.recipient], ["Daily limit", usd(policy.daily)], ["Weekly limit", usd(policy.weekly)],
                     ["Approval above", policy.threshold ? usd(policy.threshold) : "Not set"]].map(([k, v]) => (
                     <div key={k} className="flex justify-between gap-4"><dt className="text-muted-foreground">{k}</dt><dd className="truncate">{v}</dd></div>

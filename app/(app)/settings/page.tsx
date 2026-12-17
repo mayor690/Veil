@@ -4,7 +4,11 @@ import { Page, PageHeader } from "@/components/ui/page";
 import { useEffect, useRef, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { reset, useStore } from "@/lib/store";
-import { connectWallet, shortAddress } from "@/lib/wallet";
+import { ChainBadge } from "@/components/chain-badge";
+import { ACTIVE_NETWORK as net, PLANNED_NETWORKS } from "@/lib/chains";
+import { useWallet } from "@/lib/use-wallet";
+import { explorerAddress, shortAddress } from "@/lib/wallet";
+import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
 const btn = button();
@@ -12,7 +16,7 @@ const input = "field mt-2";
 
 function Row({ title, note, children }: { title: string; note: string; children: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-6 py-4 first:pt-0 last:pb-0">
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-4 first:pt-0 last:pb-0">
       <div><h3 className="text-sm">{title}</h3><p className="mt-1 text-xs text-muted-foreground">{note}</p></div>
       {children}
     </div>
@@ -22,8 +26,8 @@ function Row({ title, note, children }: { title: string; note: string; children:
 function Toggle({ label, on, onChange }: { label: string; on: boolean; onChange: () => void }) {
   return (
     <button role="switch" aria-checked={on} aria-label={label} onClick={onChange}
-      className={cn("h-6 w-11 shrink-0 rounded-full p-0.5 transition-colors", on ? "bg-primary" : "bg-muted")}>
-      <span className={cn("block size-5 rounded-full bg-foreground transition-transform", on && "translate-x-5")} />
+      className={cn("h-7 w-12 shrink-0 rounded-full p-0.5 transition-colors", on ? "bg-primary" : "bg-muted")}>
+      <span className={cn("block size-6 rounded-full bg-foreground transition-transform", on && "translate-x-5")} />
     </button>
   );
 }
@@ -32,11 +36,11 @@ export default function Settings() {
   const [state, update] = useStore();
   const [draft, setDraft] = useState<{ name: string; description: string }>();
   const [note, setNote] = useState("");
-  const [walletError, setWalletError] = useState("");
+  const w = useWallet();
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => { document.title = "Agent settings · Veil"; }, []);
   if (!state) return null;
-  const { agent, privacy, wallet } = state;
+  const { agent, privacy } = state;
   const form = draft ?? agent;
 
   function save(e: React.FormEvent) {
@@ -45,15 +49,12 @@ export default function Settings() {
     update({ agent: { ...agent, name: form.name.trim(), description: form.description.trim() } });
     setDraft(undefined); setNote("Changes saved");
   }
-  const connect = () => connectWallet().then((w) => { setWalletError(""); update({ wallet: w }); }, (e: Error) => setWalletError(e.message));
   const setPaused = (paused: boolean) => update({ agent: { ...agent, paused } });
 
   return (
     <Page>
       <PageHeader title="Agent settings" note="How your agent behaves and what stays private.">
-        <span role="status" className={cn("rounded-full px-3 py-1 text-xs", agent.paused ? "bg-warning/10 text-warning" : "bg-success/10 text-success")}>
-          {agent.paused ? "Paused" : "Active"}
-        </span>
+        <Badge tone={agent.paused ? "warning" : "success"}>{agent.paused ? "Paused" : "Active"}</Badge>
       </PageHeader>
       <div className="max-w-2xl space-y-6">
 
@@ -83,11 +84,29 @@ export default function Settings() {
         </Row>
       </Card>
 
-      <Card className="p-6">
-        <Row title="Connected wallet" note={wallet ? shortAddress(wallet) : "No wallet connected"}>
-          <button className={btn} onClick={wallet ? () => update({ wallet: "" }) : connect}>{wallet ? "Disconnect" : "Connect wallet"}</button>
+      <Card id="wallet" className="scroll-mt-24 p-5 md:p-6">
+        <Row title="Connected wallet" note={w.address ? (w.demo ? "Demo wallet" : shortAddress(w.address)) : "No wallet connected"}>
+          <button className={btn} onClick={w.address ? w.disconnect : w.connect} disabled={w.busy}>{w.address ? "Disconnect" : w.busy ? "Connecting…" : "Connect wallet"}</button>
         </Row>
-        {walletError && <p role="alert" className="mt-3 text-sm text-warning">{walletError}</p>}
+        {w.live && (
+          <dl className="mt-5 grid gap-3 border-t border-border pt-5 text-sm sm:grid-cols-2">
+            <div><dt className="text-xs text-muted-foreground">Balance</dt><dd className="mt-1 tabular-nums">{w.balance ?? "n/a"} {net.currency.symbol}</dd></div>
+            <div><dt className="text-xs text-muted-foreground">Explorer</dt><dd className="mt-1"><a className="text-ring hover:underline" href={explorerAddress(w.address)} target="_blank" rel="noopener noreferrer">View on BscScan</a></dd></div>
+          </dl>
+        )}
+        {w.live && !w.onNetwork && w.chainId !== null && <button className={button("danger", "mt-4")} onClick={w.switchNetwork}>Switch to {net.short} Testnet</button>}
+        {w.error && <p role="alert" className="mt-3 text-sm text-warning">{w.error}</p>}
+      </Card>
+
+      <Card className="p-5 md:p-6">
+        <h2 className="mb-4 font-medium">Network</h2>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-background/40 p-4">
+          <div><p className="text-sm">{net.name}</p><p className="mt-1 text-xs text-muted-foreground">Chain ID {net.id}, gas in {net.currency.symbol}</p></div>
+          <ChainBadge />
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          More networks coming:{PLANNED_NETWORKS.map((n) => <Badge key={n}>{n}</Badge>)}
+        </div>
       </Card>
 
       <Card className="divide-y divide-border border-warning/25 p-6">

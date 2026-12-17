@@ -4,8 +4,10 @@ import type { Policy } from "./policies";
 
 // Demo persistence only. Real policy data must not sit in localStorage unencrypted.
 const KEY = "veil:v1";
+export type Decision = "approved" | "declined";
 const defaults = {
   policies: [] as Policy[], onboarded: false, wallet: "",
+  decisions: {} as Record<string, Decision>,
   agent: { name: "Veil agent", description: "Pays salaries and invoices within policy.", paused: false },
   privacy: { autoHide: true, proofAmount: false },
 };
@@ -18,7 +20,9 @@ function read(): State {
   cache = defaults;
   try {
     const s = JSON.parse(localStorage.getItem(KEY) ?? "null");
-    if (s && Array.isArray(s.policies)) cache = { ...defaults, ...s };
+    if (s && Array.isArray(s.policies)) {
+      cache = { ...defaults, ...s, agent: { ...defaults.agent, ...s.agent }, privacy: { ...defaults.privacy, ...s.privacy } };
+    }
   } catch {}
   return cache!;
 }

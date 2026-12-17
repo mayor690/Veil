@@ -4,6 +4,9 @@ import { EmptyState, Page, PageHeader } from "@/components/ui/page";
 import { useState } from "react";
 import { useStore } from "@/lib/store";
 import { Plus, ShieldCheck } from "lucide-react";
+import { Card } from "@/components/ui/card";
+import { Veiled } from "@/components/privacy";
+import { usd } from "@/lib/utils";
 import type { Policy } from "@/lib/policies";
 import { PolicyCard } from "./policy-card";
 import { PolicySheet } from "./policy-sheet";
@@ -26,12 +29,20 @@ export function PoliciesView() {
     <Page>
       <PageHeader title="Policies" note="The limits your agent has to stay within.">{items.length > 0 && create}</PageHeader>
       {items.length ? (
-        <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+        <>
+        <Card className="mb-6 grid grid-cols-3 divide-x divide-border text-sm">
+          {([["Policies", String(items.length)], ["Active", String(items.filter((p) => p.active).length)],
+            ["Weekly capacity", <Veiled key="c" width="5ch">{usd(items.filter((p) => p.active).reduce((n, p) => n + p.weekly, 0))}</Veiled>]] as const).map(([k, v]) => (
+            <div key={k} className="px-4 py-3.5 md:px-6"><p className="text-xs text-muted-foreground">{k}</p><p className="mt-1 text-lg tabular-nums md:text-xl">{v}</p></div>
+          ))}
+        </Card>
+        <div className="grid gap-4 md:grid-cols-2 md:gap-6 xl:grid-cols-3">
           {items.map((p) => (
             <PolicyCard key={p.id} p={p} onEdit={() => setEditing(p)}
               onToggle={() => setItems((all) => all.map((x) => (x.id === p.id ? { ...x, active: !x.active } : x)))} />
           ))}
         </div>
+        </>
       ) : (
         <EmptyState icon={ShieldCheck} title="Set your agent’s first boundary" note="Choose who it can pay and how much. It can’t spend until a policy allows it.">{create}</EmptyState>
       )}
