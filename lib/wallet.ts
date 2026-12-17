@@ -1,14 +1,67 @@
 import { ACTIVE_NETWORK as net } from "./chains";
 
 type Request = (a: { method: string; params?: unknown[] }) => Promise<unknown>;
+
 export type Eth = {
   request: Request;
   on?: (event: string, fn: (...args: never[]) => void) => void;
   removeListener?: (event: string, fn: (...args: never[]) => void) => void;
+  isMetaMask?: boolean;
+  isCoinbaseWallet?: boolean;
+  isRabby?: boolean;
+  isBraveWallet?: boolean;
+  isTrust?: boolean;
+  isOkxWallet?: boolean;
+  providers?: Eth[];
 };
 
-export const getEth = (): Eth | undefined =>
-  typeof window === "undefined" ? undefined : (window as unknown as { ethereum?: Eth }).ethereum;
+declare global {
+  interface Window {
+    ethereum?: Eth;
+    okxwallet?: { ethereum?: Eth };
+    rabby?: Eth;
+  }
+}
+
+/** Collect every injected EIP-1193 provider the page can see. */
+export function listProviders(): Eth[] {
+  if (typeof window === "undefined") return [];
+  const out: Eth[] = [];
+  const seen = new Set<Eth>();
+
+  const add = (p?: Eth | null) => {
+    if (!p || typeof p.request !== "function" || seen.has(p)) return;
+    seen.add(p);
+    out.push(p);
+  };
+
+  const eth = window.ethereum;
+  if (eth?.providers?.length) eth.providers.forEach(add);
+  else add(eth);
+
+  add(window.okxwallet?.ethereum);
+  add(window.rabby);
+
+  return out;
+}
+
+/** Prefer MetaMask / Rabby / Coinbase when several injectors share the page. */
+export function pickProvider(): Eth | undefined {
+  const all = listProviders();
+  if (all.length === 0) return undefined;
+  if (all.length === 1) return all[0];
+  return (
+    all.find((p) => p.isMetaMask && !p.isBraveWallet) ||
+    all.find((p) => p.isRabby) ||
+    all.find((p) => p.isCoinbaseWallet) ||
+    all.find((p) => p.isOkxWallet) ||
+    all.find((p) => p.isTrust) ||
+    all[0]
+  );
+}
+
+/** Active injected provider (or undefined). */
+export const getEth = (): Eth | undefined => pickProvider();
 
 const code = (e: unknown) => (e as { code?: number } | null)?.code;
 
@@ -20,27 +73,74 @@ export async function switchToActiveNetwork(eth: Eth): Promise<void> {
     if (code(e) !== 4902) throw e;
     await eth.request({
       method: "wallet_addEthereumChain",
-      params: [{ chainId: net.hex, chainName: net.name, nativeCurrency: net.currency, rpcUrls: net.rpc, blockExplorerUrls: [net.explorer] }],
+      params: [
+        {
+          chainId: net.hex,
+          chainName: net.name,
+          nativeCurrency: net.currency,
+          rpcUrls: net.rpc,
+          blockExplorerUrls: [net.explorer],
+        },
+      ],
     });
   }
 }
 
+function isMobile(): boolean {
+  if (typeof navigator === "undefined") return false;
+  return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+}
+
+/**
+ * Connect the injected browser / in-app wallet.
+ * On mobile Safari with no injected provider, guides the user to open inside a wallet browser.
+ */
 export async function connectWallet(): Promise<string> {
   const eth = getEth();
-  if (!eth) throw new Error("No wallet found. Install a browser wallet and try again.");
+  if (!eth) {
+    if (isMobile()) {
+      throw new Error(
+        "No wallet in this browser. Open Veil inside MetaMask, Trust, or Rabby’s in-app browser, or install a wallet extension on desktop.",
+      );
+    }
+    throw new Error("No wallet found. Install MetaMask, Rabby, or Coinbase Wallet and try again.");
+  }
+
   let address: string | undefined;
   try {
     [address] = (await eth.request({ method: "eth_requestAccounts" })) as string[];
   } catch (e) {
-    throw new Error(code(e) === 4001 ? "Request declined in your wallet." : "Could not connect. Open your wallet and try again.");
+    if (code(e) === 4001) throw new Error("Request declined in your wallet.");
+    try {
+      [address] = (await eth.request({ method: "eth_accounts" })) as string[];
+      if (!address) {
+        [address] = (await eth.request({ method: "eth_requestAccounts" })) as string[];
+      }
+    } catch {
+      throw new Error("Could not connect. Open your wallet and try again.");
+    }
   }
+
   if (!address) throw new Error("Your wallet returned no account.");
+
   try {
     await switchToActiveNetwork(eth);
   } catch {
     // Connected, but on another network. The app shows a "Switch network" prompt.
   }
+
   return address;
+}
+
+/** Silently read already-authorized accounts (used for auto-reconnect). */
+export async function getExistingAccounts(): Promise<string[]> {
+  const eth = getEth();
+  if (!eth) return [];
+  try {
+    return ((await eth.request({ method: "eth_accounts" })) as string[]) ?? [];
+  } catch {
+    return [];
+  }
 }
 
 export async function getChainId(): Promise<number | null> {
