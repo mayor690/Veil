@@ -15,8 +15,11 @@ import { events, resolve } from "@/lib/activity";
 import { treasury } from "@/lib/mock-data";
 import { useStore } from "@/lib/store";
 import { usd } from "@/lib/utils";
+import { LiveDashboard } from "@/components/live/live-dashboard";
+import { ModeBanner } from "@/components/live/live-banner";
+import { useLive } from "@/lib/veil/use-live";
 
-export default function Dashboard() {
+function DemoDashboard() {
   const [state] = useStore();
   useEffect(() => { document.title = "Dashboard · Veil"; }, []);
   const payments = resolve(events, state?.decisions).filter((e) => e.kind === "payment");
@@ -34,6 +37,8 @@ export default function Dashboard() {
       <PageHeader title="Dashboard" note="Your treasury and what your agent has been doing.">
         <Link href="/policies" className={button("primary", "max-sm:w-full")}><Plus className="size-4" />New policy</Link>
       </PageHeader>
+
+      <ModeBanner />
 
       {pending > 0 && (
         <Link href="/activity?filter=pending" className="mb-6 flex items-center gap-4 rounded-2xl border border-warning/25 bg-warning/[0.06] p-4 transition-colors hover:bg-warning/10">
@@ -80,4 +85,10 @@ export default function Dashboard() {
       </div>
     </Page>
   );
+}
+
+export default function Dashboard() {
+  const { ready, live } = useLive();
+  if (!ready) return <Page><div className="h-48 animate-pulse rounded-2xl bg-card" role="status" aria-label="Loading" /></Page>;
+  return live ? <Page><LiveDashboard /></Page> : <DemoDashboard />;
 }

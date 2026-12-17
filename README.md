@@ -2,13 +2,13 @@
 
 # Veil
 
-**Private agent payroll on BNB Chain.**
-Set the rules once. Let your agent pay. Reveal or prove only what you choose.
+**Confidential payroll and agent payouts on BNB Chain.**
+Every limit and every amount is encrypted onchain. Your agent pays inside your rules and never sees them.
 
-![Status](https://img.shields.io/badge/status-early%20demo-8d7cf0)
+![Status](https://img.shields.io/badge/status-testnet%20prototype-8d7cf0)
 ![Network](https://img.shields.io/badge/network-BNB%20Chain%20Testnet-e8b84a)
-![Next.js](https://img.shields.io/badge/Next.js-15-000000)
-![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6)
+![Privacy](https://img.shields.io/badge/privacy-Zama%20FHE-1f1f1f)
+![Tests](https://img.shields.io/badge/contract%20tests-35%20passing-6db597)
 
 Built with [Arc Studio](https://studio.arc.io)
 
@@ -16,105 +16,157 @@ Built with [Arc Studio](https://studio.arc.io)
 
 ---
 
-## Overview
+## Why Veil
 
-Veil lets a team hand routine payments to an agent without handing over a blank check. You write policies (who can be paid, how much per day and per week, and the amount above which the agent must ask you first), and the agent works inside them. Amounts and recipients stay hidden behind a "veil" until you decide to reveal them, and you can generate a proof that a payment followed policy without exposing the figures.
+Paying people onchain exposes everyone's salary. Anyone can read a payroll wallet and learn who earns what, how much a team spends, and when. Teams that want agents to run payouts also have to hand those agents a budget, and today that budget is public too.
 
-> **Early demo.** Veil runs on BNB Chain Testnet. Treasury figures, payments and proofs are sample data, no real funds move, and onchain privacy and proofs are not built yet. See [What works today](#what-works-today).
+Veil keeps payroll confidential and keeps the owner in control:
 
-## Features
+- **Limits are encrypted.** The daily limit, weekly limit and approval threshold are stored as ciphertext.
+- **Amounts are encrypted.** A payout's amount, and whether it was paid, held or refused, are ciphertext too.
+- **The contract enforces rules without seeing them.** It compares and adds encrypted numbers using fully homomorphic encryption (FHE) from [Zama](https://docs.zama.org/protocol), so no one learns a figure, not even the chain.
+- **Agents can pay but can't peek.** An agent submits encrypted payouts. It can't read limits or outcomes.
+- **Disclosure is a choice.** Give an auditor permission to decrypt one payment or one policy, and nothing else.
 
-| Area | What you get |
-| --- | --- |
-| **Policies** | Create, edit, pause and resume spending rules with daily, weekly and approval limits, for employees, contractors, agents or specific addresses. |
-| **Approvals** | Payments above a policy threshold wait for you. Approve or decline them from the activity feed. |
-| **Privacy by default** | Every amount and recipient sits behind a veil. Reveal one item, or all values at once, and auto-hide when you leave the tab. |
-| **Proofs** | Choose which facts to disclose. Anything left unchecked stays out of the proof. |
-| **Wallet and network** | Connect a browser wallet, switch to (or add) BNB Chain Testnet, and see your real test balance. |
-| **Mobile and desktop** | A bottom tab bar and bottom-sheet forms on phones, a sidebar and side sheets on larger screens. |
+Built for the **Zama track** of the [BNB Privacy Hackathon](https://www.hackquest.io/hackathons/BNB-Privacy-Hackathon): confidential payroll and stablecoin payments on BNB Smart Chain Testnet.
 
-## What works today
+## How it works
 
-| Working in the demo | Planned |
-| --- | --- |
-| Policy builder with validation | Policy enforcement in a smart contract |
-| Approve or decline flow | Encrypted amounts and recipients onchain |
-| Reveal and hide, with auto-hide | Proofs a third party can verify |
-| Wallet connect, network switch, test balance | More networks |
-| Local persistence in your browser | Server-side storage and team accounts |
-
-## Networks
-
-Veil runs on **BNB Smart Chain Testnet** (chain ID 97, gas in tBNB). Network details live in one file, `lib/chains.ts`, so new networks can be added without touching the UI. Other chains are planned and are shown as "planned" in the app.
-
-Need test funds? Use the [BNB Chain testnet faucet](https://www.bnbchain.org/en/testnet-faucet).
-
-## Tech stack
-
-- [Next.js 15](https://nextjs.org) (App Router) and React 19
-- TypeScript
-- Tailwind CSS 4
-- Framer Motion and Recharts
-- Lucide icons and Geist fonts
-- Browser wallet through the standard `window.ethereum` provider
-
-## Getting started
-
-**Prerequisites:** Node.js 20 or newer and npm.
-
-```bash
-# install dependencies
-npm install
-
-# start the dev server
-npm run dev
+```
+Owner wallet ──encrypts limits──▶ VeilPayroll ◀──encrypted amount── Agent (or owner)
+                                      │
+                       checks limits on ciphertext
+                                      │
+                 confidentialTransferFrom (cUSDC, ERC-7984)
+                                      ▼
+                              Recipient wallet
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+1. **Fund.** Mint test USDC, shield it into confidential USDC (cUSDC), and authorize Veil as an operator. Veil never holds your funds. Each payout moves cUSDC straight from you to the recipient.
+2. **Set policies.** For each group choose recipients (public), then daily and weekly limits and an approval threshold (encrypted in your browser before they leave it).
+3. **Pay.** The owner or an approved agent submits an encrypted amount. The contract computes, on ciphertext, whether it fits what is left of both windows and whether it is above the threshold.
+4. **Settle.**
+   - Within limits and under the threshold: paid at once.
+   - Above the threshold: held for you. Approve or decline it after decrypting.
+   - Over a limit: settles zero. The call does **not** revert, because a revert would tell observers that a limit was hit.
+5. **Decrypt.** Your wallet signs a decryption permit and the Zama relayer returns the values you are allowed to read.
 
-| Script | Purpose |
-| --- | --- |
-| `npm run dev` | Start the development server |
-| `npm run build` | Create a production build |
-| `npm run start` | Run the production build |
-| `npm run typecheck` | Type-check the project |
+### What is encrypted, and who can decrypt it
+
+| Data | Public? | Who can decrypt |
+| --- | --- | --- |
+| Daily limit, weekly limit, approval threshold | Encrypted | Owner, plus auditors the owner grants |
+| Spend so far today and this week | Encrypted | Owner, plus granted auditors |
+| Payout amount | Encrypted | Owner, granted auditors. The recipient sees what they received in their own cUSDC balance |
+| Payout outcome: paid, held, or refused | Encrypted | Owner, granted auditors |
+| Owner, agent and recipient addresses | Public | Everyone |
+| Policy name and group | Public | Everyone |
+| That a payout happened, under which policy, and when | Public | Everyone |
+
+The full threat model, including what leaks and what Veil does not protect against, is in [docs/PRIVACY_MODEL.md](docs/PRIVACY_MODEL.md).
+
+## Live contracts
+
+| Contract | Network | Address |
+| --- | --- | --- |
+| `VeilPayroll` | BNB Smart Chain Testnet (97) | Deploy it yourself with the steps below, then record the address here |
+| Confidential USDC (Mock), `cUSDCMock` | BNB Smart Chain Testnet (97) | [`0xbD875FBC6048461f703691793049Da082CeF9e78`](https://testnet.bscscan.com/address/0xbD875FBC6048461f703691793049Da082CeF9e78) |
+| USDC (Mock), `USDCMock` | BNB Smart Chain Testnet (97) | [`0xF468c93b4F9c5Fc72698d0674B7C5c61ceD124DC`](https://testnet.bscscan.com/address/0xF468c93b4F9c5Fc72698d0674B7C5c61ceD124DC) |
+
+The two token addresses come from [Zama's published testnet addresses](https://docs.zama.org/protocol/addresses/testnet/apps). Their symbols and the selectors Veil calls were checked against the live chain.
+
+## Quick start
+
+**Prerequisites:** Node.js 20+, npm, and [Foundry](https://getfoundry.sh) for the contract.
+
+```bash
+npm install
+npm run dev          # http://localhost:3000, runs in demo mode with sample data
+```
+
+### Test the contract
+
+```bash
+npm run test:contracts
+```
+
+35 tests cover limits, rollovers, approvals, agent access, ACL rules and selective disclosure, using Zama's `@fhevm/forge` cleartext stack. Gas-metered homomorphic cost per payout is measured in the tests and stays under the protocol caps.
+
+### Go live on BNB Chain Testnet
+
+1. Get test BNB from the [BNB Chain faucet](https://www.bnbchain.org/en/testnet-faucet).
+2. Deploy the contract from your own wallet. Keep the key in your shell, never in a committed file:
+   ```bash
+   export PRIVATE_KEY=0x…
+   npm run deploy:bsc
+   ```
+3. Put the printed address in `.env` and restart the dev server:
+   ```bash
+   NEXT_PUBLIC_VEIL_PAYROLL_ADDRESS=0x…
+   ```
+4. Open the app, connect your wallet, and go to **Payouts**: mint test USDC, shield it, authorize Veil, then create a policy and run a payout.
+
+Without the address or a connected wallet on BNB Chain Testnet, every page shows clearly labelled sample data.
 
 ### Environment variables
 
-None.
+| Variable | Purpose |
+| --- | --- |
+| `NEXT_PUBLIC_VEIL_PAYROLL_ADDRESS` | Address of the deployed `VeilPayroll`. Optional: without it the app runs in demo mode. |
+| `PRIVATE_KEY` | Deployer key for `npm run deploy:bsc`. Set it in your shell only. |
+| `RPC_PROXY_BASE_URL`, `RPC_PROXY_TOKEN`, `RPC_PROXY_CHAINS` | Provisioned by Arc Studio. Optional outside Arc Studio and not read by the app. |
 
-## Trying the demo
+### Scripts
 
-1. Open the landing page and choose **View demo** to load sample policies, or **Set up your agent** to go through onboarding.
-2. In **Activity**, approve or decline the payment marked "Needs approval".
-3. Use **Reveal values** in the header to see hidden figures. They hide again when you leave the tab.
-4. Open **Generate proof** on any payment and choose which facts to disclose.
-5. Connect a wallet from the header. If it is on another network, Veil offers to switch to BNB Chain Testnet.
+| Script | Purpose |
+| --- | --- |
+| `npm run dev` | Development server |
+| `npm run build` / `npm run start` | Production build and server |
+| `npm run typecheck` | Type-check the app |
+| `npm run build:contracts` | Compile the contract |
+| `npm run test:contracts` | Run the contract tests |
+| `npm run deploy:bsc` | Deploy `VeilPayroll` to BNB Chain Testnet |
+
+## Using an agent
+
+An agent is any address the owner approves in **Payouts**. It calls `pay(owner, policyId, recipient, encryptedAmount, inputProof)` with an amount it encrypted for the Veil contract using the [Zama SDK](https://docs.zama.org/protocol/sdk/guides/encrypt-decrypt). The owner can pause the agent or all payouts at any time. See [`contracts/src/VeilPayroll.sol`](contracts/src/VeilPayroll.sol) for the full interface.
+
+## Tech stack
+
+- **Contract:** Solidity 0.8.24 on [Zama's FHEVM](https://docs.zama.org/protocol) (`@fhevm/solidity`), tested with Foundry and `@fhevm/forge`
+- **Token:** ERC-7984 confidential tokens (Zama's `cUSDCMock`)
+- **App:** Next.js 15, React 19, TypeScript, Tailwind CSS 4, viem
+- **Encryption and decryption in the browser:** `@zama-fhe/sdk` with the hosted testnet relayer
 
 ## Project structure
 
 ```
-app/                  Routes: landing, onboarding, dashboard, policies, activity, settings
-components/           UI, grouped by feature (activity, dashboard, landing, policies, ui)
-lib/chains.ts         Network registry (BNB Chain Testnet today)
-lib/wallet.ts         Wallet connection and network switching
-lib/use-wallet.ts     Shared wallet state for the header, dashboard and settings
-lib/store.ts          Local, browser-only persistence
-lib/activity.ts       Sample activity and approval handling
+contracts/src/        VeilPayroll.sol
+contracts/test/       Foundry tests and a confidential token test double
+contracts/script/     Deploy script for BNB Chain Testnet
+app/                  Routes: landing, onboarding, dashboard, policies, payouts, activity, settings
+components/live/      Pages backed by the contract (policies, activity, dashboard)
+components/payouts/   Fund, pay and agent cards
+lib/veil/             ABI, contract reads and writes, Zama SDK wrapper
+docs/                 Privacy model and submission checklist
 ```
 
-## Security notes
+## Status and known limits
 
-- Veil never asks for a seed phrase or private key. It only requests your address and, if needed, a network switch.
-- Policies and settings are kept in your browser's local storage for the demo. Real policy data should not be stored this way.
-- Hiding values in the interface is a display feature. Real privacy requires encrypting data before it reaches the client, which is on the roadmap.
+- **Testnet prototype.** Test tokens only. It has had an automated review and a test suite, not an independent audit. Do not use it with real funds.
+- **Recipient addresses are public.** Veil hides amounts and limits, not who is paid.
+- **Colluding agent and recipient.** An agent and a recipient working together can probe the limits by submitting chosen amounts and watching the recipient's balance. Keep recipient lists tight and agents trusted.
+- **Audit grants are permanent** for the handles they cover. Changing a limit creates a new ciphertext that earlier grants do not cover.
+- **Not yet run end to end here.** Encrypting inputs against Zama's hosted BNB Chain Testnet relayer was verified from the build sandbox. The wallet-signed flows (decrypt, fund, pay) need a funded wallet and the deployed contract, so run through them once after you deploy.
+- **Demo mode** keeps a sample treasury, sample activity and a sample "proof" so the product can be explored without a wallet. These are clearly labelled and never touch the chain.
 
 ## Roadmap
 
-- [x] Policy builder, approvals, reveal and proof flows
-- [x] Responsive layout for phones and desktops
-- [x] Wallet connect, network switch and test balance on BNB Chain Testnet
-- [ ] Policy enforcement in a smart contract
-- [ ] Encrypted amounts and recipients
-- [ ] Verifiable proofs
-- [ ] Additional networks
+- [x] Encrypted policies, limits and approvals enforced in a smart contract
+- [x] Confidential payouts in cUSDC from the owner's wallet
+- [x] Agent role with no read access, pause switch, and selective disclosure
+- [x] Responsive app for phones and desktops
+- [ ] Stealth addresses to hide recipients
+- [ ] Recurring schedules run by the agent
+- [ ] Independent security audit
+- [ ] Mainnet and more networks

@@ -1,0 +1,116 @@
+import { BaseError, ContractFunctionRevertedError, isAddress, type Abi, type Address } from "viem";
+import { ERROR_COPY, cusdcAbi, payrollAbi, usdcAbi } from "./abi";
+import { getWalletClient, publicClient } from "./clients";
+import { PAYROLL_ADDRESS, TOKENS } from "./config";
+import { encryptUint64 } from "./zama";
+
+export type Tx = { hash: `0x${string}` };
+
+export function friendlyError(e: unknown): string {
+  if (e instanceof BaseError) {
+    const reverted = e.walk((x) => x instanceof ContractFunctionRevertedError);
+    if (reverted instanceof ContractFunctionRevertedError && reverted.data?.errorName) {
+      return ERROR_COPY[reverted.data.errorName] ?? reverted.data.errorName;
+    }
+    if (/user rejected|denied|4001/i.test(e.message)) return "Request declined in your wallet.";
+    return e.shortMessage;
+  }
+  const msg = e instanceof Error ? e.message : String(e);
+  return /user rejected|denied/i.test(msg) ? "Request declined in your wallet." : msg;
+}
+
+const payroll = () => {
+  if (!PAYROLL_ADDRESS) throw new Error("VeilPayroll is not configured.");
+  return PAYROLL_ADDRESS;
+};
+
+async function send(account: Address, request: { address: Address; abi: Abi; functionName: string; args?: readonly unknown[] }): Promise<Tx> {
+  const wallet = getWalletClient(account);
+  const hash = await wallet.writeContract({ ...request, account, chain: wallet.chain } as never);
+  const receipt = await publicClient.waitForTransactionReceipt({ hash });
+  if (receipt.status !== "success") throw new Error("The transaction failed onchain.");
+  return { hash };
+}
+
+// ---------------------------------------------------------------- funding
+
+/** USDCMock has a public mint, so anyone can get test funds. */
+export const mintTestUsdc = (account: Address, amount: bigint) =>
+  send(account, { address: TOKENS.usdc, abi: usdcAbi, functionName: "mint", args: [account, amount] });
+
+/** Shield public USDCMock into confidential cUSDCMock: approve, then wrap. */
+export async function shield(account: Address, amount: bigint): Promise<Tx> {
+  const allowance = await publicClient.readContract({ address: TOKENS.usdc, abi: usdcAbi, functionName: "allowance", args: [account, TOKENS.cusdc] });
+  if (allowance < amount) await send(account, { address: TOKENS.usdc, abi: usdcAbi, functionName: "approve", args: [TOKENS.cusdc, amount] });
+  return send(account, { address: TOKENS.cusdc, abi: cusdcAbi, functionName: "wrap", args: [account, amount] });
+}
+
+/** Let VeilPayroll move confidential USDC from the owner's balance, for `days` days. */
+export function authorizePayroll(account: Address, days = 30): Promise<Tx> {
+  const until = Math.floor(Date.now() / 1000) + days * 86_400;
+  return send(account, { address: TOKENS.cusdc, abi: cusdcAbi, functionName: "setOperator", args: [payroll(), until] });
+}
+
+export const revokePayroll = (account: Address) =>
+  send(account, { address: TOKENS.cusdc, abi: cusdcAbi, functionName: "setOperator", args: [payroll(), 0] });
+
+// --------------------------------------------------------------- policies
+
+export type PolicyInput = { label: string; category: number; recipients: Address[]; daily: bigint; weekly: bigint; threshold: bigint };
+
+export async function createPolicy(account: Address, p: PolicyInput): Promise<Tx> {
+  const enc = await encryptUint64([p.daily, p.weekly, p.threshold], payroll(), account);
+  return send(account, {
+    address: payroll(), abi: payrollAbi, functionName: "createPolicy",
+    args: [p.label, p.category, p.recipients, enc.handles[0], enc.handles[1], enc.handles[2], enc.proof],
+  });
+}
+
+export async function updatePolicy(account: Address, policyId: number, p: Omit<PolicyInput, "recipients">): Promise<Tx> {
+  const enc = await encryptUint64([p.daily, p.weekly, p.threshold], payroll(), account);
+  return send(account, {
+    address: payroll(), abi: payrollAbi, functionName: "updatePolicy",
+    args: [BigInt(policyId), p.label, p.category, enc.handles[0], enc.handles[1], enc.handles[2], enc.proof],
+  });
+}
+
+export const setPolicyActive = (account: Address, id: number, active: boolean) =>
+  send(account, { address: payroll(), abi: payrollAbi, functionName: "setPolicyActive", args: [BigInt(id), active] });
+
+export const setRecipient = (account: Address, id: number, recipient: Address, allowed: boolean) =>
+  send(account, { address: payroll(), abi: payrollAbi, functionName: "setRecipient", args: [BigInt(id), recipient, allowed] });
+
+export const setAgent = (account: Address, agent: Address, allowed: boolean) =>
+  send(account, { address: payroll(), abi: payrollAbi, functionName: "setAgent", args: [agent, allowed] });
+
+export const setPaused = (account: Address, value: boolean) =>
+  send(account, { address: payroll(), abi: payrollAbi, functionName: "setPaused", args: [value] });
+
+// ---------------------------------------------------------------- payouts
+
+/** Encrypt the amount in the browser, then submit it. Only the ciphertext goes onchain. */
+export async function pay(account: Address, owner: Address, policyId: number, recipient: Address, amount: bigint): Promise<Tx> {
+  const enc = await encryptUint64([amount], payroll(), account);
+  return send(account, {
+    address: payroll(), abi: payrollAbi, functionName: "pay",
+    args: [owner, BigInt(policyId), recipient, enc.handles[0], enc.proof],
+  });
+}
+
+export const approvePayment = (account: Address, id: number) =>
+  send(account, { address: payroll(), abi: payrollAbi, functionName: "approvePayment", args: [BigInt(id)] });
+
+export const declinePayment = (account: Address, id: number) =>
+  send(account, { address: payroll(), abi: payrollAbi, functionName: "declinePayment", args: [BigInt(id)] });
+
+// --------------------------------------------------- selective disclosure
+
+export function grantPaymentAudit(account: Address, id: number, auditor: string): Promise<Tx> {
+  if (!isAddress(auditor)) throw new Error("Enter a valid auditor address.");
+  return send(account, { address: payroll(), abi: payrollAbi, functionName: "grantPaymentAudit", args: [BigInt(id), auditor] });
+}
+
+export function grantPolicyAudit(account: Address, id: number, auditor: string): Promise<Tx> {
+  if (!isAddress(auditor)) throw new Error("Enter a valid auditor address.");
+  return send(account, { address: payroll(), abi: payrollAbi, functionName: "grantPolicyAudit", args: [BigInt(id), auditor] });
+}

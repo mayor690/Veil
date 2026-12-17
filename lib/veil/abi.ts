@@ -1,0 +1,62 @@
+import { parseAbi } from "viem";
+
+/** Encrypted values cross the ABI as bytes32 handles. */
+export const payrollAbi = parseAbi([
+  "function createPolicy(string label, uint8 category, address[] recipients, bytes32 dailyLimit, bytes32 weeklyLimit, bytes32 approvalThreshold, bytes inputProof) returns (uint256)",
+  "function updatePolicy(uint256 policyId, string label, uint8 category, bytes32 dailyLimit, bytes32 weeklyLimit, bytes32 approvalThreshold, bytes inputProof)",
+  "function setPolicyActive(uint256 policyId, bool active)",
+  "function setRecipient(uint256 policyId, address recipient, bool allowed)",
+  "function setAgent(address agent, bool allowed)",
+  "function setPaused(bool value)",
+  "function pay(address owner, uint256 policyId, address recipient, bytes32 encryptedAmount, bytes inputProof) returns (uint256)",
+  "function approvePayment(uint256 paymentId)",
+  "function declinePayment(uint256 paymentId)",
+  "function grantPaymentAudit(uint256 paymentId, address auditor)",
+  "function grantPolicyAudit(uint256 policyId, address auditor)",
+  "function policyCount(address owner) view returns (uint256)",
+  "function paymentCount() view returns (uint256)",
+  "function paused(address owner) view returns (bool)",
+  "function isAgent(address owner, address agent) view returns (bool)",
+  "function isRecipientAllowed(address owner, uint256 policyId, address recipient) view returns (bool)",
+  "function getRecipients(address owner, uint256 policyId) view returns (address[])",
+  "function getPolicyMeta(address owner, uint256 policyId) view returns (bool active, uint8 category, string label, uint64 dayIndex, uint64 weekIndex)",
+  "function getPolicyHandles(address owner, uint256 policyId) view returns (bytes32 dailyLimit, bytes32 weeklyLimit, bytes32 threshold, bytes32 spentDay, bytes32 spentWeek)",
+  "function getPayment(uint256 paymentId) view returns (address owner, address submitter, address recipient, uint256 policyId, uint64 submittedAt, bool resolved, bytes32 sent, bytes32 pending)",
+  "function currentWindow() view returns (uint64 dayIndex, uint64 weekIndex)",
+  "error NotAuthorized()",
+  "error OwnerPaused()",
+  "error UnknownPolicy()",
+  "error UnknownPayment()",
+  "error PolicyInactive()",
+  "error RecipientNotAllowed(address recipient)",
+  "error NotOperator()",
+  "error AlreadyResolved()",
+  "error InvalidArgument()",
+]);
+
+export const cusdcAbi = parseAbi([
+  "function setOperator(address operator, uint48 until)",
+  "function isOperator(address holder, address spender) view returns (bool)",
+  "function confidentialBalanceOf(address account) view returns (bytes32)",
+  "function wrap(address to, uint256 amount) returns (bytes32)",
+]);
+
+export const usdcAbi = parseAbi([
+  "function mint(address to, uint256 amount)",
+  "function approve(address spender, uint256 amount) returns (bool)",
+  "function allowance(address owner, address spender) view returns (uint256)",
+  "function balanceOf(address account) view returns (uint256)",
+]);
+
+/** Plain-English messages for the contract's custom errors. */
+export const ERROR_COPY: Record<string, string> = {
+  NotAuthorized: "Only the owner or an approved agent can do that.",
+  OwnerPaused: "Payments are paused. Resume them first.",
+  UnknownPolicy: "That policy doesn't exist.",
+  UnknownPayment: "That payment doesn't exist.",
+  PolicyInactive: "That policy is paused.",
+  RecipientNotAllowed: "That address isn't on the policy's recipient list.",
+  NotOperator: "Authorize Veil to move your confidential USDC first.",
+  AlreadyResolved: "You already decided on this payment.",
+  InvalidArgument: "Check the policy details and try again.",
+};

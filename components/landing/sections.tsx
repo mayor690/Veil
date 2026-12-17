@@ -36,9 +36,9 @@ export function HowItWorks() {
 export function Principles() {
   const items = [
     [ShieldCheck, "You set the limits", "Per-day and per-week caps, allowed recipients, and an approval threshold. The agent can’t go past them."],
-    [Wallet, "Your wallet, your keys", "Connect your own wallet on BNB Chain. Veil never asks for a seed phrase or a private key."],
-    [EyeOff, "Private by default", "Amounts and recipients stay behind a veil until you choose to reveal them, and they re-hide when you leave the tab."],
-    [FileCheck2, "Prove only what’s needed", "Pick the facts to disclose. Everything you leave unchecked stays out of the proof."],
+    [Wallet, "Your wallet, your keys", "Connect your own wallet on BNB Chain. Funds stay in your wallet, and Veil never asks for a seed phrase or a private key."],
+    [EyeOff, "Encrypted, not just hidden", "Limits, spend and every amount are encrypted onchain with Zama’s fully homomorphic encryption. The contract checks limits on ciphertext, so nobody learns a figure, not even the chain."],
+    [FileCheck2, "Disclose only what’s needed", "Give an auditor permission to decrypt one payment or one policy. They see exactly that, and nothing else."],
   ] as const;
   return (
     <section id="privacy" className="scroll-mt-24 border-t border-border py-16 md:py-24">
@@ -57,8 +57,8 @@ export function Principles() {
 }
 
 export function Roadmap() {
-  const now = ["Policy builder with daily, weekly and approval limits", "Approve or decline payments above your threshold", "Reveal and hide figures, with auto-hide on tab leave", "Wallet connect, network switch and test balance on BNB Chain Testnet"];
-  const next = ["Policy enforcement in a smart contract", "Encrypted amounts and recipients onchain", "Verifiable proofs a third party can check", "More networks"];
+  const now = ["Encrypted daily, weekly and approval limits, enforced on ciphertext in a smart contract", "Encrypted payouts in confidential USDC, straight from your wallet to the recipient", "Hold, approve or decline payments above your threshold", "Agent access that can pay but can’t read limits, plus selective disclosure to auditors"];
+  const next = ["Hide recipient addresses with stealth addresses", "Independent security audit before any mainnet use", "Recurring payroll schedules run by the agent", "More networks"];
   const List = ({ items, done }: { items: string[]; done?: boolean }) => (
     <ul className="mt-5 space-y-3">
       {items.map((t) => (
@@ -72,10 +72,10 @@ export function Roadmap() {
   return (
     <section id="roadmap" className="scroll-mt-24 border-t border-border py-16 md:py-24">
       <p className="text-xs uppercase tracking-[0.1em] text-primary">Status</p>
-      <h2 className={`mt-3 max-w-xl ${heading}`}>Honest about what works today.</h2>
-      <p className="mt-3 max-w-xl text-sm text-muted-foreground">Veil is an early demo on testnet. The product flow is built; policy enforcement and onchain privacy are next.</p>
+      <h2 className={`mt-3 max-w-xl ${heading}`}>What works today, and what doesn’t.</h2>
+      <p className="mt-3 max-w-xl text-sm text-muted-foreground">Veil runs on BNB Chain Testnet with test tokens only. Until you connect a wallet and deploy the contract, the app shows labelled sample data.</p>
       <div className="mt-10 grid gap-4 md:grid-cols-2">
-        <Card className="p-6"><div className="flex items-center justify-between"><h3 className="font-medium">Working today</h3><Badge tone="success">Demo</Badge></div><List items={now} done /></Card>
+        <Card className="p-6"><div className="flex items-center justify-between"><h3 className="font-medium">Working today</h3><Badge tone="success">Testnet</Badge></div><List items={now} done /></Card>
         <Card className="p-6"><div className="flex items-center justify-between"><h3 className="font-medium">Up next</h3><Badge>Planned</Badge></div><List items={next} /></Card>
       </div>
       <div className="mt-4 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">

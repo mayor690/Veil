@@ -9,6 +9,9 @@ import { resolve, type Event } from "@/lib/activity";
 import { useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { ProofDialog } from "./proof-dialog";
+import { LiveActivity } from "@/components/live/live-activity";
+import { ModeBanner } from "@/components/live/live-banner";
+import { useLive } from "@/lib/veil/use-live";
 
 type Filter = "all" | "pending" | "payment" | "policy";
 const FILTERS: [Filter, string][] = [["all", "All"], ["pending", "Needs approval"], ["payment", "Payments"], ["policy", "Policy changes"]];
@@ -67,7 +70,7 @@ function Item({ e, onProof, onDecide }: { e: Event; onProof: () => void; onDecid
   );
 }
 
-export function ActivityView({ events, initialFilter = "all" }: { events: Event[]; initialFilter?: Filter }) {
+function DemoActivity({ events, initialFilter = "all" }: { events: Event[]; initialFilter?: Filter }) {
   const [state, update] = useStore();
   const [filter, setFilter] = useState<Filter>(initialFilter);
   const [proofFor, setProofFor] = useState<Event | null>(null);
@@ -82,6 +85,7 @@ export function ActivityView({ events, initialFilter = "all" }: { events: Event[
   return (
     <Page>
       <PageHeader title="Activity" note="Private by default. You choose what to reveal, and to whom." />
+      <ModeBanner />
       <div className="max-w-3xl">
         <div role="group" aria-label="Filter activity" className="no-scrollbar -mx-4 flex gap-1 overflow-x-auto px-4 sm:mx-0 sm:inline-flex sm:rounded-xl sm:bg-card sm:p-1 sm:px-1">
           {FILTERS.map(([id, label]) => (
@@ -113,4 +117,10 @@ export function ActivityView({ events, initialFilter = "all" }: { events: Event[
       </div>
     </Page>
   );
+}
+
+export function ActivityView(props: { events: Event[]; initialFilter?: Filter }) {
+  const { ready, live } = useLive();
+  if (!ready) return <Page><div className="h-48 animate-pulse rounded-2xl bg-card" role="status" aria-label="Loading" /></Page>;
+  return live ? <Page><LiveActivity /></Page> : <DemoActivity {...props} />;
 }

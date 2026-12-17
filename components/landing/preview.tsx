@@ -29,7 +29,7 @@ export function Preview() {
           </li>
         ))}
       </ul>
-      <p className="border-t border-border px-5 py-3 text-xs text-muted-foreground">Sample payments. Tap Reveal to see how it works.</p>
+      <p className="border-t border-border px-5 py-3 text-xs text-muted-foreground">Sample payments. In the app, decrypting needs your wallet.</p>
     </Card>
   );
 }

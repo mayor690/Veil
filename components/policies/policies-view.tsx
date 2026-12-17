@@ -7,11 +7,14 @@ import { Plus, ShieldCheck } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Veiled } from "@/components/privacy";
 import { usd } from "@/lib/utils";
+import { LivePolicies } from "@/components/live/live-policies";
+import { ModeBanner } from "@/components/live/live-banner";
+import { useLive } from "@/lib/veil/use-live";
 import type { Policy } from "@/lib/policies";
 import { PolicyCard } from "./policy-card";
 import { PolicySheet } from "./policy-sheet";
 
-export function PoliciesView() {
+function DemoPolicies() {
   const [state, update] = useStore();
   const items = state?.policies ?? [];
   const setItems = (fn: (all: Policy[]) => Policy[]) => update({ policies: fn(items) });
@@ -28,6 +31,7 @@ export function PoliciesView() {
   return (
     <Page>
       <PageHeader title="Policies" note="The limits your agent has to stay within.">{items.length > 0 && create}</PageHeader>
+      <ModeBanner />
       {items.length ? (
         <>
         <Card className="mb-6 grid grid-cols-3 divide-x divide-border text-sm">
@@ -49,4 +53,10 @@ export function PoliciesView() {
       {editing && <PolicySheet policy={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} onSave={save} />}
     </Page>
   );
+}
+
+export function PoliciesView() {
+  const { ready, live } = useLive();
+  if (!ready) return <Page><div className="h-48 animate-pulse rounded-2xl bg-card" role="status" aria-label="Loading" /></Page>;
+  return live ? <Page><LivePolicies /></Page> : <DemoPolicies />;
 }

@@ -19,7 +19,7 @@ export const BNB_TESTNET: Network = {
   name: "BNB Smart Chain Testnet",
   short: "BNB Chain",
   currency: { name: "Test BNB", symbol: "tBNB", decimals: 18 },
-  rpc: ["https://data-seed-prebsc-1-s1.bnbchain.org:8545"],
+  rpc: ["https://bsc-testnet.bnbchain.org"],
   explorer: "https://testnet.bscscan.com",
   faucet: "https://www.bnbchain.org/en/testnet-faucet",
 };

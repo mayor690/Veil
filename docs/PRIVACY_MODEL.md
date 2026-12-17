@@ -1,0 +1,63 @@
+# Veil privacy model
+
+This page explains what Veil keeps private, who can decrypt it, and where it stops protecting you. Veil runs on BNB Smart Chain Testnet with Zama's confidential protocol (fully homomorphic encryption, FHE).
+
+## Roles
+
+| Role | Who | Power |
+| --- | --- | --- |
+| Owner | The employer's wallet | Creates policies, sets limits, funds payroll, approves held payments, grants audits, pauses |
+| Agent | An address the owner approves | Submits encrypted payouts inside the owner's policies. Nothing else |
+| Recipient | A wallet on a policy's recipient list | Receives cUSDC. Reads their own balance through the token |
+| Auditor | An address the owner chooses | Decrypts only the handles the owner grants |
+| Observer | Anyone | Reads public chain data |
+
+## What is encrypted
+
+All of these are `euint64` ciphertexts stored in the contract:
+
+- Daily limit, weekly limit and approval threshold of each policy
+- Spend so far in the current day and week
+- The amount of each payout that was sent, and the amount held for approval
+
+The contract works on these values without decrypting them: it subtracts spend from limits, compares an amount with what is left, and selects between "pay" and "pay zero".
+
+## What is public
+
+- Owner, agent and recipient addresses
+- Policy names and groups (employees, contractors, agents, other)
+- That a payout was submitted, under which policy, to whom, and when
+- Which addresses are on a policy's recipient list, and who the owner's agents are
+- Whether payouts are paused
+
+## Who can decrypt what
+
+Access to each ciphertext is controlled by Zama's access control list (ACL). Veil grants:
+
+| Ciphertext | Owner | Agent | Recipient | Auditor |
+| --- | --- | --- | --- | --- |
+| Policy limits, threshold, spend | Yes | No | No | Only if granted |
+| Payout sent and held amounts | Yes | No | No (they see their cUSDC balance) | Only if granted |
+
+Decryption happens off chain. The owner's wallet signs a decryption permit, and Zama's key management service returns the plaintext for the handles the ACL allows. The browser keeps plaintext in memory only, so a page reload hides everything again.
+
+## Why refused payments do not revert
+
+A normal contract reverts when a payment is too large. A revert is public, so it would tell every observer that the payment hit a limit, which leaks the limit. Veil instead settles zero when a payment does not fit, so a refused payment looks the same as a paid one from outside.
+
+## Honest limits
+
+1. **Recipients are public.** Anyone can see who was paid, how often, and when. Only the amounts are hidden. Hiding recipients needs stealth addresses, which are on the roadmap.
+2. **Colluding agent and recipient.** An agent can choose the amount it submits. If a recipient helps, they can watch their own balance after each payout and learn whether that amount was paid. Over many probes this narrows down the limits. Access control on ciphertexts cannot hide a payout from the person who receives it. Mitigation: short recipient lists and trusted agents.
+3. **Timing and size of activity.** The number of payouts and their timing are public. Gas use is similar for every payout.
+4. **Audit grants are permanent.** The ACL cannot revoke access. A grant covers the ciphertext handles that exist when you grant it. When a limit or spend changes, a new handle is created that earlier grants do not cover.
+5. **Trust in Zama's protocol.** Confidentiality depends on Zama's threshold key management and coprocessor. Veil inherits their assumptions.
+6. **Testnet and unaudited.** The contract has been reviewed with automated tools and tested, but has not had an independent audit.
+7. **cUSDC is a test token.** `cUSDCMock` and `USDCMock` are Zama's testnet mocks.
+
+## Windows and approvals
+
+- Daily and weekly limits use fixed UTC windows: the day number is `timestamp / 1 day` and the week number is `timestamp / 7 days`. Spend resets when the window changes.
+- If the owner lowers a limit below what was already spent, the remaining allowance is clamped to zero instead of wrapping around.
+- A payment above the threshold is held. When the owner approves, limits are checked again at that moment.
+- A payment settles all or nothing. It never pays part of an amount.

@@ -26,12 +26,12 @@ export default function Landing() {
           <div>
             <ChainBadge long />
             <h1 className="mt-6 text-balance text-4xl font-medium leading-[1.05] sm:text-5xl md:text-6xl">Payroll that keeps its figures to itself.</h1>
-            <p className="mt-6 max-w-md text-lg leading-relaxed text-muted-foreground">Set the rules once. Veil’s agent pays your team, contractors and other agents on BNB Chain, private by default.</p>
+            <p className="mt-6 max-w-md text-lg leading-relaxed text-muted-foreground">Set the rules once. Veil’s agent pays your team, contractors and other agents on BNB Chain, with every limit and amount encrypted onchain.</p>
             <div className="mt-9 flex flex-col gap-3 sm:flex-row">
               <Link href="/dashboard" className={primary}>Set up your agent<ArrowRight className="size-4" /></Link>
               <DemoButton className={secondary} />
             </div>
-            <p className="mt-5 max-w-md text-xs text-muted-foreground">Early demo on testnet. No real funds move, and onchain privacy and proofs are not built yet.</p>
+            <p className="mt-5 max-w-md text-xs text-muted-foreground">Testnet only, with test tokens. Sample data shows until you connect a wallet and deploy the contract.</p>
           </div>
           <Preview />
         </section>

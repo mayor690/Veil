@@ -3,8 +3,9 @@ import { button } from "@/components/ui/button";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { MotionConfig } from "framer-motion";
-import { Activity, Eye, EyeOff, LayoutGrid, Settings, ShieldCheck } from "lucide-react";
+import { Activity, Eye, EyeOff, LayoutGrid, Send, Settings, ShieldCheck } from "lucide-react";
 import { useStore } from "@/lib/store";
+import { useLive } from "@/lib/veil/use-live";
 import { events, resolve } from "@/lib/activity";
 import { cn } from "@/lib/utils";
 import { ChainBadge } from "./chain-badge";
@@ -12,12 +13,13 @@ import { Logo, Mark } from "./logo";
 import { PrivacyProvider, usePrivacy } from "./privacy";
 import { WalletButton, WalletNotice } from "./wallet-button";
 
-const NAV = [["/dashboard", "Dashboard", LayoutGrid], ["/policies", "Policies", ShieldCheck], ["/activity", "Activity", Activity], ["/settings", "Agent", Settings]] as const;
+const NAV = [["/dashboard", "Dashboard", LayoutGrid], ["/policies", "Policies", ShieldCheck], ["/payouts", "Payouts", Send], ["/activity", "Activity", Activity], ["/settings", "Agent", Settings]] as const;
 type Item = (typeof NAV)[number];
 
 function usePending() {
   const [state] = useStore();
-  return resolve(events, state?.decisions).filter((e) => e.pending).length;
+  const { live } = useLive();
+  return live ? 0 : resolve(events, state?.decisions).filter((e) => e.pending).length; // sample approvals only exist in demo mode
 }
 
 function SideLink({ item: [href, label, Icon], path }: { item: Item; path: string }) {
@@ -86,7 +88,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             </nav>
             <div className="mt-auto rounded-2xl border border-border bg-card/60 p-4 text-xs leading-relaxed text-muted-foreground">
               <ChainBadge long className="mb-3" />
-              Early demo. Treasury figures are samples and no real funds move.
+              Testnet only. Sample data shows until you connect a wallet and deploy the contract.
             </div>
           </aside>
           <div className="min-w-0">
