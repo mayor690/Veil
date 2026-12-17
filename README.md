@@ -69,9 +69,11 @@ The full threat model, including what leaks and what Veil does not protect again
 
 | Contract | Network | Address |
 | --- | --- | --- |
-| `VeilPayroll` | BNB Smart Chain Testnet (97) | Deploy it yourself with the steps below, then record the address here |
+| `VeilPayroll` | BNB Smart Chain Testnet (97) | [`0xfF2AF9cece22cb658d1B626c9024588DF2E301C8`](https://testnet.bscscan.com/address/0xfF2AF9cece22cb658d1B626c9024588DF2E301C8) |
 | Confidential USDC (Mock), `cUSDCMock` | BNB Smart Chain Testnet (97) | [`0xbD875FBC6048461f703691793049Da082CeF9e78`](https://testnet.bscscan.com/address/0xbD875FBC6048461f703691793049Da082CeF9e78) |
 | USDC (Mock), `USDCMock` | BNB Smart Chain Testnet (97) | [`0xF468c93b4F9c5Fc72698d0674B7C5c61ceD124DC`](https://testnet.bscscan.com/address/0xF468c93b4F9c5Fc72698d0674B7C5c61ceD124DC) |
+
+`VeilPayroll` was deployed at block 149001503 in transaction [`0xc7cf…4a6f`](https://testnet.bscscan.com/tx/0xc7cf74667e7e324a54e75116759a92a1bfe27dded57eeec261166825752d4a6f).
 
 The two token addresses come from [Zama's published testnet addresses](https://docs.zama.org/protocol/addresses/testnet/apps). Their symbols and the selectors Veil calls were checked against the live chain.
 
@@ -113,6 +115,7 @@ Without the address or a connected wallet on BNB Chain Testnet, every page shows
 | Variable | Purpose |
 | --- | --- |
 | `NEXT_PUBLIC_VEIL_PAYROLL_ADDRESS` | Address of the deployed `VeilPayroll`. Optional: without it the app runs in demo mode. |
+| `NEXT_PUBLIC_SITE_URL` | Public origin of the deployed app, so social cards use absolute URLs. Optional. |
 | `PRIVATE_KEY` | Deployer key for `npm run deploy:bsc`. Set it in your shell only. |
 | `RPC_PROXY_BASE_URL`, `RPC_PROXY_TOKEN`, `RPC_PROXY_CHAINS` | Provisioned by Arc Studio. Optional outside Arc Studio and not read by the app. |
 
