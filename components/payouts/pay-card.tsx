@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, ExternalLink, Loader2, Lock, X } from "lucide-react";
 import Link from "next/link";
 import { parseUnits, type Address } from "viem";
@@ -13,6 +13,8 @@ import type { LivePayment, LivePolicy } from "@/lib/veil/reads";
 import { useRevealed } from "@/lib/veil/revealed";
 import type { usePayroll } from "@/lib/veil/use-live";
 import { shortAddress } from "@/lib/wallet";
+import { Avatar } from "@/components/ui/avatar";
+import { usePayees } from "@/lib/veil/book";
 import { cn } from "@/lib/utils";
 
 type Run = ReturnType<typeof usePayroll>["run"];
@@ -21,6 +23,7 @@ type Run = ReturnType<typeof usePayroll>["run"];
 function Result({ payment, amount, to, me, run, busy, lastHash, onAgain, onError }: {
   payment?: LivePayment; amount: string; to: string; me: Address; run: Run; busy: string; lastHash?: string; onAgain: () => void; onError: (m: string) => void;
 }) {
+  const { nameOf } = usePayees(me);
   const clear = useRevealed();
   const sent = payment ? clear[payment.sent] : undefined;
   const pending = payment ? clear[payment.pending] : undefined;
@@ -33,7 +36,7 @@ function Result({ payment, amount, to, me, run, busy, lastHash, onAgain, onError
         <span className="grid size-10 place-items-center rounded-full bg-success/15"><Check className="size-5 text-success" /></span>
         <div>
           <h2 className="font-medium">Payout submitted</h2>
-          <p className="text-sm text-muted-foreground">${Number(amount).toLocaleString()} to <span className="font-mono text-xs">{shortAddress(to)}</span></p>
+          <p className="text-sm text-muted-foreground">${Number(amount).toLocaleString()} to <span className="font-medium text-foreground">{nameOf(to)}</span></p>
         </div>
       </div>
       <p className="mt-5 rounded-2xl bg-muted/50 p-4 text-sm leading-relaxed text-muted-foreground">
@@ -68,10 +71,21 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
   const [amount, setAmount] = useState("");
   const [sent, setSent] = useState<{ amount: string; to: string }>();
 
+  const { find, nameOf } = usePayees(address);
+  const prefilled = useRef(false);
+  // Deep links: /payouts?policy=ID picks a policy, /payouts?to=0x… picks a payee (and a policy that allows them).
   useEffect(() => {
-    const wanted = Number(new URLSearchParams(window.location.search).get("policy"));
-    if (wanted) setPolicyId(wanted);
-  }, []);
+    if (prefilled.current || !policies.length) return;
+    prefilled.current = true;
+    const params = new URLSearchParams(window.location.search);
+    const wantedPolicy = Number(params.get("policy"));
+    const wantedTo = (params.get("to") ?? "").toLowerCase();
+    if (wantedPolicy) setPolicyId(wantedPolicy);
+    if (wantedTo) {
+      const hit = policies.find((p) => p.active && p.recipients.some((r) => r.toLowerCase() === wantedTo));
+      if (hit) { setPolicyId(hit.id); setRecipient(hit.recipients.find((r) => r.toLowerCase() === wantedTo)!); }
+    }
+  }, [policies]);
 
   const policy = usable.find((p) => p.id === policyId) ?? usable[0];
   const to = policy?.recipients.find((r) => r === recipient) ?? policy?.recipients[0] ?? "";
@@ -120,10 +134,10 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
             {policy?.recipients.map((r) => (
               <label key={r} className={cn("flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl border px-4 transition", to === r ? "border-primary bg-primary/[0.08]" : "border-border hover:border-border-strong")}>
                 <input type="radio" name="recipient" className="sr-only" checked={to === r} onChange={() => setRecipient(r)} />
-                <span className="grid size-9 place-items-center rounded-full bg-gradient-to-br from-primary/40 to-primary/10 font-mono text-[11px]">{r.slice(2, 4).toUpperCase()}</span>
+                <Avatar name={find(r)?.name} address={r} className="size-9 text-xs" />
                 <span className="min-w-0 flex-1">
-                  <span className="block font-mono text-sm">{shortAddress(r)}</span>
-                  {r.toLowerCase() === address.toLowerCase() && <span className="text-xs text-muted-foreground">Your wallet</span>}
+                  <span className="block truncate text-sm">{r.toLowerCase() === address.toLowerCase() && !find(r) ? "Your wallet" : nameOf(r)}</span>
+                  <span className="block font-mono text-xs text-muted-foreground">{shortAddress(r)}</span>
                 </span>
                 <span className={cn("grid size-5 place-items-center rounded-full border", to === r ? "border-primary bg-primary text-primary-foreground" : "border-border-strong")}>{to === r && <Check className="size-3" />}</span>
               </label>

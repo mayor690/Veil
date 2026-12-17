@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowRight, Check, Plus, Send, ShieldCheck } from "lucide-react";
+import { ArrowRight, CalendarClock, Check, Plus, Send, ShieldCheck, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -12,7 +12,11 @@ import { useRevealed } from "@/lib/veil/revealed";
 import { useTokenState } from "@/lib/veil/token-state";
 import { usePayroll } from "@/lib/veil/use-live";
 import { cn } from "@/lib/utils";
-import { shortAddress } from "@/lib/wallet";
+import { usePayees } from "@/lib/veil/book";
+import { useRuns } from "@/lib/veil/runs";
+import { Avatar } from "@/components/ui/avatar";
+import { DueRuns } from "./due-runs";
+import { LimitsHealth } from "./limits-health";
 import { ModeBanner } from "./live-banner";
 import { RevealButton, Secret } from "./secret";
 
@@ -56,6 +60,8 @@ export function LiveDashboard() {
   const { address, snap, setError, busy, run } = usePayroll();
   const { state: t, shielded } = useTokenState(address);
   const [funding, setFunding] = useState(false);
+  const { payees, nameOf, find } = usePayees(address);
+  const { runs } = useRuns(address);
   if (!address) return null;
   const policies = snap?.policies ?? [];
   const payments = snap?.payments ?? [];
@@ -76,6 +82,7 @@ export function LiveDashboard() {
       </PageHeader>
       <ModeBanner />
       <Setup steps={steps} onFund={() => setFunding(true)} />
+      <DueRuns owner={address} />
 
       <Card className="surface-glow overflow-hidden p-5 md:p-8">
         <div className="flex items-center justify-between gap-3">
@@ -98,6 +105,21 @@ export function LiveDashboard() {
         </dl>
       </Card>
 
+
+      <div className="mt-6 grid gap-3 sm:grid-cols-3">
+        {([
+          [CalendarClock, "Pay runs", runs.length ? `${runs.filter((r) => !r.done).length} scheduled` : "Run payroll in a tap", "/runs"],
+          [Users, "Payees", payees.length ? `${payees.length} saved` : "Save names for wallets", "/payees"],
+          [ShieldCheck, "Policies", `${policies.filter((p) => p.active).length} active`, "/policies"],
+        ] as const).map(([Icon, title, note, href]) => (
+          <Link key={href} href={href} className="group flex min-h-16 items-center gap-3.5 rounded-2xl border border-border bg-card/50 px-4 transition hover:border-border-strong hover:bg-card">
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><Icon className="size-[18px]" /></span>
+            <span className="min-w-0 flex-1"><span className="block text-sm">{title}</span><span className="block truncate text-xs text-muted-foreground">{note}</span></span>
+            <ArrowRight className="size-4 text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-foreground" />
+          </Link>
+        ))}
+      </div>
+
       <div className="mt-6 grid gap-6 lg:grid-cols-[1.4fr_1fr]">
         <Card className="min-w-0 overflow-hidden">
           <div className="flex items-center justify-between px-5 py-4 md:px-6 md:py-5"><h2 className="font-medium">Recent payouts</h2>
@@ -107,10 +129,10 @@ export function LiveDashboard() {
             <ul>
               {payments.slice(0, 5).map((p) => (
                 <li key={p.id} className="flex items-center gap-4 border-t border-border px-5 py-4 md:px-6">
-                  <span className="grid size-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-primary/40 to-primary/10 font-mono text-[11px]">{p.recipient.slice(2, 4).toUpperCase()}</span>
+                  <Avatar name={find(p.recipient)?.name} address={p.recipient} className="size-9 text-xs" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm">{policies.find((x) => x.id === p.policyId)?.label ?? `Policy ${p.policyId}`}</span>
-                    <span className="block truncate font-mono text-xs text-muted-foreground">to {shortAddress(p.recipient)}</span>
+                    <span className="block truncate text-xs text-muted-foreground">to {nameOf(p.recipient)}</span>
                   </span>
                   <span className="flex flex-col items-end gap-1.5 text-sm"><Secret handle={p.sent} /><PayoutStatus sent={p.sent} pending={p.pending} resolved={p.resolved} /></span>
                 </li>
@@ -122,7 +144,9 @@ export function LiveDashboard() {
           <Link href="/activity" className="flex min-h-12 items-center justify-between border-t border-border px-5 text-sm text-muted-foreground transition hover:text-foreground md:px-6">View all activity<ArrowRight className="size-4" /></Link>
         </Card>
 
-        <Card className="h-fit min-w-0 overflow-hidden">
+        <div className="space-y-6">
+          <LimitsHealth snap={snap} user={address} onError={setError} />
+          <Card className="h-fit min-w-0 overflow-hidden">
           <div className="flex items-center justify-between px-5 py-4 md:px-6 md:py-5"><h2 className="font-medium">Policies</h2>
             <Link href="/policies?new=1" className={button("ghost", "px-2.5 py-1.5")}><Plus className="size-3.5" />New</Link></div>
           {policies.length ? (
@@ -136,6 +160,7 @@ export function LiveDashboard() {
             </ul>
           ) : <p className="border-t border-border px-5 py-8 text-center text-sm text-muted-foreground md:px-6">No policies yet.</p>}
         </Card>
+        </div>
       </div>
       {funding && <FundSheet address={address} run={run} busy={busy} onClose={() => setFunding(false)} />}
     </>

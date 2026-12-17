@@ -3,7 +3,10 @@ import { button } from "@/components/ui/button";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LayoutGroup, MotionConfig, motion } from "framer-motion";
-import { Activity, Eye, EyeOff, LayoutGrid, Plus, Send, Settings, ShieldCheck, Wallet, type LucideIcon } from "lucide-react";
+import { Activity, CalendarClock, ChevronRight, Eye, EyeOff, LayoutGrid, MoreHorizontal, Plus, Search, Send, Settings, ShieldCheck, Users, Wallet, type LucideIcon } from "lucide-react";
+import { useState } from "react";
+import { Sheet } from "./ui/sheet";
+import { CommandPalette, openPalette } from "./command-palette";
 import { useStore } from "@/lib/store";
 import { events, resolve } from "@/lib/activity";
 import { ACTIVE_NETWORK } from "@/lib/chains";
@@ -23,9 +26,12 @@ const PAY = { href: "/payouts", label: "Payouts", icon: Send };
 const POLICIES = { href: "/policies", label: "Policies", icon: ShieldCheck };
 const ACTIVITY = { href: "/activity", label: "Activity", icon: Activity };
 const SETTINGS = { href: "/settings", label: "Settings", icon: Settings };
+const RUNS = { href: "/runs", label: "Pay runs", icon: CalendarClock };
+const PAYEES = { href: "/payees", label: "Payees", icon: Users };
 
-const SIDE: Item[] = [DASH, PAY, POLICIES, ACTIVITY, SETTINGS];
-const TABS: Item[] = [{ ...DASH, label: "Home" }, POLICIES, PAY, ACTIVITY, SETTINGS];
+const SIDE: Item[] = [DASH, PAY, RUNS, POLICIES, PAYEES, ACTIVITY, SETTINGS];
+const MORE: Item[] = [RUNS, PAYEES, SETTINGS];
+const TABS: Item[] = [{ ...DASH, label: "Home" }, POLICIES, PAY, ACTIVITY, { href: "#more", label: "More", icon: MoreHorizontal }];
 
 function usePending() {
   const [state] = useStore();
@@ -80,6 +86,9 @@ function Header() {
         <ChainBadge className="hidden sm:inline-flex md:hidden lg:inline-flex" />
       </div>
       <div className="flex items-center gap-2">
+        <button onClick={openPalette} aria-label="Search" className={button("secondary", "px-3")}>
+          <Search className="size-4" /><span className="hidden text-muted-foreground lg:inline">Search</span><kbd className="hidden rounded border border-border px-1.5 text-[10px] text-muted-foreground lg:inline">Ctrl K</kbd>
+        </button>
         <WalletButton />
         <button onClick={toggle} aria-pressed={revealed} aria-label={revealed ? "Hide values" : "Reveal values"} className={button("secondary", "px-3")}>
           <Icon className="size-4" /><span className="hidden lg:inline">{revealed ? "Hide values" : "Reveal values"}</span>
@@ -92,12 +101,26 @@ function Header() {
 /** Floating tab bar: four destinations and a raised primary action in the middle. */
 function BottomNav({ path }: { path: string }) {
   const pending = usePending();
+  const [more, setMore] = useState(false);
+  const moreOn = MORE.some((m) => path.startsWith(m.href));
   return (
+    <>
     <nav aria-label="Main" className="pointer-events-none fixed inset-x-0 bottom-0 z-30 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:hidden">
       <LayoutGroup id="tabs">
         <ul className="pointer-events-auto mx-auto grid max-w-md grid-cols-5 items-end rounded-[28px] border border-border-strong bg-[#151418]/90 px-1.5 pb-1.5 pt-1.5 shadow-[0_18px_50px_-12px_rgb(0_0_0/0.8),inset_0_1px_0_rgb(255_255_255/0.06)] backdrop-blur-2xl">
           {TABS.map(({ href, label, icon: Icon }) => {
-            const on = path.startsWith(href);
+            const on = href === "#more" ? moreOn : path.startsWith(href);
+            if (href === "#more") {
+              return (
+                <li key={href}>
+                  <button onClick={() => setMore(true)} aria-haspopup="dialog" className={cn("relative flex min-h-14 w-full flex-col items-center justify-center gap-0.5 rounded-2xl text-[10.5px] font-medium tracking-wide transition-colors active:scale-95", on ? "text-foreground" : "text-muted-foreground")}>
+                    {on && <motion.span layoutId="tab-pill" className="absolute inset-x-1 inset-y-0.5 rounded-2xl bg-primary/[0.14]" transition={{ type: "spring", stiffness: 500, damping: 36 }} />}
+                    <Icon className={cn("relative size-[22px]", on && "text-primary")} strokeWidth={on ? 2.2 : 1.8} />
+                    <span className="relative">{label}</span>
+                  </button>
+                </li>
+              );
+            }
             if (href === "/payouts") {
               return (
                 <li key={href} className="flex justify-center">
@@ -125,6 +148,24 @@ function BottomNav({ path }: { path: string }) {
         </ul>
       </LayoutGroup>
     </nav>
+    {more && (
+      <Sheet title="More" onClose={() => setMore(false)}>
+        <ul className="divide-y divide-border rounded-2xl border border-border">
+          {MORE.map(({ href, label, icon: Icon }) => (
+            <li key={href}>
+              <Link href={href} onClick={() => setMore(false)} className="flex min-h-14 items-center gap-3.5 px-4 text-sm">
+                <span className="grid size-9 place-items-center rounded-xl bg-primary/10 text-primary"><Icon className="size-4" /></span>
+                <span className="flex-1">{label}</span><ChevronRight className="size-4 text-muted-foreground" />
+              </Link>
+            </li>
+          ))}
+          <li><button onClick={() => { setMore(false); openPalette(); }} className="flex min-h-14 w-full items-center gap-3.5 px-4 text-left text-sm">
+            <span className="grid size-9 place-items-center rounded-xl bg-primary/10 text-primary"><Search className="size-4" /></span><span className="flex-1">Search and actions</span><ChevronRight className="size-4 text-muted-foreground" />
+          </button></li>
+        </ul>
+      </Sheet>
+    )}
+    </>
   );
 }
 
@@ -153,6 +194,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </div>
         <BottomNav path={path} />
         <Notifications />
+        <CommandPalette />
       </PrivacyProvider>
     </MotionConfig>
   );

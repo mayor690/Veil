@@ -13,7 +13,7 @@ import type { LivePolicy } from "@/lib/veil/reads";
 import { useRevealed } from "@/lib/veil/revealed";
 import { usePayroll } from "@/lib/veil/use-live";
 import { cn } from "@/lib/utils";
-import { shortAddress } from "@/lib/wallet";
+import { usePayees } from "@/lib/veil/book";
 import { ModeBanner } from "./live-banner";
 import { CATEGORIES, LivePolicySheet } from "./live-policy-sheet";
 import { RevealButton, Secret } from "./secret";
@@ -24,6 +24,8 @@ function Manage({ policy, ctx }: { policy: LivePolicy; ctx: Ctx }) {
   const [value, setValue] = useState("");
   const [audit, setAudit] = useState("");
   const [mode, setMode] = useState<"recipients" | "audit">("recipients");
+  const { payees, nameOf } = usePayees(ctx.address);
+  const suggestions = payees.filter((p) => !policy.recipients.some((r) => r.toLowerCase() === p.address.toLowerCase()));
   return (
     <div className="mt-4 space-y-4 rounded-2xl bg-muted/40 p-4">
       <div className="flex gap-1 rounded-xl bg-background/60 p-1 text-xs">
@@ -35,13 +37,24 @@ function Manage({ policy, ctx }: { policy: LivePolicy; ctx: Ctx }) {
         <>
           <ul className="flex flex-wrap gap-2">
             {policy.recipients.map((r) => (
-              <li key={r} className="inline-flex items-center gap-1.5 rounded-full bg-background py-1 pl-3 pr-1.5 font-mono text-xs">
-                {shortAddress(r)}
+              <li key={r} className="inline-flex items-center gap-1.5 rounded-full bg-background py-1 pl-3 pr-1.5 text-xs" title={r}>
+                {nameOf(r)}
                 <button aria-label={`Remove ${r}`} className="grid size-6 place-items-center rounded-full hover:bg-muted" disabled={!!ctx.busy} onClick={() => ctx.run(`rec-${policy.id}`, () => act.setRecipient(ctx.address, policy.id, r, false), "Recipient removed")}><X className="size-3" /></button>
               </li>
             ))}
             {!policy.recipients.length && <li className="text-xs text-warning">No recipients. Nobody can be paid.</li>}
           </ul>
+          {suggestions.length > 0 && (
+            <div>
+              <p className="mb-2 text-xs text-muted-foreground">Add a saved payee</p>
+              <div className="flex flex-wrap gap-2">
+                {suggestions.slice(0, 6).map((p) => (
+                  <button key={p.id} disabled={!!ctx.busy} className="min-h-9 rounded-full border border-border px-3 text-xs transition hover:border-border-strong hover:bg-muted"
+                    onClick={() => ctx.run(`rec-${policy.id}`, () => act.setRecipient(ctx.address, policy.id, p.address, true), `${p.name} added`)}>+ {p.name}</button>
+                ))}
+              </div>
+            </div>
+          )}
           <form className="flex gap-2" onSubmit={async (e) => { e.preventDefault(); if (isAddress(value) && (await ctx.run(`rec-${policy.id}`, () => act.setRecipient(ctx.address, policy.id, value, true), "Recipient added"))) setValue(""); }}>
             <input className="field font-mono text-xs" placeholder="Add recipient 0x…" value={value} onChange={(e) => setValue(e.target.value.trim())} aria-label="Recipient address" />
             <button className={button("secondary", "px-3")} disabled={!isAddress(value) || !!ctx.busy} aria-label="Add recipient">

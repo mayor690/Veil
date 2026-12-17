@@ -1,0 +1,71 @@
+"use client";
+import { useCallback } from "react";
+import type { Address } from "viem";
+import { createLocalStore } from "@/lib/local-store";
+
+export type Cadence = "once" | "weekly" | "monthly";
+export type RunLine = { to: Address; amount: string };
+export type PayRun = {
+  id: string;
+  name: string;
+  cadence: Cadence;
+  /** Next due date as YYYY-MM-DD in the owner's local time. */
+  nextDue: string;
+  policyId: number;
+  lines: RunLine[];
+  lastRun?: string;
+  done?: boolean;
+};
+
+const store = createLocalStore<PayRun[]>("veil:runs", []);
+
+/** Saved pay runs for the connected owner. Stored in this browser only. */
+export function useRuns(owner?: Address) {
+  const [runs, update] = store.useStoreValue(owner);
+  const save = useCallback((r: Omit<PayRun, "id"> & { id?: string }) => {
+    update((all) => {
+      const id = r.id ?? crypto.randomUUID();
+      const next = { ...r, id } as PayRun;
+      return all.some((x) => x.id === id) ? all.map((x) => (x.id === id ? next : x)) : [...all, next];
+    });
+  }, [update]);
+  const remove = useCallback((id: string) => update((all) => all.filter((r) => r.id !== id)), [update]);
+  return { runs, save, remove };
+}
+
+export const toISODate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const parse = (iso: string) => { const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d); };
+
+/** The date after a completed run. Monthly runs keep the day of the month, clamped for short months. */
+export function advance(iso: string, cadence: Cadence): string {
+  const d = parse(iso);
+  if (cadence === "weekly") { d.setDate(d.getDate() + 7); return toISODate(d); }
+  if (cadence === "monthly") {
+    const day = d.getDate();
+    d.setDate(1);
+    d.setMonth(d.getMonth() + 1);
+    const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+    d.setDate(Math.min(day, last));
+    return toISODate(d);
+  }
+  return iso;
+}
+
+/** Whole days from today until the due date. Negative means overdue. */
+export function daysUntil(iso: string, now = new Date()): number {
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((parse(iso).getTime() - today.getTime()) / 86_400_000);
+}
+
+export function dueLabel(run: PayRun): { text: string; tone: "warning" | "primary" | "neutral" } {
+  if (run.done) return { text: "Completed", tone: "neutral" };
+  const d = daysUntil(run.nextDue);
+  if (d < 0) return { text: `Overdue by ${-d} day${d === -1 ? "" : "s"}`, tone: "warning" };
+  if (d === 0) return { text: "Due today", tone: "warning" };
+  if (d === 1) return { text: "Due tomorrow", tone: "primary" };
+  if (d <= 7) return { text: `Due in ${d} days`, tone: "primary" };
+  return { text: new Date(parse(run.nextDue)).toLocaleDateString(undefined, { month: "short", day: "numeric" }), tone: "neutral" };
+}
+
+export const isDueSoon = (run: PayRun) => !run.done && daysUntil(run.nextDue) <= 3;
+export const runTotal = (run: PayRun) => run.lines.reduce((n, l) => n + (Number(l.amount) || 0), 0);
