@@ -20,14 +20,14 @@ Zama holds developer office hours on Tuesday 22 December 2026 at 10:00 UTC. Brin
 HackQuest asks for all four. Fill these in before you submit.
 
 - [ ] **Project codebase**: public repository link
-- [ ] **App website**: deployed app link
+- [x] **App website**: https://agentic-veil.vercel.app
 - [ ] **X post**: post introducing Veil
 - [ ] **Video pitch**: about 3 minutes
 
 ## Zama track requirements
 
-- [ ] Working deployment on BNB Smart Chain Testnet. Record the `VeilPayroll` address in the README.
-- [ ] Live web demo that talks to that deployment (`NEXT_PUBLIC_VEIL_PAYROLL_ADDRESS` set on the host)
+- [x] Working deployment on BNB Smart Chain Testnet: `0xfF2AF9cece22cb658d1B626c9024588DF2E301C8`
+- [x] Live web demo that talks to that deployment (`NEXT_PUBLIC_VEIL_PAYROLL_ADDRESS` set on Vercel)
 - [ ] Smart contract and frontend code with documentation
 - [ ] Three-minute video
 - [ ] X thread or article
