@@ -23,7 +23,9 @@ declare global {
   }
 }
 
-/** Collect every injected EIP-1193 provider the page can see. */
+/** Provider the user actually connected with — keep using it for txs. */
+let activeProvider: Eth | undefined;
+
 export function listProviders(): Eth[] {
   if (typeof window === "undefined") return [];
   const out: Eth[] = [];
@@ -45,11 +47,14 @@ export function listProviders(): Eth[] {
   return out;
 }
 
-/** Prefer MetaMask / Rabby / Coinbase when several injectors share the page. */
-export function pickProvider(): Eth | undefined {
+function pickProvider(): Eth | undefined {
+  if (activeProvider && listProviders().includes(activeProvider)) return activeProvider;
+
   const all = listProviders();
   if (all.length === 0) return undefined;
   if (all.length === 1) return all[0];
+  // Prefer the page's primary injected provider (stable for txs)
+  if (window.ethereum && !window.ethereum.providers?.length) return window.ethereum;
   return (
     all.find((p) => p.isMetaMask && !p.isBraveWallet) ||
     all.find((p) => p.isRabby) ||
@@ -63,9 +68,12 @@ export function pickProvider(): Eth | undefined {
 /** Active injected provider (or undefined). */
 export const getEth = (): Eth | undefined => pickProvider();
 
+export function clearActiveProvider() {
+  activeProvider = undefined;
+}
+
 const code = (e: unknown) => (e as { code?: number } | null)?.code;
 
-/** Switch to the active network, adding it to the wallet first if it is unknown. */
 export async function switchToActiveNetwork(eth: Eth): Promise<void> {
   try {
     await eth.request({ method: "wallet_switchEthereumChain", params: [{ chainId: net.hex }] });
@@ -91,12 +99,24 @@ function isMobile(): boolean {
   return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
 }
 
-/**
- * Connect the injected browser / in-app wallet.
- * On mobile Safari with no injected provider, guides the user to open inside a wallet browser.
- */
+/** Wait briefly for late-injected wallets (common on mobile). */
+async function waitForProvider(ms = 600): Promise<Eth | undefined> {
+  const first = pickProvider();
+  if (first) return first;
+  if (typeof window === "undefined") return undefined;
+  return new Promise((resolve) => {
+    const done = (p?: Eth) => {
+      window.removeEventListener("ethereum#initialized", onInit);
+      resolve(p ?? pickProvider());
+    };
+    const onInit = () => done(pickProvider());
+    window.addEventListener("ethereum#initialized", onInit, { once: true });
+    setTimeout(() => done(pickProvider()), ms);
+  });
+}
+
 export async function connectWallet(): Promise<string> {
-  const eth = getEth();
+  const eth = (await waitForProvider()) ?? pickProvider();
   if (!eth) {
     if (isMobile()) {
       throw new Error(
@@ -111,30 +131,25 @@ export async function connectWallet(): Promise<string> {
     [address] = (await eth.request({ method: "eth_requestAccounts" })) as string[];
   } catch (e) {
     if (code(e) === 4001) throw new Error("Request declined in your wallet.");
-    try {
-      [address] = (await eth.request({ method: "eth_accounts" })) as string[];
-      if (!address) {
-        [address] = (await eth.request({ method: "eth_requestAccounts" })) as string[];
-      }
-    } catch {
-      throw new Error("Could not connect. Open your wallet and try again.");
-    }
+    throw new Error("Could not connect. Open your wallet and try again.");
   }
 
   if (!address) throw new Error("Your wallet returned no account.");
 
+  // Stick to this provider for all later txs / reads
+  activeProvider = eth;
+
   try {
     await switchToActiveNetwork(eth);
   } catch {
-    // Connected, but on another network. The app shows a "Switch network" prompt.
+    // Connected on another network — UI shows switch prompt
   }
 
   return address;
 }
 
-/** Silently read already-authorized accounts (used for auto-reconnect). */
 export async function getExistingAccounts(): Promise<string[]> {
-  const eth = getEth();
+  const eth = pickProvider();
   if (!eth) return [];
   try {
     return ((await eth.request({ method: "eth_accounts" })) as string[]) ?? [];
@@ -144,7 +159,7 @@ export async function getExistingAccounts(): Promise<string[]> {
 }
 
 export async function getChainId(): Promise<number | null> {
-  const eth = getEth();
+  const eth = pickProvider();
   if (!eth) return null;
   try {
     return Number.parseInt((await eth.request({ method: "eth_chainId" })) as string, 16);
@@ -153,9 +168,8 @@ export async function getChainId(): Promise<number | null> {
   }
 }
 
-/** Native balance of the address on the wallet's current network, formatted to 4 decimals. */
 export async function getNativeBalance(address: string): Promise<string | null> {
-  const eth = getEth();
+  const eth = pickProvider();
   if (!eth || !address.startsWith("0x")) return null;
   try {
     const wei = BigInt((await eth.request({ method: "eth_getBalance", params: [address, "latest"] })) as string);

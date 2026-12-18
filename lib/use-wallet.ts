@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { ACTIVE_NETWORK } from "./chains";
 import { useStore } from "./store";
 import {
+  clearActiveProvider,
   connectWallet,
   getChainId,
   getEth,
@@ -54,7 +55,11 @@ function listen(setWallet: (patch: { wallet: string }) => void) {
   const eth = getEth();
   if (listening || !eth?.on) return;
   listening = true;
-  eth.on("accountsChanged", ((accounts: string[]) => setWallet({ wallet: accounts[0] ?? "" })) as never);
+  eth.on("accountsChanged", ((accounts: string[]) => {
+    const next = accounts[0] ?? "";
+    if (!next) clearActiveProvider();
+    setWallet({ wallet: next });
+  }) as never);
   eth.on("chainChanged", (() => {
     void refreshInfo(currentAddr, true);
   }) as never);
@@ -142,6 +147,9 @@ export function useWallet() {
     connect,
     switchNetwork,
     refresh,
-    disconnect: () => update({ wallet: "" }),
+    disconnect: () => {
+      clearActiveProvider();
+      update({ wallet: "" });
+    },
   };
 }

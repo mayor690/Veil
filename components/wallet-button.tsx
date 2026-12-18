@@ -12,7 +12,7 @@ export function WalletButton() {
   if (!w.ready) return <span className="h-11 w-28 animate-pulse rounded-xl bg-card md:h-9" />;
   if (!w.address) {
     return (
-      <button className={button("secondary", "px-3")} onClick={w.connect} disabled={w.busy}>
+      <button type="button" className={button("secondary", "px-3")} onClick={w.connect} disabled={w.busy}>
         {w.busy ? <Loader2 className="size-4 animate-spin" /> : <Wallet className="size-4" />}
         {w.busy ? "Connecting" : "Connect"}
       </button>
@@ -52,8 +52,13 @@ export function WalletNotice() {
           : w.error}
       </span>
       {wrong && (
-        <button onClick={w.switchNetwork} className={button("danger", "px-3 py-1.5")}>
+        <button type="button" onClick={w.switchNetwork} className={button("danger", "px-3 py-1.5")}>
           Switch network
+        </button>
+      )}
+      {!wrong && w.error && !w.address && (
+        <button type="button" onClick={w.connect} disabled={w.busy} className={button("danger", "px-3 py-1.5")}>
+          {w.busy ? "Connecting" : "Try again"}
         </button>
       )}
     </div>
