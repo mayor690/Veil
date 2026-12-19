@@ -1,0 +1,9 @@
+{
+  "name": "Weekly salaries",
+  "owner": "0xYourOwnerTreasuryAddress",
+  "policyId": 1,
+  "lines": [
+    { "recipient": "0xRecipientOne", "amount": "250" },
+    { "recipient": "0xRecipientTwo", "amount": "100" }
+  ]
+}
