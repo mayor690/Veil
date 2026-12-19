@@ -10,7 +10,7 @@ import { CommandPalette, openPalette } from "./command-palette";
 import { useStore } from "@/lib/store";
 import { events, resolve } from "@/lib/activity";
 import { ACTIVE_NETWORK } from "@/lib/chains";
-import { useLive } from "@/lib/veil/use-live";
+import { useLive, usePayroll } from "@/lib/veil/use-live";
 import { warmZama } from "@/lib/veil/zama";
 import { useWallet } from "@/lib/use-wallet";
 import { shortAddress } from "@/lib/wallet";
@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 import { ChainBadge } from "./chain-badge";
 import { Logo, Mark } from "./logo";
 import { Notifications } from "./ui/notifications";
+import { NotificationsBell } from "./notifications-bell";
 import { PrivacyProvider, usePrivacy } from "./privacy";
 import { WalletButton, WalletNotice } from "./wallet-button";
 
@@ -35,21 +36,25 @@ const SIDE: Item[] = [DASH, PAY, RECEIVED, RUNS, POLICIES, PAYEES, ACTIVITY, SET
 const MORE: Item[] = [RECEIVED, RUNS, PAYEES, SETTINGS];
 const TABS: Item[] = [{ ...DASH, label: "Home" }, POLICIES, PAY, ACTIVITY, { href: "#more", label: "More", icon: MoreHorizontal }];
 
-function usePending() {
+function usePendingCount() {
   const [state] = useStore();
   const { live } = useLive();
-  return live ? 0 : resolve(events, state?.decisions).filter((e) => e.pending).length;
+  const { snap } = usePayroll();
+  if (live) return snap?.payments.filter((p) => !p.resolved).length ?? 0;
+  return resolve(events, state?.decisions).filter((e) => e.pending).length;
 }
 
 function SideLink({ item: { href, label, icon: Icon }, path }: { item: Item; path: string }) {
   const on = path.startsWith(href);
-  const pending = usePending();
+  const pending = usePendingCount();
   return (
     <Link href={href} aria-current={on ? "page" : undefined}
       className={cn("relative flex min-h-10 items-center gap-3 rounded-xl px-3 text-sm transition-colors", on ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground")}>
       {on && <span className="absolute inset-y-2 left-0 w-0.5 rounded-full bg-primary" aria-hidden />}
       <Icon className={cn("size-4", on && "text-primary")} />{label}
-      {href === "/activity" && pending > 0 && <span className="ml-auto rounded-full bg-warning/15 px-2 py-0.5 text-xs text-warning tabular-nums">{pending}</span>}
+      {href === "/activity" && pending > 0 && (
+        <span className="ml-auto size-2 rounded-full bg-red-500" aria-label="Pending approvals" />
+      )}
     </Link>
   );
 }
@@ -91,6 +96,7 @@ function Header() {
         <button type="button" onClick={openPalette} aria-label="Search" className={button("secondary", "px-3")}>
           <Search className="size-4" /><span className="hidden text-muted-foreground lg:inline">Search</span><kbd className="hidden rounded border border-border px-1.5 text-[10px] text-muted-foreground lg:inline">Ctrl K</kbd>
         </button>
+        <NotificationsBell />
         <WalletButton />
         <button type="button" onClick={toggle} aria-pressed={revealed} aria-label={revealed ? "Hide values" : "Reveal values"} className={button("secondary", "px-3")}>
           <Icon className="size-4" /><span className="hidden lg:inline">{revealed ? "Hide values" : "Reveal values"}</span>
@@ -101,7 +107,7 @@ function Header() {
 }
 
 function BottomNav({ path }: { path: string }) {
-  const pending = usePending();
+  const pending = usePendingCount();
   const [more, setMore] = useState(false);
   const moreOn = MORE.some((m) => path.startsWith(m.href));
   return (
@@ -139,7 +145,7 @@ function BottomNav({ path }: { path: string }) {
                   {on && <m.span layoutId="tab-pill" className="absolute inset-x-1 inset-y-0.5 rounded-2xl bg-primary/[0.14]" transition={{ type: "spring", stiffness: 500, damping: 36 }} />}
                   <span className="relative">
                     <Icon className={cn("size-[22px]", on && "text-primary")} strokeWidth={on ? 2.2 : 1.8} />
-                    {href === "/activity" && pending > 0 && <span className="absolute -right-1 -top-0.5 size-2 rounded-full bg-warning ring-2 ring-[#151418]" aria-label={`${pending} waiting`} />}
+                    {href === "/activity" && pending > 0 && <span className="absolute -right-1 -top-0.5 size-2 rounded-full bg-red-500 ring-2 ring-[#151418]" aria-label="Pending approvals" />}
                   </span>
                   <span className="relative">{label}</span>
                 </Link>

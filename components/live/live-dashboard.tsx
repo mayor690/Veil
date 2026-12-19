@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowRight, CalendarClock, Check, Plus, Send, ShieldCheck, Users } from "lucide-react";
+import { ArrowRight, BellRing, CalendarClock, Check, Plus, Send, ShieldCheck, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -31,7 +31,7 @@ function Setup({ steps, onFund }: { steps: { label: string; done: boolean; href?
           <h2 className="font-medium">Finish setting up</h2>
           <p className="mt-1 text-sm text-muted-foreground">{done} of {steps.length} done. Next: {next.label.toLowerCase()}.</p>
         </div>
-        {next.href ? <Link href={next.href} className={button("primary")}>Continue<ArrowRight className="size-4" /></Link> : <button className={button("primary")} onClick={onFund}>Continue<ArrowRight className="size-4" /></button>}
+        {next.href ? <Link href={next.href} className={button("primary")}>Continue<ArrowRight className="size-4" /></Link> : <button type="button" className={button("primary")} onClick={onFund}>Continue<ArrowRight className="size-4" /></button>}
       </div>
       <div className="flex gap-1.5 px-5 pb-5 md:px-6" role="progressbar" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={done}>
         {steps.map((s) => <span key={s.label} className={cn("h-1.5 flex-1 rounded-full", s.done ? "bg-primary" : "bg-muted")} />)}
@@ -65,6 +65,8 @@ export function LiveDashboard() {
   if (!address) return null;
   const policies = snap?.policies ?? [];
   const payments = snap?.payments ?? [];
+  const pendingApprovals = payments.filter((p) => !p.resolved);
+  const pendingCount = pendingApprovals.length;
 
   const steps = [
     { label: "Add funds and authorize Veil", done: shielded && !!t?.operator },
@@ -76,11 +78,32 @@ export function LiveDashboard() {
     <>
       <PageHeader title="Dashboard" note="Your encrypted treasury and what your agent has been doing.">
         <div className="flex gap-3 max-sm:w-full">
-          <button className={button("secondary", "max-sm:flex-1")} onClick={() => setFunding(true)}><Plus className="size-4" />Add funds</button>
+          <button type="button" className={button("secondary", "max-sm:flex-1")} onClick={() => setFunding(true)}><Plus className="size-4" />Add funds</button>
           <Link href="/payouts" className={button("primary", "max-sm:flex-1")}><Send className="size-4" />Send payout</Link>
         </div>
       </PageHeader>
       <ModeBanner />
+
+      {pendingCount > 0 && (
+        <Link
+          href="/activity?filter=pending"
+          className="mb-6 flex items-center gap-4 rounded-2xl border border-warning/25 bg-warning/[0.06] p-4 transition-colors hover:bg-warning/10"
+        >
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-warning/15">
+            <BellRing className="size-5 text-warning" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-medium">
+              {pendingCount} payment{pendingCount === 1 ? "" : "s"} waiting for your approval
+            </span>
+            <span className="block text-xs text-muted-foreground">
+              Above a policy threshold. Decrypt in Activity, then approve or decline.
+            </span>
+          </span>
+          <ArrowRight className="size-4 shrink-0 text-warning" />
+        </Link>
+      )}
+
       <Setup steps={steps} onFund={() => setFunding(true)} />
       <DueRuns owner={address} />
 
@@ -104,7 +127,6 @@ export function LiveDashboard() {
           ))}
         </dl>
       </Card>
-
 
       <div className="mt-6 grid gap-3 sm:grid-cols-3">
         {([
