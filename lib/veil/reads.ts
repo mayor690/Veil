@@ -36,7 +36,7 @@ export type LiveSnapshot = {
   window: { day: number; week: number };
 };
 
-/** How many of the newest payments to scan for the owner's own. Cold start never walks from zero. */
+/** How many of the newest payments to scan. Cold start never walks from zero. */
 const RECENT_PAYMENTS = 60;
 
 const payroll = () => {
@@ -83,6 +83,40 @@ export async function loadSnapshot(owner: Address): Promise<LiveSnapshot> {
     .filter((p) => p.owner.toLowerCase() === me);
 
   return { policies, payments, paymentCount: Number(total), paused, window: { day: Number(win[0]), week: Number(win[1]) } };
+}
+
+/**
+ * Payments where `recipient` is the connected wallet.
+ * Scans the same recent window as owner snapshots; public fields only.
+ */
+export async function loadInboundPayments(recipient: Address): Promise<LivePayment[]> {
+  if (!PAYROLL_ADDRESS) return [];
+  const address = payroll();
+  const total = await publicClient.readContract({ address, abi: payrollAbi, functionName: "paymentCount" });
+  if (total === 0n) return [];
+
+  const first = total > BigInt(RECENT_PAYMENTS) ? total - BigInt(RECENT_PAYMENTS) + 1n : 1n;
+  const paymentIds: bigint[] = [];
+  for (let id = total; id >= first && id > 0n; id--) paymentIds.push(id);
+
+  const raw = await Promise.all(
+    paymentIds.map((id) => publicClient.readContract({ address, abi: payrollAbi, functionName: "getPayment", args: [id] })),
+  );
+
+  const me = recipient.toLowerCase();
+  return raw
+    .map((p, i): LivePayment => ({
+      id: Number(paymentIds[i]),
+      owner: p[0],
+      submitter: p[1],
+      recipient: p[2],
+      policyId: Number(p[3]),
+      submittedAt: Number(p[4]),
+      resolved: p[5],
+      sent: p[6],
+      pending: p[7],
+    }))
+    .filter((p) => p.recipient.toLowerCase() === me);
 }
 
 export type TokenState = {

@@ -3,7 +3,7 @@ import { button } from "@/components/ui/button";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LayoutGroup, LazyMotion, MotionConfig, m } from "framer-motion";
-import { Activity, CalendarClock, ChevronRight, Eye, EyeOff, LayoutGrid, MoreHorizontal, Plus, Search, Send, Settings, ShieldCheck, Users, Wallet, type LucideIcon } from "lucide-react";
+import { Activity, CalendarClock, ChevronRight, Eye, EyeOff, Inbox, LayoutGrid, MoreHorizontal, Plus, Search, Send, Settings, ShieldCheck, Users, Wallet, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Sheet } from "./ui/sheet";
 import { CommandPalette, openPalette } from "./command-palette";
@@ -29,15 +29,16 @@ const ACTIVITY = { href: "/activity", label: "Activity", icon: Activity };
 const SETTINGS = { href: "/settings", label: "Settings", icon: Settings };
 const RUNS = { href: "/runs", label: "Pay runs", icon: CalendarClock };
 const PAYEES = { href: "/payees", label: "Payees", icon: Users };
+const RECEIVED = { href: "/received", label: "Received", icon: Inbox };
 
-const SIDE: Item[] = [DASH, PAY, RUNS, POLICIES, PAYEES, ACTIVITY, SETTINGS];
-const MORE: Item[] = [RUNS, PAYEES, SETTINGS];
+const SIDE: Item[] = [DASH, PAY, RECEIVED, RUNS, POLICIES, PAYEES, ACTIVITY, SETTINGS];
+const MORE: Item[] = [RECEIVED, RUNS, PAYEES, SETTINGS];
 const TABS: Item[] = [{ ...DASH, label: "Home" }, POLICIES, PAY, ACTIVITY, { href: "#more", label: "More", icon: MoreHorizontal }];
 
 function usePending() {
   const [state] = useStore();
   const { live } = useLive();
-  return live ? 0 : resolve(events, state?.decisions).filter((e) => e.pending).length; // sample approvals only exist in demo mode
+  return live ? 0 : resolve(events, state?.decisions).filter((e) => e.pending).length;
 }
 
 function SideLink({ item: { href, label, icon: Icon }, path }: { item: Item; path: string }) {
@@ -57,7 +58,7 @@ function SideWallet() {
   const w = useWallet();
   if (!w.ready) return null;
   if (!w.address) {
-    return <button onClick={w.connect} disabled={w.busy} className={button("secondary", "w-full")}><Wallet className="size-4" />{w.busy ? "Connecting" : "Connect wallet"}</button>;
+    return <button type="button" onClick={w.connect} disabled={w.busy} className={button("secondary", "w-full")}><Wallet className="size-4" />{w.busy ? "Connecting" : "Connect wallet"}</button>;
   }
   const ok = w.demo || w.onNetwork;
   return (
@@ -87,11 +88,11 @@ function Header() {
         <ChainBadge className="hidden sm:inline-flex md:hidden lg:inline-flex" />
       </div>
       <div className="flex items-center gap-2">
-        <button onClick={openPalette} aria-label="Search" className={button("secondary", "px-3")}>
+        <button type="button" onClick={openPalette} aria-label="Search" className={button("secondary", "px-3")}>
           <Search className="size-4" /><span className="hidden text-muted-foreground lg:inline">Search</span><kbd className="hidden rounded border border-border px-1.5 text-[10px] text-muted-foreground lg:inline">Ctrl K</kbd>
         </button>
         <WalletButton />
-        <button onClick={toggle} aria-pressed={revealed} aria-label={revealed ? "Hide values" : "Reveal values"} className={button("secondary", "px-3")}>
+        <button type="button" onClick={toggle} aria-pressed={revealed} aria-label={revealed ? "Hide values" : "Reveal values"} className={button("secondary", "px-3")}>
           <Icon className="size-4" /><span className="hidden lg:inline">{revealed ? "Hide values" : "Reveal values"}</span>
         </button>
       </div>
@@ -99,7 +100,6 @@ function Header() {
   );
 }
 
-/** Floating tab bar: four destinations and a raised primary action in the middle. */
 function BottomNav({ path }: { path: string }) {
   const pending = usePending();
   const [more, setMore] = useState(false);
@@ -114,7 +114,7 @@ function BottomNav({ path }: { path: string }) {
             if (href === "#more") {
               return (
                 <li key={href}>
-                  <button onClick={() => setMore(true)} aria-haspopup="dialog" className={cn("relative flex min-h-14 w-full flex-col items-center justify-center gap-0.5 rounded-2xl text-[10.5px] font-medium tracking-wide transition-colors active:scale-95", on ? "text-foreground" : "text-muted-foreground")}>
+                  <button type="button" onClick={() => setMore(true)} aria-haspopup="dialog" className={cn("relative flex min-h-14 w-full flex-col items-center justify-center gap-0.5 rounded-2xl text-[10.5px] font-medium tracking-wide transition-colors active:scale-95", on ? "text-foreground" : "text-muted-foreground")}>
                     {on && <m.span layoutId="tab-pill" className="absolute inset-x-1 inset-y-0.5 rounded-2xl bg-primary/[0.14]" transition={{ type: "spring", stiffness: 500, damping: 36 }} />}
                     <Icon className={cn("relative size-[22px]", on && "text-primary")} strokeWidth={on ? 2.2 : 1.8} />
                     <span className="relative">{label}</span>
@@ -160,7 +160,7 @@ function BottomNav({ path }: { path: string }) {
               </Link>
             </li>
           ))}
-          <li><button onClick={() => { setMore(false); openPalette(); }} className="flex min-h-14 w-full items-center gap-3.5 px-4 text-left text-sm">
+          <li><button type="button" onClick={() => { setMore(false); openPalette(); }} className="flex min-h-14 w-full items-center gap-3.5 px-4 text-left text-sm">
             <span className="grid size-9 place-items-center rounded-xl bg-primary/10 text-primary"><Search className="size-4" /></span><span className="flex-1">Search and actions</span><ChevronRight className="size-4 text-muted-foreground" />
           </button></li>
         </ul>
