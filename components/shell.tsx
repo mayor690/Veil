@@ -98,8 +98,16 @@ function Header() {
         </button>
         <NotificationsBell />
         <WalletButton />
-        <button type="button" onClick={toggle} aria-pressed={revealed} aria-label={revealed ? "Hide values" : "Reveal values"} className={button("secondary", "px-3")}>
-          <Icon className="size-4" /><span className="hidden lg:inline">{revealed ? "Hide values" : "Reveal values"}</span>
+        <button
+          type="button"
+          onClick={toggle}
+          aria-pressed={revealed}
+          aria-label={revealed ? "Hide amounts across the app" : "Show decrypted amounts"}
+          title={revealed ? "Hide amounts" : "Show amounts"}
+          className={button("secondary", "px-3")}
+        >
+          <Icon className="size-4" />
+          <span className="hidden lg:inline">{revealed ? "Hide values" : "Reveal values"}</span>
         </button>
       </div>
     </header>

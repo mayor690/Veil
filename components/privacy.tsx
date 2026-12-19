@@ -1,30 +1,70 @@
 "use client";
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { useStore } from "@/lib/store";
 
-// Display masking only. In production, never send values to the client
-// until the owner has signed to decrypt them.
-const Ctx = createContext({ revealed: false, toggle: () => {} });
+/**
+ * Display masking only. Decrypted plaintext lives in lib/veil/revealed;
+ * this context decides whether the UI is allowed to show those values.
+ */
+type PrivacyCtx = {
+  revealed: boolean;
+  toggle: () => void;
+  setRevealed: (on: boolean) => void;
+  hide: () => void;
+};
+
+const Ctx = createContext<PrivacyCtx>({
+  revealed: false,
+  toggle: () => {},
+  setRevealed: () => {},
+  hide: () => {},
+});
+
 export const usePrivacy = () => useContext(Ctx);
 
 export function PrivacyProvider({ children }: { children: React.ReactNode }) {
-  const [revealed, setRevealed] = useState(false);
+  const [revealed, setRevealedState] = useState(false);
   const [state] = useStore();
   const autoHide = state?.privacy.autoHide ?? true;
+
+  const setRevealed = useCallback((on: boolean) => setRevealedState(on), []);
+  const hide = useCallback(() => setRevealedState(false), []);
+  const toggle = useCallback(() => setRevealedState((v) => !v), []);
+
   useEffect(() => {
-    const hide = () => { if (document.hidden && autoHide) setRevealed(false); };
-    document.addEventListener("visibilitychange", hide);
-    return () => document.removeEventListener("visibilitychange", hide);
+    const onVis = () => {
+      if (document.hidden && autoHide) setRevealedState(false);
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
   }, [autoHide]);
-  return <Ctx.Provider value={{ revealed, toggle: () => setRevealed((v) => !v) }}>{children}</Ctx.Provider>;
+
+  const value = useMemo(
+    () => ({ revealed, toggle, setRevealed, hide }),
+    [revealed, toggle, setRevealed, hide],
+  );
+
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
-/** The signature element: hidden values sit behind a violet "veil" bar. */
-export function Veiled({ children, show, width = "6ch" }: { children: React.ReactNode; show?: boolean; width?: string }) {
+/** Hidden values sit behind a violet veil bar until the header eye (or local reveal) turns display on. */
+export function Veiled({
+  children,
+  show,
+  width = "6ch",
+}: {
+  children: React.ReactNode;
+  show?: boolean;
+  width?: string;
+}) {
   const { revealed } = usePrivacy();
   if (show ?? revealed) return <span className="veil-in tabular-nums">{children}</span>;
   return (
-    <span role="img" aria-label="Hidden" style={{ width }}
-      className="veil-bar inline-block h-[0.7em] max-w-full rounded-full bg-gradient-to-r from-primary/45 via-primary/15 to-primary/45 align-baseline" />
+    <span
+      role="img"
+      aria-label="Hidden"
+      style={{ width }}
+      className="veil-bar inline-block h-[0.7em] max-w-full rounded-full bg-gradient-to-r from-primary/45 via-primary/15 to-primary/45 align-baseline"
+    />
   );
 }
