@@ -114,7 +114,7 @@ export function FundSheet({ address, run, busy, onClose }: { address: Address; r
           <p>
             Shielding turns public USDC into cUSDC. You hold{" "}
             <span className="text-foreground">{usdc.toLocaleString()}</span> public USDC
-            {shielded ? " · confidential balance is set" : ""}.
+            {shielded ? ". Confidential balance is set." : "."}
           </p>
           {hasUsdc ? (
             <>
@@ -173,7 +173,7 @@ export function FundSheet({ address, run, busy, onClose }: { address: Address; r
 
         <Step n={4} title="Unshield to public USDC" done={false}>
           <p>
-            Convert cUSDC back to Mock USDC. Unwrap, wait for public decryption, then finalize — all via the Zama SDK.
+            Convert cUSDC back to Mock USDC. Unwrap, wait for public decryption, then finalize. All via the Zama SDK.
           </p>
           {hasConfidential ? (
             <>

@@ -4,7 +4,7 @@ import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /**
- * Bottom sheet on phones (~2/3 screen, scrollable body), side panel on desktop.
+ * Bottom sheet on phones (~3/4 screen, scrollable body), side panel on desktop.
  * Content-sized up to max-height so short sheets stay short; long forms scroll inside.
  */
 export function Sheet({
@@ -46,9 +46,9 @@ export function Sheet({
       }}
       aria-labelledby="sheet-heading"
       className={cn(
-        // Mobile: bottom sheet, content height capped around two-thirds of the viewport
+        // Mobile: bottom sheet, content height capped around three-quarters of the viewport
         "sheet fixed inset-x-0 bottom-0 top-auto z-50 m-0 flex w-full max-w-none flex-col overflow-hidden rounded-t-[28px] border-t border-border-strong bg-card text-foreground",
-        "h-auto max-h-[68dvh]",
+        "h-auto max-h-[74dvh]",
         "backdrop:bg-black/65 backdrop:backdrop-blur-sm",
         // Desktop: right-side panel
         "md:inset-y-0 md:left-auto md:right-0 md:h-dvh md:max-h-none md:max-w-[460px] md:rounded-none md:border-l md:border-t-0",
@@ -56,7 +56,7 @@ export function Sheet({
       )}
     >
       <div
-        className="flex min-h-0 max-h-[68dvh] w-full flex-col md:max-h-none md:h-full"
+        className="flex min-h-0 max-h-[74dvh] w-full flex-col md:max-h-none md:h-full"
         onClick={(e) => e.stopPropagation()}
         onPointerDown={(e) => e.stopPropagation()}
       >

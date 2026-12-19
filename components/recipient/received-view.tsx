@@ -17,7 +17,7 @@ import { useLive } from "@/lib/veil/use-live";
 import { shortAddress } from "@/lib/wallet";
 
 function formatWhen(ts: number) {
-  if (!ts) return "—";
+  if (!ts) return "-";
   try {
     return new Intl.DateTimeFormat(undefined, {
       dateStyle: "medium",
