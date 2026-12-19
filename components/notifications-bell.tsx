@@ -11,7 +11,6 @@ import { usePayees } from "@/lib/veil/book";
 import type { LivePayment } from "@/lib/veil/reads";
 import { useLive, usePayroll } from "@/lib/veil/use-live";
 import { shortAddress } from "@/lib/wallet";
-import { cn } from "@/lib/utils";
 
 function formatWhen(ts: number) {
   if (!ts) return "";
@@ -105,14 +104,11 @@ export function NotificationsBell() {
         type="button"
         onClick={() => setOpen(true)}
         aria-label={hasAlert ? "Notifications, payments waiting for approval" : "Notifications"}
-        className={cn(button("secondary", "relative px-3"))}
+        className={button("secondary", "relative px-3")}
       >
         <Bell className="size-4" />
         {hasAlert && (
-          <span
-            className="absolute right-1.5 top-1.5 size-2 rounded-full bg-red-500 ring-2 ring-background"
-            aria-hidden
-          />
+          <span className="absolute right-1.5 top-1.5 size-2 rounded-full bg-red-500 ring-2 ring-background" aria-hidden />
         )}
       </button>
 
