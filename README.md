@@ -3,31 +3,48 @@
 # Veil
 
 **Confidential payroll and agent payouts on BNB Chain.**
-Every limit and every amount is encrypted onchain. Your agent pays inside your rules and never sees them.
+
+Every limit and every amount is encrypted onchain. Your agent pays inside your rules and never sees the numbers.
+
+[**Live app**](https://agentic-veil.vercel.app) · [BNB Privacy Hackathon (Zama track)](https://www.hackquest.io/hackathons/BNB-Privacy-Hackathon) · [Privacy model](docs/PRIVACY_MODEL.md)
 
 ![Status](https://img.shields.io/badge/status-testnet%20prototype-8d7cf0)
 ![Network](https://img.shields.io/badge/network-BNB%20Chain%20Testnet-e8b84a)
 ![Privacy](https://img.shields.io/badge/privacy-Zama%20FHE-1f1f1f)
 ![Tests](https://img.shields.io/badge/contract%20tests-35%20passing-6db597)
 
-
 </div>
+
+---
+
+## Try it
+
+| | |
+| --- | --- |
+| **App** | [https://agentic-veil.vercel.app](https://agentic-veil.vercel.app) |
+| **Network** | BNB Smart Chain Testnet (chain id `97`) |
+| **Video demo** | *Coming soon* |
+| **Screenshots** | *Coming soon* |
+
+Open the app in a browser wallet (MetaMask, Rabby, or in-app browser). Without a wallet, or on the wrong network, pages show clearly labelled **demo** sample data so you can explore the product offline.
 
 ---
 
 ## Why Veil
 
-Paying people onchain exposes everyone's salary. Anyone can read a payroll wallet and learn who earns what, how much a team spends, and when. Teams that want agents to run payouts also have to hand those agents a budget, and today that budget is public too.
+Onchain payroll is public by default. Anyone can read a company wallet and learn salaries, team spend, and payday timing. Teams that want agents to run payouts usually have to hand those agents a public budget as well.
 
-Veil keeps payroll confidential and keeps the owner in control:
+Veil keeps payroll confidential while the owner stays in control:
 
-- **Limits are encrypted.** The daily limit, weekly limit and approval threshold are stored as ciphertext.
-- **Amounts are encrypted.** A payout's amount, and whether it was paid, held or refused, are ciphertext too.
-- **The contract enforces rules without seeing them.** It compares and adds encrypted numbers using fully homomorphic encryption (FHE) from [Zama](https://docs.zama.org/protocol), so no one learns a figure, not even the chain.
-- **Agents can pay but can't peek.** An agent submits encrypted payouts. It can't read limits or outcomes.
-- **Disclosure is a choice.** Give an auditor permission to decrypt one payment or one policy, and nothing else.
+- **Limits stay encrypted.** Daily limit, weekly limit, and approval threshold are ciphertext onchain.
+- **Amounts stay encrypted.** Payout size and whether it was paid, held, or refused are ciphertext too.
+- **The contract enforces rules without seeing them.** It compares and adds encrypted numbers with [Zama](https://docs.zama.org/protocol) fully homomorphic encryption (FHE). Observers do not learn the figures.
+- **Agents can pay but cannot peek.** An approved agent submits encrypted payouts. It cannot read limits or outcomes.
+- **Disclosure is optional.** Grant an auditor permission to decrypt one payment or one policy, and nothing else.
 
-Built for the **Zama track** of the [BNB Privacy Hackathon](https://www.hackquest.io/hackathons/BNB-Privacy-Hackathon): confidential payroll and stablecoin payments on BNB Smart Chain Testnet.
+Built for the **Zama track** of the [BNB Privacy Hackathon](https://www.hackquest.io/hackathons/BNB-Privacy-Hackathon).
+
+---
 
 ## How it works
 
@@ -41,190 +58,271 @@ Owner wallet ──encrypts limits──▶ VeilPayroll ◀──encrypted amoun
                               Recipient wallet
 ```
 
-1. **Fund.** Mint test USDC, shield it into confidential USDC (cUSDC), and authorize Veil as an operator. Veil never holds your funds. Each payout moves cUSDC straight from you to the recipient.
-2. **Set policies.** For each group choose recipients (public), then daily and weekly limits and an approval threshold (encrypted in your browser before they leave it).
-3. **Pay.** The owner or an approved agent submits an encrypted amount. The contract computes, on ciphertext, whether it fits what is left of both windows and whether it is above the threshold.
-4. **Settle.**
-   - Within limits and under the threshold: paid at once.
-   - Above the threshold: held for you. Approve or decline it after decrypting.
-   - Over a limit: settles zero. The call does **not** revert, because a revert would tell observers that a limit was hit.
-5. **Decrypt.** Your wallet signs a decryption permit and the Zama relayer returns the values you are allowed to read.
+1. **Fund.** Mint test USDC, **shield** it into confidential cUSDC, and authorize Veil as an operator on your balance. Veil never custody funds. Each payout moves cUSDC straight from you to the recipient. You can **unshield** cUSDC back to public Mock USDC when you need it.
+2. **Set policies.** Choose public recipients, then encrypt daily / weekly limits and an approval threshold in the browser before they leave the device.
+3. **Pay.** The owner or an approved agent submits an encrypted amount (from the UI, a pay run, or the scheduled agent API).
+4. **Settle on ciphertext.**
+   - Within limits and under the threshold: paid immediately.
+   - Above the threshold: held for the owner. Approve or decline after decrypting.
+   - Over a limit: settles to zero. The call does **not** revert (a revert would leak that a limit was hit).
+5. **Decrypt on demand.** Your wallet signs a decryption permit; the Zama relayer returns only values you are allowed to read.
 
-### What is encrypted, and who can decrypt it
+### What is public vs encrypted
 
-| Data | Public? | Who can decrypt |
+| Data | Onchain visibility | Who can decrypt |
 | --- | --- | --- |
-| Daily limit, weekly limit, approval threshold | Encrypted | Owner, plus auditors the owner grants |
-| Spend so far today and this week | Encrypted | Owner, plus granted auditors |
-| Payout amount | Encrypted | Owner, granted auditors. The recipient sees what they received in their own cUSDC balance |
-| Payout outcome: paid, held, or refused | Encrypted | Owner, granted auditors |
-| Owner, agent and recipient addresses | Public | Everyone |
-| Policy name and group | Public | Everyone |
-| That a payout happened, under which policy, and when | Public | Everyone |
+| Daily / weekly limits, approval threshold | Encrypted | Owner, granted auditors |
+| Spend so far (day / week) | Encrypted | Owner, granted auditors |
+| Payout amount | Encrypted | Owner, granted auditors. Recipients see funds in their own cUSDC balance |
+| Outcome (paid / held / refused) | Encrypted | Owner, granted auditors |
+| Owner, agent, recipient addresses | Public | Everyone |
+| Policy label and category | Public | Everyone |
+| That a payout happened, policy id, timestamp | Public | Everyone |
 
-The full threat model, including what leaks and what Veil does not protect against, is in [docs/PRIVACY_MODEL.md](docs/PRIVACY_MODEL.md).
+Full threat model: [docs/PRIVACY_MODEL.md](docs/PRIVACY_MODEL.md).
 
-## Live contracts
+---
 
-| Contract | Network | Address |
-| --- | --- | --- |
-| `VeilPayroll` | BNB Smart Chain Testnet (97) | [`0xfF2AF9cece22cb658d1B626c9024588DF2E301C8`](https://testnet.bscscan.com/address/0xfF2AF9cece22cb658d1B626c9024588DF2E301C8) |
-| Confidential USDC (Mock), `cUSDCMock` | BNB Smart Chain Testnet (97) | [`0xbD875FBC6048461f703691793049Da082CeF9e78`](https://testnet.bscscan.com/address/0xbD875FBC6048461f703691793049Da082CeF9e78) |
-| USDC (Mock), `USDCMock` | BNB Smart Chain Testnet (97) | [`0xF468c93b4F9c5Fc72698d0674B7C5c61ceD124DC`](https://testnet.bscscan.com/address/0xF468c93b4F9c5Fc72698d0674B7C5c61ceD124DC) |
+## Product tour
 
-`VeilPayroll` was deployed at block 149001503 in transaction [`0xc7cf…4a6f`](https://testnet.bscscan.com/tx/0xc7cf74667e7e324a54e75116759a92a1bfe27dded57eeec261166825752d4a6f).
+| Area | What you can do |
+| --- | --- |
+| **Dashboard** | Live or demo treasury view, recent payments, policy usage |
+| **Policies** | Create and update encrypted limits; manage recipients and pause state |
+| **Payouts** | Mint test USDC, shield / unshield, authorize Veil, manual pay, approve agent |
+| **Runs** | Build multi-recipient pay runs and execute them line by line (each line is its own encrypted tx) |
+| **Activity** | Pending approvals, decrypt handles, selective audit grants |
+| **Received** | Recipient view: confidential balance + inbound Veil payments |
+| **Settings** | Wallet, network, local privacy defaults |
 
-The two token addresses come from [Zama's published testnet addresses](https://docs.zama.org/protocol/addresses/testnet/apps). Their symbols and the selectors Veil calls were checked against the live chain.
+Mobile bottom sheets are sized for phones (~74% viewport) with scrollable bodies so long forms stay usable.
 
-## Quick start
+### Funding flow (Payouts → Add funds)
 
-**Prerequisites:** Node.js 20+, npm, and [Foundry](https://getfoundry.sh) for the contract.
+1. **Mint** free Mock USDC on testnet.
+2. **Shield** public USDC into cUSDC (`wrap` on the Zama confidential wrapper).
+3. **Authorize** Veil as operator for ~30 days so `pay` can move cUSDC from you.
+4. **Unshield** (optional): convert cUSDC back to public Mock USDC via the Zama SDK (`unwrap` → public decryption → `finalizeUnwrap`). Decrypt your confidential balance only when you want to; the UI does not force it on load.
+
+### Manual pay and pay runs
+
+- **Pay** encrypts the amount in the browser, then calls `pay(owner, policyId, recipient, handle, proof)`.
+- **Runs** queue several lines and confirm each wallet signature in order. Under-threshold lines settle without a second owner action; over-threshold lines show up as pending in Activity.
+
+---
+
+## Live contracts (BNB Chain Testnet)
+
+| Contract | Address |
+| --- | --- |
+| `VeilPayroll` | [`0xfF2AF9cece22cb658d1B626c9024588DF2E301C8`](https://testnet.bscscan.com/address/0xfF2AF9cece22cb658d1B626c9024588DF2E301C8) |
+| Confidential USDC (Mock) `cUSDCMock` | [`0xbD875FBC6048461f703691793049Da082CeF9e78`](https://testnet.bscscan.com/address/0xbD875FBC6048461f703691793049Da082CeF9e78) |
+| USDC (Mock) `USDCMock` | [`0xF468c93b4F9c5Fc72698d0674B7C5c61ceD124DC`](https://testnet.bscscan.com/address/0xF468c93b4F9c5Fc72698d0674B7C5c61ceD124DC) |
+
+Deploy tx: [`0xc7cf…4a6f`](https://testnet.bscscan.com/tx/0xc7cf74667e7e324a54e75116759a92a1bfe27dded57eeec261166825752d4a6f) (block `149001503`).
+
+Token addresses match [Zama’s published testnet apps](https://docs.zama.org/protocol/addresses/testnet/apps).
+
+---
+
+## Quick start (local)
+
+**Prerequisites:** Node.js 20+, npm, and [Foundry](https://getfoundry.sh) if you work on the contract.
 
 ```bash
+git clone https://github.com/mayor690/Veil.git
+cd Veil
 npm install
-npm run dev          # http://localhost:3000, runs in demo mode with sample data
+npm run dev          # http://localhost:3000 — demo mode until a payroll address is set
 ```
 
-### Test the contract
+### Contract tests
 
 ```bash
 npm run test:contracts
 ```
 
-35 tests cover limits, rollovers, approvals, agent access, ACL rules and selective disclosure, using Zama's `@fhevm/forge` cleartext stack. Gas-metered homomorphic cost per payout is measured in the tests and stays under the protocol caps.
+35 tests cover limits, rollovers, approvals, agent access, ACL, and selective disclosure using Zama’s `@fhevm/forge` cleartext stack.
 
-### Go live on BNB Chain Testnet
+### Deploy your own payroll (optional)
 
 1. Get test BNB from the [BNB Chain faucet](https://www.bnbchain.org/en/testnet-faucet).
-2. Deploy the contract from your own wallet. Keep the key in your shell, never in a committed file:
+2. Deploy (keep the key in the shell, not in git):
    ```bash
    export PRIVATE_KEY=0x…
    npm run deploy:bsc
    ```
-3. Put the printed address in `.env` and restart the dev server:
+3. Point the app at the printed address:
    ```bash
+   # .env.local
    NEXT_PUBLIC_VEIL_PAYROLL_ADDRESS=0x…
+   NEXT_PUBLIC_SITE_URL=https://agentic-veil.vercel.app
    ```
-4. Open the app, connect your wallet, and go to **Payouts**: mint test USDC, shield it, authorize Veil, then create a policy and run a payout.
+4. Restart `npm run dev`, connect a wallet on BNB Chain Testnet, open **Payouts**, then mint → shield → authorize → policy → pay.
 
-Without the address or a connected wallet on BNB Chain Testnet, every page shows clearly labelled sample data.
+---
 
-### Environment variables
+## Agent automation
 
-| Variable | Purpose |
-| --- | --- |
-| `NEXT_PUBLIC_VEIL_PAYROLL_ADDRESS` | Address of the deployed `VeilPayroll`. Optional: without it the app runs in demo mode. |
-| `NEXT_PUBLIC_SITE_URL` | Public origin of the deployed app, so social cards use absolute URLs. Optional. |
-| `PRIVATE_KEY` | Deployer key for `npm run deploy:bsc`. Set it in your shell only. |
-| `AGENT_PRIVATE_KEY` | **Server only.** Bot wallet that signs automated `pay` txs. Never `NEXT_PUBLIC_`. |
-| `CRON_SECRET` | Shared secret for `Authorization: Bearer …` on `/api/agent/run`. |
-| `RPC_URL` | BNB Chain Testnet RPC (defaults to the public endpoint). |
-| `VEIL_PAYROLL_ADDRESS` | Optional server override; falls back to `NEXT_PUBLIC_VEIL_PAYROLL_ADDRESS`. |
-| `AGENT_PAY_RUN_PATH` / `AGENT_PAY_RUN_JSON` | Pay-run config file path or inline JSON. |
-| `AGENT_DRY_RUN` | Set to `1` to encrypt and preflight without sending txs. |
-| `AGENT_STATE_PATH` | Idempotency file (default `.data/agent-runs.json`). |
+Chain transactions always require a signature. Automation uses a **dedicated agent key** only (never the owner key in v1). Over-threshold payments still wait for the owner to approve in the app. Nothing is signature-less.
 
-### Scripts
+### One-time setup
 
-| Script | Purpose |
-| --- | --- |
-| `npm run dev` | Development server |
-| `npm run build` / `npm run start` | Production build and server |
-| `npm run typecheck` | Type-check the app |
-| `npm run build:contracts` | Compile the contract |
-| `npm run test:contracts` | Run the contract tests |
-| `npm run deploy:bsc` | Deploy `VeilPayroll` to BNB Chain Testnet |
-
-## Using an agent
-
-An agent is any address the owner approves in **Payouts**. It calls `pay(owner, policyId, recipient, encryptedAmount, inputProof)` with an amount it encrypted for the Veil contract using the [Zama SDK](https://docs.zama.org/protocol/sdk/guides/encrypt-decrypt). The owner can pause the agent or all payouts at any time. See [`contracts/src/VeilPayroll.sol`](contracts/src/VeilPayroll.sol) for the full interface.
-
-### Scheduled agent payroll
-
-Chain transactions always need a signature. v1 uses an **agent key only** (never the owner key). Above-threshold payments still wait for the owner to `approvePayment` in the app.
-
-**Setup**
-
-1. Create a dedicated bot wallet. Fund it with test BNB for gas (not USDC for pays; those come from the owner's shielded balance).
-2. In **Payouts → Payout agent**, paste the bot address and **Approve agent** (owner signs `setAgent`).
-3. Copy [`config/pay-run.example.json`](config/pay-run.example.json) to `config/pay-run.json` (gitignored). Set `owner`, `policyId`, and `lines` (`recipient` + public `amount` string, e.g. `"250"`).
-4. On the server / Vercel project env:
+1. Create a bot wallet and fund it with **test BNB for gas** (pays still come from the owner’s shielded cUSDC).
+2. In the app: **Payouts → Payout agent** → paste the bot address → **Approve agent** (owner signs `setAgent`).
+3. Copy the example pay-run and fill real addresses:
+   ```bash
+   cp config/pay-run.example.json config/pay-run.json
+   ```
+   ```json
+   {
+     "name": "Weekly salaries",
+     "owner": "0xYourOwnerTreasury",
+     "policyId": 1,
+     "lines": [
+       { "recipient": "0xRecipientOne", "amount": "250" },
+       { "recipient": "0xRecipientTwo", "amount": "100" }
+     ]
+   }
+   ```
+4. Server / Vercel environment (never `NEXT_PUBLIC_` for secrets):
    ```bash
    AGENT_PRIVATE_KEY=0x…
    CRON_SECRET=long-random-string
    NEXT_PUBLIC_VEIL_PAYROLL_ADDRESS=0x…
    # optional: AGENT_PAY_RUN_JSON='{"owner":"0x…","policyId":1,"lines":[…]}'
-   ```
-5. Trigger a dry run, then a real run:
-   ```bash
-   curl -X POST "$ORIGIN/api/agent/run?dryRun=1" \
-     -H "Authorization: Bearer $CRON_SECRET"
-
-   curl -X POST "$ORIGIN/api/agent/run" \
-     -H "Authorization: Bearer $CRON_SECRET" \
-     -H "Content-Type: application/json" \
-     -d '{}'
+   # optional: RPC_URL=https://bsc-testnet.bnbchain.org
+   # optional: AGENT_DRY_RUN=1
    ```
 
-**Scheduling**
+### Trigger a run
 
-- **Vercel Cron:** [`vercel.json`](vercel.json) hits `/api/agent/run` Mondays 09:00 UTC. Vercel sends the `CRON_SECRET` when configured for the project, or pass it via your own cron:
-  ```bash
-  # external cron
-  0 9 * * 1 curl -X POST https://your.app/api/agent/run -H "Authorization: Bearer $CRON_SECRET"
-  ```
-- Idempotency key defaults to `owner:policyId:UTC-date` so the same day is not double-paid (stored under `.data/agent-runs.json` when the filesystem allows).
+```bash
+# Dry run: encrypt + preflight only
+curl -X POST "https://agentic-veil.vercel.app/api/agent/run?dryRun=1" \
+  -H "Authorization: Bearer $CRON_SECRET"
 
-**Outcomes**
+# Live run
+curl -X POST "https://agentic-veil.vercel.app/api/agent/run" \
+  -H "Authorization: Bearer $CRON_SECRET" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+```
 
-| Case | Result |
+The runner:
+
+- Encrypts each amount with the Zama SDK for `VeilPayroll`
+- Calls `pay(owner, policyId, recipient, encryptedAmount, inputProof)` as the agent
+- Skips / reports errors if paused, not an agent, recipient not allowed, or the tx fails
+- Uses an idempotency key `owner:policyId:UTC-date` so the same day is not double-paid when state can be stored
+
+### Scheduling
+
+- **Vercel Cron:** [`vercel.json`](vercel.json) schedules `POST /api/agent/run` (Mondays 09:00 UTC by default). Protect the route with `CRON_SECRET`.
+- **External cron:** any scheduler that can send the Bearer token works the same way.
+
+| Outcome | What happens |
 | --- | --- |
 | Under threshold, within limits | Paid; recipient cUSDC increases |
-| Over threshold | Pending until owner approves in Activity / Payouts |
-| Not agent / paused / bad recipient | Skipped with a clear error in the JSON response |
-| Agent out of gas | Line fails with a gas message |
+| Over threshold | Pending until owner approves in Activity |
+| Not agent / paused / bad recipient | Skipped; reason in JSON |
+| Agent out of gas | Line fails with a clear gas message |
 
-Manual pay in the UI is unchanged. Automation never claims signature-less confirmation.
+Manual pay and UI pay runs stay fully usable beside automation.
+
+---
+
+## Environment variables
+
+| Variable | Scope | Purpose |
+| --- | --- | --- |
+| `NEXT_PUBLIC_VEIL_PAYROLL_ADDRESS` | Public | Deployed `VeilPayroll`. Empty → demo mode |
+| `NEXT_PUBLIC_SITE_URL` | Public | Canonical origin (e.g. `https://agentic-veil.vercel.app`) for social cards |
+| `PRIVATE_KEY` | Shell only | Deployer for `npm run deploy:bsc` |
+| `AGENT_PRIVATE_KEY` | Server | Bot key that signs automated `pay` txs |
+| `CRON_SECRET` | Server | `Authorization: Bearer …` for `/api/agent/run` |
+| `RPC_URL` | Server | BNB Chain Testnet RPC |
+| `VEIL_PAYROLL_ADDRESS` | Server | Optional override of the public payroll address |
+| `AGENT_PAY_RUN_PATH` / `AGENT_PAY_RUN_JSON` | Server | Pay-run file path or inline JSON |
+| `AGENT_DRY_RUN` | Server | `1` = encrypt and preflight only |
+| `AGENT_STATE_PATH` | Server | Idempotency file (default `.data/agent-runs.json`) |
+
+See [`.env.example`](.env.example).
+
+---
+
+## Scripts
+
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Development server |
+| `npm run build` / `npm run start` | Production build and server |
+| `npm run typecheck` | TypeScript check |
+| `npm run build:contracts` | Compile Solidity |
+| `npm run test:contracts` | Foundry tests |
+| `npm run deploy:bsc` | Deploy `VeilPayroll` to BNB Chain Testnet |
+
+---
 
 ## Tech stack
 
-- **Contract:** Solidity 0.8.24 on [Zama's FHEVM](https://docs.zama.org/protocol) (`@fhevm/solidity`), tested with Foundry and `@fhevm/forge`
-- **Token:** ERC-7984 confidential tokens (Zama's `cUSDCMock`)
-- **App:** Next.js 15, React 19, TypeScript, Tailwind CSS 4, viem
-- **Encryption and decryption in the browser:** `@zama-fhe/sdk` with the hosted testnet relayer
-- **Agent automation:** Node API route + Zama SDK encrypt, signed by `AGENT_PRIVATE_KEY`
+| Layer | Stack |
+| --- | --- |
+| Contract | Solidity 0.8.24, [Zama FHEVM](https://docs.zama.org/protocol) (`@fhevm/solidity`), Foundry + `@fhevm/forge` |
+| Token | ERC-7984 confidential tokens (Zama `cUSDCMock` / `USDCMock`) |
+| App | Next.js 15, React 19, TypeScript, Tailwind CSS 4, viem |
+| Client crypto | `@zama-fhe/sdk` + hosted testnet relayer (encrypt, decrypt, shield/unshield) |
+| Agent automation | Node API route, server-side Zama encrypt, `AGENT_PRIVATE_KEY` |
+
+---
 
 ## Project structure
 
 ```
-contracts/src/        VeilPayroll.sol
-contracts/test/       Foundry tests and a confidential token test double
-contracts/script/     Deploy script for BNB Chain Testnet
-app/                  Routes: landing, onboarding, dashboard, policies, payouts, activity, settings
-app/api/agent/run     Protected cron endpoint for automated pay runs
-components/live/      Pages backed by the contract (policies, activity, dashboard)
-components/payouts/   Fund, pay and agent cards
-lib/veil/             ABI, contract reads and writes, Zama SDK wrapper, agent-runner
-config/               pay-run.example.json
-docs/                 Privacy model and submission checklist
+contracts/src/           VeilPayroll.sol
+contracts/test/          Foundry tests + confidential token double
+contracts/script/        Deploy script (BNB Chain Testnet)
+app/                     Routes (dashboard, policies, payouts, runs, activity, received, settings)
+app/api/agent/run        Protected cron endpoint for automated pay runs
+components/live/         Contract-backed UI (dashboard, policies, activity, secrets)
+components/payouts/      Fund (mint/shield/unshield), pay, agent cards
+components/runs/         Pay-run editor and executor
+lib/veil/                ABI, config, reads/writes, Zama helpers, agent-runner
+config/                  pay-run.example.json
+docs/                    Privacy model and submission notes
 ```
 
-## Status and known limits
+---
 
-- **Testnet prototype.** Test tokens only. It has had an automated review and a test suite, not an independent audit. Do not use it with real funds.
+## Status and limits
+
+- **Testnet prototype.** Test tokens only. Automated tests and review exist; this is **not** an independent security audit. Do not use with real funds.
 - **Recipient addresses are public.** Veil hides amounts and limits, not who is paid.
-- **Colluding agent and recipient.** An agent and a recipient working together can probe the limits by submitting chosen amounts and watching the recipient's balance. Keep recipient lists tight and agents trusted.
-- **Audit grants are permanent** for the handles they cover. Changing a limit creates a new ciphertext that earlier grants do not cover.
-- **Agent automation** still requires signatures from the agent key and owner approval for over-threshold payments.
-- **Demo mode** keeps a sample treasury, sample activity and a sample "proof" so the product can be explored without a wallet. These are clearly labelled and never touch the chain.
+- **Colluding agent + recipient** can probe limits by choosing amounts and watching balances. Keep recipient lists tight and agents trusted.
+- **Audit grants** stick to the handles they cover. Changing a limit creates a new ciphertext earlier grants do not cover.
+- **Automation** still needs agent signatures; over-threshold pays need the owner in the app.
+- **Demo mode** is labelled and never touches the chain.
+
+---
 
 ## Roadmap
 
-- [x] Encrypted policies, limits and approvals enforced in a smart contract
-- [x] Confidential payouts in cUSDC from the owner's wallet
-- [x] Agent role with no read access, pause switch, and selective disclosure
-- [x] Responsive app for phones and desktops
-- [x] Scheduled agent pay runs (server key + cron; owner still approves over-threshold)
+- [x] Encrypted policies, limits, and approvals in a smart contract
+- [x] Confidential cUSDC payouts from the owner’s wallet
+- [x] Shield and unshield via Zama confidential wrappers
+- [x] Agent role with no read access, pause switch, selective disclosure
+- [x] Responsive app (desktop + mobile sheets)
+- [x] Scheduled agent pay runs (server key + cron; owner approves over-threshold)
+- [ ] Video demo and product screenshots
 - [ ] Stealth addresses to hide recipients
 - [ ] Independent security audit
-- [ ] Mainnet and more networks
+- [ ] Mainnet and additional networks
+
+---
+
+## Links
+
+- **Live app:** [https://agentic-veil.vercel.app](https://agentic-veil.vercel.app)
+- **Repo:** [github.com/mayor690/Veil](https://github.com/mayor690/Veil)
+- **Hackathon:** [BNB Privacy Hackathon](https://www.hackquest.io/hackathons/BNB-Privacy-Hackathon)
+- **Zama docs:** [docs.zama.org/protocol](https://docs.zama.org/protocol)
