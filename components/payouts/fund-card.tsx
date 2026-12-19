@@ -2,13 +2,16 @@
 import { useState } from "react";
 import { Check, Loader2 } from "lucide-react";
 import { formatUnits, parseUnits, type Address } from "viem";
+import { RevealButton, Secret } from "@/components/live/secret";
 import { AmountInput } from "@/components/ui/amount-input";
 import { button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import * as act from "@/lib/veil/actions";
 import { TOKENS } from "@/lib/veil/config";
+import { useRevealed } from "@/lib/veil/revealed";
 import { useTokenState } from "@/lib/veil/token-state";
 import type { usePayroll } from "@/lib/veil/use-live";
+import { isUnset } from "@/lib/veil/zama";
 import { cn } from "@/lib/utils";
 
 type Run = ReturnType<typeof usePayroll>["run"];
@@ -42,9 +45,10 @@ function Step({
   );
 }
 
-/** Fund actions stay available so you can mint and shield more than once. */
+/** Fund actions stay available so you can mint, shield, and unshield more than once. */
 export function FundSheet({ address, run, busy, onClose }: { address: Address; run: Run; busy: string; onClose: () => void }) {
   const { state: t, shielded } = useTokenState(address);
+  const clear = useRevealed();
   const [amount, setAmount] = useState("500");
   const [unshieldAmount, setUnshieldAmount] = useState("100");
 
@@ -55,11 +59,27 @@ export function FundSheet({ address, run, busy, onClose }: { address: Address; r
     units = undefined;
   }
 
+  let unshieldUnits: bigint | undefined;
+  try {
+    unshieldUnits = unshieldAmount ? parseUnits(unshieldAmount, TOKENS.decimals) : undefined;
+  } catch {
+    unshieldUnits = undefined;
+  }
+
   const usdc = t ? Number(formatUnits(t.usdc, TOKENS.decimals)) : 0;
   const hasUsdc = usdc > 0;
   const authorized = !!t?.operator;
   const enough = !!units && units > 0n && !!t && units <= t.usdc;
   const ready = hasUsdc && shielded && authorized;
+
+  const cusdcHandle = t?.cusdcHandle;
+  const hasConfidential = !!cusdcHandle && !isUnset(cusdcHandle);
+  const revealedBalance = cusdcHandle ? clear[cusdcHandle] : undefined;
+  const unshieldOk =
+    !!unshieldUnits &&
+    unshieldUnits > 0n &&
+    hasConfidential &&
+    (revealedBalance === undefined || unshieldUnits <= revealedBalance);
 
   return (
     <Sheet
@@ -151,14 +171,55 @@ export function FundSheet({ address, run, busy, onClose }: { address: Address; r
           )}
         </Step>
 
-        <Step n={4} title="Unshield (optional)" done={false}>
-          <p>Convert cUSDC back to public USDC. Not wired yet — unwrap is not in the current actions.</p>
-          <div className="mt-3">
-            <AmountInput value={unshieldAmount} onChange={setUnshieldAmount} chips={["100", "500"]} />
-          </div>
-          <button type="button" className={button("secondary", "mt-4")} disabled title="Unshield is not available yet">
-            Unshield — coming soon
-          </button>
+        <Step n={4} title="Unshield to public USDC" done={false}>
+          <p>
+            Convert cUSDC back to Mock USDC. Unwrap, wait for public decryption, then finalize — all via the Zama SDK.
+          </p>
+          {hasConfidential ? (
+            <>
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                <span>
+                  Confidential balance:{" "}
+                  {revealedBalance !== undefined ? <Secret handle={cusdcHandle!} width="6ch" /> : <span className="text-muted-foreground">encrypted</span>}
+                </span>
+                <RevealButton
+                  user={address}
+                  contract={TOKENS.cusdc}
+                  handles={[cusdcHandle!]}
+                  label="Decrypt balance"
+                  className={button("ghost", "px-2 py-1")}
+                />
+              </div>
+              <div className="mt-3">
+                <AmountInput
+                  value={unshieldAmount}
+                  onChange={setUnshieldAmount}
+                  chips={["100", "500", "1000"]}
+                  error={
+                    revealedBalance !== undefined && unshieldUnits && unshieldUnits > revealedBalance
+                      ? "More than your confidential balance."
+                      : ""
+                  }
+                />
+              </div>
+              <button
+                type="button"
+                className={button("primary", "mt-4")}
+                disabled={!!busy || !unshieldOk}
+                onClick={() =>
+                  run("unshield", () => act.unshield(address, unshieldUnits!), "Unshielded to public USDC")
+                }
+              >
+                {busy === "unshield" && <Loader2 className="size-4 animate-spin" />}
+                {busy === "unshield" ? "Unshielding" : "Unshield"}
+              </button>
+              <p className="mt-2 text-xs text-muted-foreground">
+                Two wallet confirmations may appear (unwrap, then finalize). Balances refresh when it finishes.
+              </p>
+            </>
+          ) : (
+            <p className="mt-2 text-xs">Shield some USDC first, then you can unshield it back.</p>
+          )}
         </Step>
       </ol>
     </Sheet>

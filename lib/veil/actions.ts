@@ -3,7 +3,7 @@ import { ERROR_COPY, cusdcAbi, payrollAbi, usdcAbi } from "./abi";
 import { getWalletClient, publicClient } from "./clients";
 import { PAYROLL_ADDRESS, TOKENS } from "./config";
 import { setStage } from "./stage";
-import { encryptUint64 as encrypt } from "./zama";
+import { encryptUint64 as encrypt, getSdk } from "./zama";
 
 export type Tx = { hash: `0x${string}` };
 
@@ -17,7 +17,13 @@ export function friendlyError(e: unknown): string {
     return e.shortMessage;
   }
   const msg = e instanceof Error ? e.message : String(e);
-  return /user rejected|denied/i.test(msg) ? "Request declined in your wallet." : msg;
+  if (/user rejected|denied/i.test(msg)) return "Request declined in your wallet.";
+  if (/InsufficientConfidentialBalance/i.test(msg)) return "Not enough confidential USDC for that amount.";
+  if (/UnshieldAlreadyFinalized/i.test(msg)) return "That unshield already completed. Refresh balances.";
+  if (/createWrappedToken|unshield is not a function|is not a function/i.test(msg)) {
+    return "Unshield is not available in this SDK build. Try again after updating @zama-fhe/sdk.";
+  }
+  return msg;
 }
 
 const payroll = () => {
@@ -56,6 +62,39 @@ export async function shield(account: Address, amount: bigint): Promise<Tx> {
   const allowance = await publicClient.readContract({ address: TOKENS.usdc, abi: usdcAbi, functionName: "allowance", args: [account, TOKENS.cusdc] });
   if (allowance < amount) await send(account, { address: TOKENS.usdc, abi: usdcAbi, functionName: "approve", args: [TOKENS.cusdc, amount] });
   return send(account, { address: TOKENS.cusdc, abi: cusdcAbi, functionName: "wrap", args: [account, amount] });
+}
+
+/**
+ * Unshield confidential cUSDC back to public Mock USDC.
+ * Uses Zama WrappedToken.unshield (unwrap → public decryption → finalizeUnwrap).
+ */
+export async function unshield(account: Address, amount: bigint): Promise<Tx> {
+  if (amount <= 0n) throw new Error("Enter an amount above $0.");
+
+  const sdk = await getSdk(account);
+  const create = (sdk as { createWrappedToken?: (addr: string) => { unshield: (n: bigint, opts?: object) => Promise<{ txHash?: string; hash?: string }> } }).createWrappedToken;
+  if (typeof create !== "function") {
+    throw new Error("Unshield is not available in this SDK build. Try again after updating @zama-fhe/sdk.");
+  }
+
+  const wrapped = create.call(sdk, TOKENS.cusdc);
+  if (typeof wrapped?.unshield !== "function") {
+    throw new Error("Unshield is not available on this token wrapper.");
+  }
+
+  setStage("unwrapping");
+  try {
+    const result = await wrapped.unshield(amount, {
+      onUnwrapSubmitted: () => setStage("confirming"),
+      onFinalizing: () => setStage("finalizing"),
+      onFinalizeSubmitted: () => setStage("confirming"),
+    });
+    const hash = (result.txHash ?? result.hash) as `0x${string}` | undefined;
+    if (!hash?.startsWith("0x")) throw new Error("Unshield finished without a transaction hash.");
+    return { hash };
+  } finally {
+    setStage(null);
+  }
 }
 
 /** Let VeilPayroll move confidential USDC from the owner's balance, for `days` days. */

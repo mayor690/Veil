@@ -34,11 +34,14 @@ export const payrollAbi = parseAbi([
   "error InvalidArgument()",
 ]);
 
+/** cUSDCMock / ERC-7984 wrapper surface used by Veil. Unwrap is driven by the Zama SDK when possible. */
 export const cusdcAbi = parseAbi([
   "function setOperator(address operator, uint48 until)",
   "function isOperator(address holder, address spender) view returns (bool)",
   "function confidentialBalanceOf(address account) view returns (bytes32)",
   "function wrap(address to, uint256 amount) returns (bytes32)",
+  "function unwrap(address from, address to, bytes32 encryptedAmount, bytes inputProof) returns (uint256)",
+  "function finalizeUnwrap(uint256 unwrapRequestId, uint64 cleartext, bytes decryptionProof)",
 ]);
 
 export const usdcAbi = parseAbi([

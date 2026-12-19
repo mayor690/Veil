@@ -2,13 +2,15 @@
 import { useSyncExternalStore } from "react";
 
 /** What a transaction flow is doing right now, so the UI can say so instead of just spinning. */
-export type Stage = { kind: "encrypting" | "signing" | "confirming" | "decrypting"; label: string } | null;
+export type Stage = { kind: keyof typeof LABELS; label: string } | null;
 
 const LABELS = {
   encrypting: "Encrypting in your browser",
   signing: "Confirm in your wallet",
   confirming: "Waiting for BNB Chain",
   decrypting: "Sign to decrypt in your wallet",
+  unwrapping: "Submitting unwrap",
+  finalizing: "Waiting for public decryption",
 } as const;
 
 let current: Stage = null;
