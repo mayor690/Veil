@@ -13,6 +13,8 @@ Every limit and every amount is encrypted onchain. Your agent pays inside your r
 ![Privacy](https://img.shields.io/badge/privacy-Zama%20FHE-1f1f1f)
 ![Tests](https://img.shields.io/badge/contract%20tests-35%20passing-6db597)
 
+<img src="docs/dashboard.jpg" alt="Veil dashboard — encrypted treasury, policies, and recent payouts on BNB Chain Testnet" width="920" />
+
 </div>
 
 ---
@@ -24,7 +26,7 @@ Every limit and every amount is encrypted onchain. Your agent pays inside your r
 | **App** | [https://agentic-veil.vercel.app](https://agentic-veil.vercel.app) |
 | **Network** | BNB Smart Chain Testnet (chain id `97`) |
 | **Video demo** |[https://youtu.be/QV_79soITU0?si=nyY8Q8Nr8aWIrp5N](https://youtu.be/QV_79soITU0?si=nyY8Q8Nr8aWIrp5N)|
-| **Screenshots** | *Coming soon* |
+| **Screenshot** | [Dashboard](docs/dashboard.jpg) |
 
 Open the app in a browser wallet (MetaMask, Rabby, or in-app browser). Without a wallet, or on the wrong network, pages show clearly labelled **demo** sample data so you can explore the product offline.
 
@@ -313,7 +315,7 @@ docs/                    Privacy model and submission notes
 - [x] Agent role with no read access, pause switch, selective disclosure
 - [x] Responsive app (desktop + mobile sheets)
 - [x] Scheduled agent pay runs (server key + cron; owner approves over-threshold)
-- [ ] Video demo and product screenshots
+- [x] Video demo and product screenshots
 - [ ] Stealth addresses to hide recipients
 - [ ] Independent security audit
 - [ ] Mainnet and additional networks
