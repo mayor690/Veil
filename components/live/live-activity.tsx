@@ -16,7 +16,6 @@ import { useRevealed } from "@/lib/veil/revealed";
 import { usePayroll } from "@/lib/veil/use-live";
 import { cn } from "@/lib/utils";
 import { shortAddress } from "@/lib/wallet";
-import { ModeBanner } from "./live-banner";
 import { RevealButton, Secret } from "./secret";
 
 const when = (t: number) => new Date(t * 1000).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
@@ -123,7 +122,6 @@ export function LiveActivity() {
           </div>
         )}
       </PageHeader>
-      <ModeBanner />
       <div className="max-w-3xl">
         {payments.length > 3 && (
           <div className="mb-4 space-y-3">
