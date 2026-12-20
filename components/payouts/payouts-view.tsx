@@ -1,6 +1,5 @@
 "use client";
 import { useState } from "react";
-import { ModeBanner } from "@/components/live/live-banner";
 import { Card } from "@/components/ui/card";
 import { Page, PageHeader } from "@/components/ui/page";
 import { ACTIVE_NETWORK } from "@/lib/chains";
@@ -70,7 +69,6 @@ export function PayoutsView() {
   return (
     <Page>
       <PageHeader title="Payouts" note="Fund payroll, then pay people through your policies. Amounts are encrypted end to end." />
-      <ModeBanner />
       {!ready ? <div className="h-48 animate-pulse rounded-2xl bg-card" role="status" aria-label="Loading" /> : live ? <Live /> : <GoLive />}
     </Page>
   );
