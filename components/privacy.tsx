@@ -1,5 +1,5 @@
 "use client";
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "@/lib/store";
 
 /**
@@ -26,6 +26,12 @@ export function PrivacyProvider({ children }: { children: React.ReactNode }) {
   const [revealed, setRevealedState] = useState(false);
   const [state] = useStore();
   const autoHide = state?.privacy.autoHide ?? true;
+  const hideByDefault = state?.privacy.hideByDefault ?? true;
+  const applied = useRef(false);
+  useEffect(() => {
+    // Honour "Hide amounts by default" once, when saved settings first load.
+    if (state && !applied.current) { applied.current = true; if (!hideByDefault) setRevealedState(true); }
+  }, [state, hideByDefault]);
 
   const setRevealed = useCallback((on: boolean) => setRevealedState(on), []);
   const hide = useCallback(() => setRevealedState(false), []);

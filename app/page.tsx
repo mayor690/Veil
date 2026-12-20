@@ -1,4 +1,4 @@
-import { ModeBanner } from "@/components/live/live-banner";
+import { ModeBanner } from "@/components/landing/mode-banner-lazy";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { ChainBadge } from "@/components/chain-badge";

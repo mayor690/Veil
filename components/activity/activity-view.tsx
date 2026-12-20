@@ -45,7 +45,7 @@ function DemoActivity() {
           </button>
         </div>
       </PageHeader>
-      <ActivityFeed events={list} />
+      <ActivityFeed items={list} />
     </>
   );
 }
