@@ -2,7 +2,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Inbox, Loader2, RefreshCw } from "lucide-react";
 import type { Address } from "viem";
-import { ModeBanner } from "@/components/live/live-banner";
 import { RevealButton, Secret } from "@/components/live/secret";
 import { Badge } from "@/components/ui/badge";
 import { button } from "@/components/ui/button";
@@ -60,17 +59,14 @@ function BalanceCard({ address }: { address: Address }) {
             />
           )}
           <button type="button" className={button("ghost", "px-3")} aria-label="Refresh balance" onClick={() => void refresh()}>
-            <RefreshCw className="size-4" />
+            <RefreshCw className="size-3.5" />
           </button>
         </div>
       </div>
       {err && (
-        <p role="alert" className="mt-3 text-xs text-warning">
+        <p role="alert" className="mt-3 text-sm text-warning">
           {err}
         </p>
-      )}
-      {!shielded && hasBalance === false && state && (
-        <p className="mt-3 text-xs text-muted-foreground">Balance stays encrypted until you decrypt it.</p>
       )}
     </Card>
   );
@@ -78,23 +74,20 @@ function BalanceCard({ address }: { address: Address }) {
 
 function PaymentRow({ p }: { p: LivePayment }) {
   return (
-    <li className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3.5 last:border-0 md:px-5">
+    <li className="flex flex-wrap items-center gap-3 px-4 py-3.5 md:px-5">
       <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm font-medium">From {shortAddress(p.owner)}</span>
-          <Badge tone={p.resolved ? "success" : "warning"}>{p.resolved ? "Settled" : "Pending"}</Badge>
-        </div>
-        <p className="mt-1 text-xs text-muted-foreground">
-          Policy #{p.policyId} · {formatWhen(p.submittedAt)}
+        <p className="text-sm font-medium">Payment #{p.id}</p>
+        <p className="mt-0.5 text-xs text-muted-foreground">
+          From {shortAddress(p.submitter)} · Policy #{p.policyId} · {formatWhen(p.submittedAt)}
         </p>
       </div>
-      <span className="text-sm text-muted-foreground">Amount encrypted</span>
+      <Badge tone={p.resolved ? "success" : "warning"}>{p.resolved ? "Settled" : "Pending"}</Badge>
     </li>
   );
 }
 
 function InboundList({ address }: { address: Address }) {
-  const [items, setItems] = useState<LivePayment[]>();
+  const [items, setItems] = useState<LivePayment[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -182,7 +175,6 @@ export function ReceivedView() {
       ) : (
         <>
           <PageHeader title="Received" note="See confidential balance and inbound Veil payments for this wallet." />
-          <ModeBanner />
           <EmptyState
             icon={Inbox}
             title="Connect to view received"
