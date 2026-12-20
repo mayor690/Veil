@@ -1,5 +1,5 @@
 "use client";
-import { formatUnits, type Address } from "viem";
+import type { Address } from "viem";
 import { Eye, Lock, Plus, Send, Shield, Wallet } from "lucide-react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
@@ -42,7 +42,6 @@ export function PortfolioCard({
         "shadow-[0_24px_80px_-32px_rgb(0_0_0/0.85),inset_0_1px_0_rgb(255_255_255/0.06)]",
       )}
     >
-      {/* Soft aurora */}
       <div
         aria-hidden
         className="pointer-events-none absolute -left-20 -top-24 size-[22rem] rounded-full bg-primary/20 blur-3xl"
@@ -75,7 +74,6 @@ export function PortfolioCard({
           </div>
         </div>
 
-        {/* Primary: confidential */}
         <div className="mt-8">
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <Shield className="size-3.5 text-primary" />
@@ -107,7 +105,6 @@ export function PortfolioCard({
           </div>
         </div>
 
-        {/* Split: public + status */}
         <div className="mt-8 grid gap-3 sm:grid-cols-2">
           <div className="rounded-2xl border border-border/80 bg-background/35 p-4 backdrop-blur-sm">
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -137,7 +134,6 @@ export function PortfolioCard({
           </div>
         </div>
 
-        {/* Stats row */}
         <dl className="mt-5 grid grid-cols-3 gap-2 sm:gap-3">
           {(
             [
@@ -153,7 +149,6 @@ export function PortfolioCard({
           ))}
         </dl>
 
-        {/* Actions */}
         <div className="mt-6 flex flex-wrap gap-2.5">
           <button type="button" className={button("secondary", "flex-1 min-w-[8rem]")} onClick={onAddFunds}>
             <Plus className="size-4" />
