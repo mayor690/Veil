@@ -1,3 +1,4 @@
+import { ModeBanner } from "@/components/live/live-banner";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { ChainBadge } from "@/components/chain-badge";
@@ -21,6 +22,8 @@ export default function Landing() {
         </nav>
         <Link href="/dashboard" className={button("secondary", "px-4")}>Open app</Link>
       </header>
+
+      <div className="pt-2"><ModeBanner /></div>
       <main>
         <section className="grid items-center gap-12 py-12 md:py-20 lg:grid-cols-[1.1fr_1fr] lg:py-28">
           <div>
