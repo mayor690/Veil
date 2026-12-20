@@ -6,7 +6,7 @@
 
 Every limit and every amount is encrypted onchain. Your agent pays inside your rules and never sees the numbers.
 
-[**Live app**](https://agentic-veil.vercel.app) · [BNB Privacy Hackathon (Zama track)](https://www.hackquest.io/hackathons/BNB-Privacy-Hackathon) · [Privacy model](docs/PRIVACY_MODEL.md)
+[**Live app**](https://use-veil-privacy.vercel.app)]) · [BNB Privacy Hackathon (Zama track)](https://www.hackquest.io/hackathons/BNB-Privacy-Hackathon) · [Privacy model](docs/PRIVACY_MODEL.md)
 
 ![Status](https://img.shields.io/badge/status-testnet%20prototype-8d7cf0)
 ![Network](https://img.shields.io/badge/network-BNB%20Chain%20Testnet-e8b84a)
