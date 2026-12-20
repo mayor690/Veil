@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { CalendarClock, Download, Pencil, Play, Plus, Repeat, Trash2 } from "lucide-react";
 import type { Address } from "viem";
 import { ModeBanner } from "@/components/live/live-banner";
+import { AgentCard } from "@/components/payouts/agent-card";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { button } from "@/components/ui/button";
@@ -110,7 +111,7 @@ function RunCard({
 }
 
 function Live() {
-  const { address, snap, refresh } = usePayroll();
+  const { address, snap, refresh, run, busy } = usePayroll();
   const { runs, save, remove } = useRuns(address);
   const [editing, setEditing] = useState<PayRun | "new" | null>(null);
   useEffect(() => {
@@ -129,14 +130,16 @@ function Live() {
   );
   return (
     <>
-      <PageHeader title="Pay runs" note="Save a payroll once, then run it here or export it to your own cron. Policy limits still apply." >
+      <PageHeader title="Pay runs" note="Save a payroll once, then run it here or export it to your own cron. Policy limits still apply.">
         {runs.length > 0 && create}
       </PageHeader>
+
       {!policies.some((p) => p.active) && (
         <p className="mb-6 rounded-2xl border border-border bg-card/50 px-4 py-3 text-sm text-muted-foreground">
           Create an active policy first. Pay runs spend under a policy.
         </p>
       )}
+
       {sorted.length === 0 ? (
         <EmptyState
           icon={CalendarClock}
@@ -159,6 +162,15 @@ function Live() {
           ))}
         </div>
       )}
+
+      {/* Agent setup lives here too — needed for Export / cron automation */}
+      <div className="mt-8">
+        <h2 className="mb-3 text-sm font-medium text-muted-foreground">Agent access</h2>
+        <Card className="overflow-hidden p-0">
+          <AgentCard address={address} paused={snap?.paused ?? false} run={run} busy={busy} bare />
+        </Card>
+      </div>
+
       {editing && (
         <RunEditor
           owner={address}
