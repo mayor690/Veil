@@ -10,6 +10,7 @@ import { useWallet } from "@/lib/use-wallet";
 import { explorerAddress, shortAddress } from "@/lib/wallet";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import { ModeBanner } from "@/components/live/live-banner";
 
 const btn = button();
 const input = "field mt-2";
@@ -53,44 +54,41 @@ export default function Settings() {
 
   return (
     <Page>
+      <ModeBanner />
       <PageHeader title="Agent settings" note="How your agent behaves and what stays private.">
         <Badge tone={agent.paused ? "warning" : "success"}>{agent.paused ? "Paused" : "Active"}</Badge>
       </PageHeader>
-      <div className="max-w-2xl space-y-6">
 
-      <Card className="p-6">
-        <h2 className="mb-5 font-medium">Configuration</h2>
-        <form onSubmit={save} className="space-y-4">
-          <label className="block text-sm">Name
-            <input className={input} maxLength={40} value={form.name} onChange={(e) => { setNote(""); setDraft({ ...form, name: e.target.value }); }} />
-          </label>
-          <label className="block text-sm">Short description
-            <textarea rows={2} maxLength={160} className={input} value={form.description} onChange={(e) => { setNote(""); setDraft({ ...form, description: e.target.value }); }} />
-          </label>
-          <div className="flex items-center justify-end gap-4">
-            <span role="status" className="text-xs text-muted-foreground">{note}</span>
-            <button className={btn}>Save changes</button>
+      <div className="mx-auto max-w-2xl space-y-6">
+      <Card className="divide-y divide-border p-6">
+        <form onSubmit={save} className="space-y-5 pb-4">
+          <div>
+            <label className="text-sm" htmlFor="agent-name">Agent name</label>
+            <input id="agent-name" className={input} maxLength={40} value={form.name} onChange={(e) => setDraft({ ...form, name: e.target.value })} />
+          </div>
+          <div>
+            <label className="text-sm" htmlFor="agent-desc">Description</label>
+            <textarea id="agent-desc" className={input} rows={3} maxLength={160} value={form.description} onChange={(e) => setDraft({ ...form, description: e.target.value })} />
+          </div>
+          <div className="flex items-center gap-3">
+            <button type="submit" className={button("primary")}>Save</button>
+            {note && <span className="text-xs text-muted-foreground">{note}</span>}
           </div>
         </form>
-      </Card>
-
-      <Card className="divide-y divide-border p-6">
-        <h2 className="pb-4 font-medium">Privacy defaults</h2>
-        <Row title="Hide values when I leave the tab" note="Hides amounts you revealed from the header.">
-          <Toggle label="Hide values when I leave the tab" on={privacy.autoHide} onChange={() => update({ privacy: { ...privacy, autoHide: !privacy.autoHide } })} />
-        </Row>
-        <Row title="Include amounts in new proofs" note="Off means you opt in each time.">
-          <Toggle label="Include amounts in new proofs" on={privacy.proofAmount} onChange={() => update({ privacy: { ...privacy, proofAmount: !privacy.proofAmount } })} />
+        <Row title="Hide amounts by default" note="Start with values veiled until you decrypt.">
+          <Toggle label="Hide amounts by default" on={privacy.hideByDefault} onChange={() => update({ privacy: { ...privacy, hideByDefault: !privacy.hideByDefault } })} />
         </Row>
       </Card>
 
-      <Card id="wallet" className="scroll-mt-24 p-5 md:p-6">
-        <Row title="Connected wallet" note={w.address ? (w.demo ? "Demo wallet" : shortAddress(w.address)) : "No wallet connected"}>
-          <button className={btn} onClick={w.address ? w.disconnect : w.connect} disabled={w.busy}>{w.address ? "Disconnect" : w.busy ? "Connecting…" : "Connect wallet"}</button>
-        </Row>
-        {w.live && (
-          <dl className="mt-5 grid gap-3 border-t border-border pt-5 text-sm sm:grid-cols-2">
-            <div><dt className="text-xs text-muted-foreground">Balance</dt><dd className="mt-1 tabular-nums">{w.balance ?? "n/a"} {net.currency.symbol}</dd></div>
+      <Card id="wallet" className="p-5 md:p-6">
+        <h2 className="mb-4 font-medium">Wallet</h2>
+        {!w.ready ? <p className="text-sm text-muted-foreground">Checking wallet…</p> : !w.address ? (
+          <button className={button("primary")} onClick={w.connect} disabled={w.busy}>{w.busy ? "Connecting…" : "Connect wallet"}</button>
+        ) : (
+          <dl className="grid gap-3 text-sm sm:grid-cols-2">
+            <div><dt className="text-xs text-muted-foreground">Address</dt><dd className="mt-1 font-mono text-xs">{shortAddress(w.address)}</dd></div>
+            <div><dt className="text-xs text-muted-foreground">Network</dt><dd className="mt-1">{w.onNetwork || w.demo ? net.short + " Testnet" : "Wrong network"}</dd></div>
+            <div><dt className="text-xs text-muted-foreground">Balance</dt><dd className="mt-1 tabular-nums">{w.balance ? `${w.balance} ${net.currency.symbol}` : "—"}</dd></div>
             <div><dt className="text-xs text-muted-foreground">Explorer</dt><dd className="mt-1"><a className="text-ring hover:underline" href={explorerAddress(w.address)} target="_blank" rel="noopener noreferrer">View on BscScan</a></dd></div>
           </dl>
         )}
