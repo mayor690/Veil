@@ -77,7 +77,7 @@ function DemoList({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** Header bell: red dot only (no count). Opens a sheet of payments waiting for owner approval. */
+/** Header bell: warning-tone dot when approvals wait (matches pending banner). */
 export function NotificationsBell() {
   const { live, address } = useLive();
   const { snap } = usePayroll();
@@ -108,7 +108,7 @@ export function NotificationsBell() {
       >
         <Bell className="size-4" />
         {hasAlert && (
-          <span className="absolute right-1.5 top-1.5 size-2 rounded-full bg-red-500 ring-2 ring-background" aria-hidden />
+          <span className="absolute right-1.5 top-1.5 size-2 rounded-full bg-warning ring-2 ring-background" aria-hidden />
         )}
       </button>
 

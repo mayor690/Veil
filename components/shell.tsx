@@ -53,7 +53,7 @@ function SideLink({ item: { href, label, icon: Icon }, path }: { item: Item; pat
       {on && <span className="absolute inset-y-2 left-0 w-0.5 rounded-full bg-primary" aria-hidden />}
       <Icon className={cn("size-4", on && "text-primary")} />{label}
       {href === "/activity" && pending > 0 && (
-        <span className="ml-auto size-2 rounded-full bg-red-500" aria-label="Pending approvals" />
+        <span className="ml-auto size-2 rounded-full bg-warning" aria-label="Pending approvals" />
       )}
     </Link>
   );
@@ -153,7 +153,9 @@ function BottomNav({ path }: { path: string }) {
                   {on && <m.span layoutId="tab-pill" className="absolute inset-x-1 inset-y-0.5 rounded-2xl bg-primary/[0.14]" transition={{ type: "spring", stiffness: 500, damping: 36 }} />}
                   <span className="relative">
                     <Icon className={cn("size-[22px]", on && "text-primary")} strokeWidth={on ? 2.2 : 1.8} />
-                    {href === "/activity" && pending > 0 && <span className="absolute -right-1 -top-0.5 size-2 rounded-full bg-red-500 ring-2 ring-[#151418]" aria-label="Pending approvals" />}
+                    {href === "/activity" && pending > 0 && (
+                      <span className="absolute -right-1 -top-0.5 size-2 rounded-full bg-warning ring-2 ring-[#151418]" aria-label="Pending approvals" />
+                    )}
                   </span>
                   <span className="relative">{label}</span>
                 </Link>
