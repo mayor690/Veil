@@ -8,7 +8,6 @@ import { Card } from "@/components/ui/card";
 import { Veiled } from "@/components/privacy";
 import { usd } from "@/lib/utils";
 import { LivePolicies } from "@/components/live/live-policies";
-import { ModeBanner } from "@/components/live/live-banner";
 import { useLive } from "@/lib/veil/use-live";
 import type { Policy } from "@/lib/policies";
 import { PolicyCard } from "./policy-card";
@@ -31,7 +30,6 @@ function DemoPolicies() {
   return (
     <Page>
       <PageHeader title="Policies" note="The limits your agent has to stay within.">{items.length > 0 && create}</PageHeader>
-      <ModeBanner />
       {items.length ? (
         <>
         <Card className="mb-6 grid grid-cols-3 divide-x divide-border text-sm">
