@@ -23,7 +23,7 @@ Every limit and every amount is encrypted onchain. Your agent pays inside your r
 | --- | --- |
 | **App** | [https://agentic-veil.vercel.app](https://agentic-veil.vercel.app) |
 | **Network** | BNB Smart Chain Testnet (chain id `97`) |
-| **Video demo** | *Coming soon* |
+| **Video demo** |[https://youtu.be/QV_79soITU0?si=nyY8Q8Nr8aWIrp5N](https://youtu.be/QV_79soITU0?si=nyY8Q8Nr8aWIrp5N)|
 | **Screenshots** | *Coming soon* |
 
 Open the app in a browser wallet (MetaMask, Rabby, or in-app browser). Without a wallet, or on the wrong network, pages show clearly labelled **demo** sample data so you can explore the product offline.
