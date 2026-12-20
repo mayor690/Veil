@@ -12,14 +12,12 @@ import { explorerTx, MAX_AMOUNT, PAYROLL_ADDRESS, TOKENS } from "@/lib/veil/conf
 import type { LivePayment, LivePolicy } from "@/lib/veil/reads";
 import { useRevealed } from "@/lib/veil/revealed";
 import type { usePayroll } from "@/lib/veil/use-live";
-import { shortAddress } from "@/lib/wallet";
-import { Avatar } from "@/components/ui/avatar";
 import { usePayees } from "@/lib/veil/book";
 import { cn } from "@/lib/utils";
+import { RecipientPicker } from "./recipient-picker";
 
 type Run = ReturnType<typeof usePayroll>["run"];
 
-/** After a payout, decrypt its outcome right here instead of sending the owner to another page. */
 function Result({ payment, amount, to, me, run, busy, lastHash, onAgain, onError }: {
   payment?: LivePayment; amount: string; to: string; me: Address; run: Run; busy: string; lastHash?: string; onAgain: () => void; onError: (m: string) => void;
 }) {
@@ -49,13 +47,13 @@ function Result({ payment, amount, to, me, run, busy, lastHash, onAgain, onError
         {payment && !known && <RevealButton user={me} contract={PAYROLL_ADDRESS!} handles={[payment.sent, payment.pending]} label="Decrypt result" className={button("primary")} onError={onError} />}
         {held && payment && (
           <>
-            <button className={button("primary")} disabled={!!busy} onClick={() => run("ok", () => act.approvePayment(me, payment.id), "Payment approved")}>
+            <button type="button" className={button("primary")} disabled={!!busy} onClick={() => run("ok", () => act.approvePayment(me, payment.id), "Payment approved")}>
               {busy === "ok" ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}Approve
             </button>
-            <button className={button("secondary")} disabled={!!busy} onClick={() => run("no", () => act.declinePayment(me, payment.id), "Payment declined")}><X className="size-4" />Decline</button>
+            <button type="button" className={button("secondary")} disabled={!!busy} onClick={() => run("no", () => act.declinePayment(me, payment.id), "Payment declined")}><X className="size-4" />Decline</button>
           </>
         )}
-        <button className={button(known ? "primary" : "ghost")} onClick={onAgain}>Send another</button>
+        <button type="button" className={button(known ? "primary" : "ghost")} onClick={onAgain}>Send another</button>
         {lastHash && <a className={button("ghost")} href={explorerTx(lastHash)} target="_blank" rel="noopener noreferrer">BscScan<ExternalLink className="size-3.5" /></a>}
       </div>
     </Card>
@@ -67,13 +65,11 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
 }) {
   const usable = policies.filter((p) => p.active && p.recipients.length > 0);
   const [policyId, setPolicyId] = useState<number>();
-  const [recipient, setRecipient] = useState("");
+  const [recipient, setRecipient] = useState<string>("");
   const [amount, setAmount] = useState("");
   const [sent, setSent] = useState<{ amount: string; to: string }>();
 
-  const { find, nameOf } = usePayees(address);
   const prefilled = useRef(false);
-  // Deep links: /payouts?policy=ID picks a policy, /payouts?to=0x… picks a payee (and a policy that allows them).
   useEffect(() => {
     if (prefilled.current || !policies.length) return;
     prefilled.current = true;
@@ -83,12 +79,18 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
     if (wantedPolicy) setPolicyId(wantedPolicy);
     if (wantedTo) {
       const hit = policies.find((p) => p.active && p.recipients.some((r) => r.toLowerCase() === wantedTo));
-      if (hit) { setPolicyId(hit.id); setRecipient(hit.recipients.find((r) => r.toLowerCase() === wantedTo)!); }
+      if (hit) {
+        setPolicyId(hit.id);
+        setRecipient(hit.recipients.find((r) => r.toLowerCase() === wantedTo)!);
+      }
     }
   }, [policies]);
 
   const policy = usable.find((p) => p.id === policyId) ?? usable[0];
-  const to = policy?.recipients.find((r) => r === recipient) ?? policy?.recipients[0] ?? "";
+  const to = recipient && policy?.recipients.some((r) => r.toLowerCase() === recipient.toLowerCase())
+    ? (policy.recipients.find((r) => r.toLowerCase() === recipient.toLowerCase()) as Address)
+    : "";
+
   let units: bigint | undefined;
   try { units = amount ? parseUnits(amount, TOKENS.decimals) : undefined; } catch { units = undefined; }
   const valid = !!policy && !!to && !!units && units > 0n && units <= MAX_AMOUNT;
@@ -111,7 +113,7 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
     <Card className="p-5 md:p-7">
       <form onSubmit={async (e) => {
         e.preventDefault();
-        if (!valid) return;
+        if (!valid || !to) return;
         if (await run("pay", () => act.pay(address, address, policy!.id, to as Address, units!), "Payout submitted")) setSent({ amount, to });
       }}>
         <AmountInput size="lg" id="payout-amount" value={amount} onChange={setAmount} chips={["100", "500", "1000", "2500"]} />
@@ -129,20 +131,13 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
         )}
 
         <fieldset className="mt-7">
-          <legend className="text-sm">To{usable.length === 1 && <span className="text-muted-foreground"> · {policy?.label}</span>}</legend>
-          <div className="mt-2.5 space-y-2">
-            {policy?.recipients.map((r) => (
-              <label key={r} className={cn("flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl border px-4 transition", to === r ? "border-primary bg-primary/[0.08]" : "border-border hover:border-border-strong")}>
-                <input type="radio" name="recipient" className="sr-only" checked={to === r} onChange={() => setRecipient(r)} />
-                <Avatar name={find(r)?.name} address={r} className="size-9 text-xs" />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm">{r.toLowerCase() === address.toLowerCase() && !find(r) ? "Your wallet" : nameOf(r)}</span>
-                  <span className="block font-mono text-xs text-muted-foreground">{shortAddress(r)}</span>
-                </span>
-                <span className={cn("grid size-5 place-items-center rounded-full border", to === r ? "border-primary bg-primary text-primary-foreground" : "border-border-strong")}>{to === r && <Check className="size-3" />}</span>
-              </label>
-            ))}
-          </div>
+          <legend className="mb-2.5 text-sm">To{usable.length === 1 && <span className="text-muted-foreground"> · {policy?.label}</span>}</legend>
+          <RecipientPicker
+            owner={address}
+            allowed={policy?.recipients ?? []}
+            value={to}
+            onChange={(a) => setRecipient(a)}
+          />
         </fieldset>
 
         {!ready && (
@@ -151,9 +146,9 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
           </p>
         )}
 
-        <button className={button("primary", "mt-7 w-full py-3.5 text-base")} disabled={!valid || !!busy || !ready}>
+        <button type="submit" className={button("primary", "mt-7 w-full py-3.5 text-base")} disabled={!valid || !!busy || !ready}>
           {busy === "pay" ? <Loader2 className="size-4 animate-spin" /> : <Lock className="size-4" />}
-          {busy === "pay" ? "Sending" : valid ? `Encrypt and send $${Number(amount).toLocaleString()}` : "Enter an amount"}
+          {busy === "pay" ? "Sending" : valid ? `Encrypt and send $${Number(amount).toLocaleString()}` : "Enter amount and recipient"}
         </button>
         <p className="mt-3 text-center text-xs text-muted-foreground">Observers see who was paid and when. Not the amount, or whether it paid.</p>
       </form>

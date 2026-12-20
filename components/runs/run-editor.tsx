@@ -5,7 +5,7 @@ import { isAddress, parseUnits, type Address } from "viem";
 import { AmountInput } from "@/components/ui/amount-input";
 import { button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
-import { usePayees } from "@/lib/veil/book";
+import { displayHandle, usePayees } from "@/lib/veil/book";
 import { MAX_AMOUNT, TOKENS } from "@/lib/veil/config";
 import type { LivePolicy } from "@/lib/veil/reads";
 import { toISODate, type Cadence, type PayRun, type RunLine } from "@/lib/veil/runs";
@@ -35,7 +35,7 @@ export function RunEditor({ owner, run, policies, onClose, onSave }: {
   const setLine = (i: number, patch: Partial<RunLine>) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)));
 
   const lineError = (l: RunLine, i: number) =>
-    !isAddress(l.to) ? "Choose a payee or paste a wallet address."
+    !isAddress(l.to) ? "Choose a payee (@handle) or paste a wallet address."
       : lines.findIndex((x) => x.to.toLowerCase() === l.to.toLowerCase()) !== i ? "This payee is already in the run."
         : parseAmount(l.amount) === null ? "Enter an amount above $0." : "";
   const errors = {
@@ -62,7 +62,7 @@ export function RunEditor({ owner, run, policies, onClose, onSave }: {
       footer={
         <div className="pb-1">
           <div className="mb-3 flex items-center justify-between text-sm"><span className="text-muted-foreground">Total per run</span><span className="tabular-nums">${total.toLocaleString(undefined, { maximumFractionDigits: 2 })}</span></div>
-          <button className={button("primary", "w-full py-3")} onClick={submit}>{run ? "Save changes" : "Save pay run"}</button>
+          <button type="button" className={button("primary", "w-full py-3")} onClick={submit}>{run ? "Save changes" : "Save pay run"}</button>
         </div>
       }>
       <div className="space-y-6 pt-2">
@@ -109,7 +109,11 @@ export function RunEditor({ owner, run, policies, onClose, onSave }: {
                     <select aria-label="Payee" className="field" value={mode}
                       onChange={(e) => setLine(i, { to: (e.target.value === CUSTOM ? "0x" : e.target.value) as Address })}>
                       <option value="">Choose payee</option>
-                      {payees.map((p) => <option key={p.id} value={p.address}>{p.name}</option>)}
+                      {payees.map((p) => (
+                        <option key={p.id} value={p.address}>
+                          {p.name}{p.handle ? ` (${displayHandle(p.handle)})` : ""}
+                        </option>
+                      ))}
                       <option value={CUSTOM}>Other address…</option>
                     </select>
                     <button type="button" aria-label="Remove line" className="grid size-10 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted" onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))}><X className="size-4" /></button>
