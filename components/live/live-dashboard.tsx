@@ -109,13 +109,8 @@ export function LiveDashboard() {
 
   return (
     <>
-      <PageHeader title="Home" note="Private treasury, policies, and what your agent is doing.">
-        <ModeBanner className="max-sm:hidden" />
-      </PageHeader>
-
-      <div className="sm:hidden">
-        <ModeBanner />
-      </div>
+      <PageHeader title="Home" note="Private treasury, policies, and what your agent is doing." />
+      <ModeBanner />
 
       {pendingCount > 0 && (
         <Link
@@ -150,7 +145,6 @@ export function LiveDashboard() {
 
       <DueRuns owner={address} />
 
-      {/* Quick links */}
       <div className="mt-6 grid gap-3 sm:grid-cols-3">
         {(
           [
