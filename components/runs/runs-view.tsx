@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { CalendarClock, Download, Pencil, Play, Plus, Repeat, Trash2 } from "lucide-react";
+import { CalendarClock, ChevronDown, Download, Pencil, Play, Plus, Repeat, Trash2 } from "lucide-react";
 import type { Address } from "viem";
 import { ModeBanner } from "@/components/live/live-banner";
 import { AgentCard } from "@/components/payouts/agent-card";
@@ -14,6 +14,7 @@ import { usePayees } from "@/lib/veil/book";
 import { downloadAutomationPack, validateRunForExport } from "@/lib/veil/export-pack";
 import { dueLabel, runTotal, useRuns, type PayRun } from "@/lib/veil/runs";
 import { usePayroll, useLive } from "@/lib/veil/use-live";
+import { cn } from "@/lib/utils";
 import { RunEditor } from "./run-editor";
 import { RunExecutor } from "./run-executor";
 
@@ -114,6 +115,7 @@ function Live() {
   const { address, snap, refresh, run, busy } = usePayroll();
   const { runs, save, remove } = useRuns(address);
   const [editing, setEditing] = useState<PayRun | "new" | null>(null);
+  const [agentOpen, setAgentOpen] = useState(false);
   useEffect(() => {
     if (new URLSearchParams(window.location.search).has("new")) setEditing("new");
   }, []);
@@ -163,13 +165,22 @@ function Live() {
         </div>
       )}
 
-      {/* Agent setup lives here too — needed for Export / cron automation */}
-      <div className="mt-8">
-        <h2 className="mb-3 text-sm font-medium text-muted-foreground">Agent access</h2>
-        <Card className="overflow-hidden p-0">
+      <details
+        className="group mt-8 rounded-2xl border border-border bg-card/40 open:bg-card"
+        open={agentOpen}
+        onToggle={(e) => setAgentOpen((e.target as HTMLDetailsElement).open)}
+      >
+        <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-5 marker:hidden">
+          <span className="text-sm font-medium">Agent access</span>
+          <span className="flex items-center gap-2 text-xs text-muted-foreground">
+            <span className="group-open:hidden">Approve agent · export cron</span>
+            <ChevronDown className={cn("size-4 transition group-open:rotate-180")} />
+          </span>
+        </summary>
+        <div className="border-t border-border">
           <AgentCard address={address} paused={snap?.paused ?? false} run={run} busy={busy} bare />
-        </Card>
-      </div>
+        </div>
+      </details>
 
       {editing && (
         <RunEditor
