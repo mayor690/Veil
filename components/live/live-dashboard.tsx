@@ -182,7 +182,7 @@ export function LiveDashboard() {
               <RevealButton
                 user={address}
                 contract={PAYROLL_ADDRESS!}
-                handles={payments.slice(0, 5).flatMap((p) => [p.sent, p.pending])}
+                handles={payments.slice(0, 2).flatMap((p) => [p.sent, p.pending])}
                 label="Decrypt"
                 onError={setError}
               />
@@ -190,7 +190,7 @@ export function LiveDashboard() {
           </div>
           {payments.length ? (
             <ul>
-              {payments.slice(0, 6).map((p) => (
+              {payments.slice(0, 2).map((p) => (
                 <li key={p.id} className="flex items-center gap-4 border-t border-border px-5 py-3.5 md:px-6">
                   <Avatar name={find(p.recipient)?.name} address={p.recipient} className="size-9 text-xs" />
                   <span className="min-w-0 flex-1">
