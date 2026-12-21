@@ -14,23 +14,33 @@ export function DueRuns({ owner }: { owner: Address }) {
   const { runs } = useRuns(owner);
   const due = runs.filter(isDueSoon).sort((a, b) => a.nextDue.localeCompare(b.nextDue));
   if (due.length === 0) return null;
+  const total = due.reduce((n, r) => n + runTotal(r), 0);
   return (
-    <Card className="mb-6 border-primary/30 bg-primary/[0.06] p-5 md:p-6">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="flex items-center gap-2 font-medium"><CalendarClock className="size-4 text-primary" />Payroll due</h2>
-        <Link href="/payouts?tab=runs" className={button("primary", "px-3 py-1.5")}>Review<ArrowRight className="size-4" /></Link>
+    <Card className="mt-4 overflow-hidden border-primary/30 bg-primary/[0.06] p-0">
+      <div className="flex items-center gap-3 px-5 pb-3 pt-5">
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/15 text-primary"><CalendarClock className="size-5" /></span>
+        <div className="min-w-0 flex-1">
+          <h2 className="font-medium leading-tight">Payroll due</h2>
+          <p className="mt-0.5 text-xs text-muted-foreground">{due.length} run{due.length === 1 ? "" : "s"} · {usd(total)} in total</p>
+        </div>
       </div>
-      <ul className="mt-3 divide-y divide-border">
+      <ul className="mx-5 divide-y divide-border/70 border-t border-border/70">
         {due.slice(0, 3).map((r) => {
           const d = dueLabel(r);
           return (
-            <li key={r.id} className="flex items-center justify-between gap-3 py-3 text-sm">
-              <span className="min-w-0 truncate">{r.name}</span>
-              <span className="flex items-center gap-3"><span className="tabular-nums text-muted-foreground">{usd(runTotal(r))}</span><Badge tone={d.tone === "neutral" ? "neutral" : d.tone}>{d.text}</Badge></span>
+            <li key={r.id} className="flex items-center justify-between gap-4 py-3.5">
+              <div className="min-w-0">
+                <p className="truncate text-sm">{r.name}</p>
+                <Badge tone={d.tone === "neutral" ? "neutral" : d.tone} className="mt-1.5">{d.text}</Badge>
+              </div>
+              <span className="shrink-0 text-base font-medium tabular-nums">{usd(runTotal(r))}</span>
             </li>
           );
         })}
       </ul>
+      <div className="p-5 pt-3">
+        <Link href="/payouts?tab=runs" className={button("primary", "w-full py-3")}>Review and run<ArrowRight className="size-4" /></Link>
+      </div>
     </Card>
   );
 }
