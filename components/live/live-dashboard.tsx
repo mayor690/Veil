@@ -1,23 +1,23 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowRight, BellRing, CalendarClock, Check, ExternalLink, Plus, Radio, ShieldCheck, Users } from "lucide-react";
+import { ArrowRight, BellRing, CalendarClock, Check, Plus, ShieldCheck, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { PAYROLL_ADDRESS } from "@/lib/veil/config";
 import { button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { FundSheet } from "@/components/payouts/fund-card";
-import { explorerAddress, PAYROLL_ADDRESS } from "@/lib/veil/config";
 import { useRevealed } from "@/lib/veil/revealed";
 import { useTokenState } from "@/lib/veil/token-state";
 import { usePayroll } from "@/lib/veil/use-live";
 import { cn } from "@/lib/utils";
 import { usePayees } from "@/lib/veil/book";
 import { useRuns } from "@/lib/veil/runs";
-import { shortAddress } from "@/lib/wallet";
 import { Avatar } from "@/components/ui/avatar";
 import { DueRuns } from "./due-runs";
 import { LimitsHealth } from "./limits-health";
 import { PortfolioCard } from "./portfolio-card";
+import { ModeBanner } from "./live-banner";
 import { RevealButton, Secret } from "./secret";
 
 function Setup({ steps, onFund }: { steps: { label: string; done: boolean; href?: string }[]; onFund: () => void }) {
@@ -73,41 +73,18 @@ function PayoutStatus({ sent, pending, resolved }: { sent: string; pending: stri
   return s > 0n ? <Badge tone="success">Paid</Badge> : <Badge tone="warning">Not paid</Badge>;
 }
 
-/** Slim status strip under the portfolio: live chip + optional pending CTA. */
+/** Under the portfolio: only the pending-approvals chip. The full live banner sits at the bottom of the page. */
 function StatusRow({ pendingCount }: { pendingCount: number }) {
+  if (pendingCount === 0) return null;
   return (
-    <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
-      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 rounded-2xl border border-success/15 bg-success/[0.04] px-3 py-2 text-xs text-muted-foreground">
-        <Badge tone="success" className="px-2 py-0.5">
-          <Radio className="size-3" />
-          Live
-        </Badge>
-        <span className="truncate">BNB Testnet · Zama</span>
-        {PAYROLL_ADDRESS && (
-          <a
-            href={explorerAddress(PAYROLL_ADDRESS)}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="ml-auto inline-flex items-center gap-1 font-mono text-[11px] text-ring hover:underline"
-          >
-            {shortAddress(PAYROLL_ADDRESS)}
-            <ExternalLink className="size-3" />
-          </a>
-        )}
-      </div>
-      {pendingCount > 0 && (
-        <Link
-          href="/activity?filter=pending"
-          className="flex shrink-0 items-center gap-2.5 rounded-2xl border border-warning/25 bg-warning/[0.06] px-3 py-2 transition hover:bg-warning/10"
-        >
-          <BellRing className="size-4 text-warning" />
-          <span className="text-xs font-medium">
-            {pendingCount} pending
-          </span>
-          <ArrowRight className="size-3.5 text-warning" />
-        </Link>
-      )}
-    </div>
+    <Link
+      href="/activity?filter=pending"
+      className="mt-4 inline-flex items-center gap-2.5 rounded-2xl border border-warning/25 bg-warning/[0.06] px-3 py-2 transition hover:bg-warning/10"
+    >
+      <BellRing className="size-4 text-warning" />
+      <span className="text-xs font-medium">{pendingCount} pending</span>
+      <ArrowRight className="size-3.5 text-warning" />
+    </Link>
   );
 }
 
@@ -257,6 +234,8 @@ export function LiveDashboard() {
           </Card>
         </div>
       </div>
+
+      <div className="mt-6"><ModeBanner /></div>
 
       {funding && <FundSheet address={address} run={run} busy={busy} onClose={() => setFunding(false)} />}
     </>

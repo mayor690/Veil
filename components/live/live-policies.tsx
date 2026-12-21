@@ -14,7 +14,6 @@ import { useRevealed } from "@/lib/veil/revealed";
 import { usePayroll } from "@/lib/veil/use-live";
 import { cn } from "@/lib/utils";
 import { usePayees } from "@/lib/veil/book";
-import { ModeBanner } from "./live-banner";
 import { CATEGORIES, LivePolicySheet } from "./live-policy-sheet";
 import { RevealButton, Secret } from "./secret";
 
@@ -151,7 +150,6 @@ export function LivePolicies() {
   return (
     <>
       <PageHeader title="Policies" note="Encrypted limits your agent has to stay within. Only your wallet can read them.">{items.length > 0 && create}</PageHeader>
-      <ModeBanner />
       {loading && !snap ? (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">{[0, 1].map((i) => <div key={i} className="h-56 animate-pulse rounded-2xl bg-card" role="status" aria-label="Loading policies" />)}</div>
       ) : items.length ? (

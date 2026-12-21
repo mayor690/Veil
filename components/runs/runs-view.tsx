@@ -2,7 +2,6 @@
 import { useEffect, useState } from "react";
 import { CalendarClock, ChevronDown, Download, Pencil, Play, Plus, Repeat, Trash2 } from "lucide-react";
 import type { Address } from "viem";
-import { ModeBanner } from "@/components/live/live-banner";
 import { AgentCard } from "@/components/payouts/agent-card";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -247,7 +246,6 @@ export function RunsView() {
       ) : (
         <>
           <PageHeader title="Pay runs" note="Save a payroll once, then run it in a few taps." />
-          <ModeBanner />
           <EmptyState
             icon={CalendarClock}
             title="Connect to schedule payroll"

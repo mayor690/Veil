@@ -43,8 +43,6 @@ function DemoDashboard() {
         <Link href="/policies" className={button("primary", "max-sm:w-full")}><Plus className="size-4" />New policy</Link>
       </PageHeader>
 
-      <ModeBanner />
-
       {pending > 0 && (
         <Link href="/activity?filter=pending" className="mb-6 flex items-center gap-4 rounded-2xl border border-warning/25 bg-warning/[0.06] p-4 transition-colors hover:bg-warning/10">
           <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-warning/15"><BellRing className="size-5 text-warning" /></span>
@@ -88,6 +86,8 @@ function DemoDashboard() {
           <PolicyUsage policies={policies} />
         </div>
       </div>
+
+      <div className="mt-6"><ModeBanner /></div>
     </Page>
   );
 }

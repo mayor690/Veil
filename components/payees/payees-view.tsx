@@ -3,7 +3,6 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Check, Copy, Pencil, Plus, Search, Send, Trash2, Users } from "lucide-react";
 import { isAddress, type Address } from "viem";
-import { ModeBanner } from "@/components/live/live-banner";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { button } from "@/components/ui/button";
@@ -315,7 +314,6 @@ export function PayeesView() {
       ) : (
         <>
           <PageHeader title="Payees" note="Everyone you pay, with names and optional @handles." />
-          <ModeBanner />
           <EmptyState
             icon={Users}
             title="Connect to manage payees"
