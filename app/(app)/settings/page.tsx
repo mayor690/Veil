@@ -9,8 +9,9 @@ import { ACTIVE_NETWORK as net, PLANNED_NETWORKS } from "@/lib/chains";
 import { useWallet } from "@/lib/use-wallet";
 import { explorerAddress, shortAddress } from "@/lib/wallet";
 import { Badge } from "@/components/ui/badge";
+import { LogOut } from "lucide-react";
+import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
-import { ModeBanner } from "@/components/live/live-banner";
 
 const btn = button();
 const input = "field mt-2";
@@ -54,7 +55,6 @@ export default function Settings() {
 
   return (
     <Page>
-      <ModeBanner />
       <PageHeader title="Agent settings" note="How your agent behaves and what stays private.">
         <Badge tone={agent.paused ? "warning" : "success"}>{agent.paused ? "Paused" : "Active"}</Badge>
       </PageHeader>
@@ -81,18 +81,32 @@ export default function Settings() {
       </Card>
 
       <Card id="wallet" className="p-5 md:p-6">
-        <h2 className="mb-4 font-medium">Wallet</h2>
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <h2 className="font-medium">Wallet</h2>
+          {w.address && <Badge tone={w.onNetwork || w.demo ? "success" : "warning"}>{w.onNetwork || w.demo ? "Connected" : "Wrong network"}</Badge>}
+        </div>
         {!w.ready ? <p className="text-sm text-muted-foreground">Checking wallet…</p> : !w.address ? (
-          <button className={button("primary")} onClick={w.connect} disabled={w.busy}>{w.busy ? "Connecting…" : "Connect wallet"}</button>
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-border-strong p-4">
+            <p className="text-sm text-muted-foreground">No wallet connected. Connect one to use live mode.</p>
+            <button className={button("primary")} onClick={w.connect} disabled={w.busy}>{w.busy ? "Connecting…" : "Connect wallet"}</button>
+          </div>
         ) : (
-          <dl className="grid gap-3 text-sm sm:grid-cols-2">
-            <div><dt className="text-xs text-muted-foreground">Address</dt><dd className="mt-1 font-mono text-xs">{shortAddress(w.address)}</dd></div>
-            <div><dt className="text-xs text-muted-foreground">Network</dt><dd className="mt-1">{w.onNetwork || w.demo ? net.short + " Testnet" : "Wrong network"}</dd></div>
-            <div><dt className="text-xs text-muted-foreground">Balance</dt><dd className="mt-1 tabular-nums">{w.balance ? `${w.balance} ${net.currency.symbol}` : "—"}</dd></div>
-            <div><dt className="text-xs text-muted-foreground">Explorer</dt><dd className="mt-1"><a className="text-ring hover:underline" href={explorerAddress(w.address)} target="_blank" rel="noopener noreferrer">View on BscScan</a></dd></div>
-          </dl>
+          <>
+            <dl className="grid gap-3 text-sm sm:grid-cols-2">
+              <div className="rounded-xl border border-border bg-background/40 p-3.5"><dt className="text-xs text-muted-foreground">Address</dt><dd className="mt-1 break-all font-mono text-xs">{w.demo ? "Demo wallet" : w.address}</dd></div>
+              <div className="rounded-xl border border-border bg-background/40 p-3.5"><dt className="text-xs text-muted-foreground">Network</dt><dd className="mt-1">{w.onNetwork || w.demo ? net.short + " Testnet" : "Wrong network"}</dd></div>
+              <div className="rounded-xl border border-border bg-background/40 p-3.5"><dt className="text-xs text-muted-foreground">Gas balance</dt><dd className="mt-1 tabular-nums">{w.balance ? `${w.balance} ${net.currency.symbol}` : "—"}</dd></div>
+              <div className="rounded-xl border border-border bg-background/40 p-3.5"><dt className="text-xs text-muted-foreground">Explorer</dt><dd className="mt-1">{w.demo ? "—" : <a className="text-ring hover:underline" href={explorerAddress(w.address)} target="_blank" rel="noopener noreferrer">View on BscScan</a>}</dd></div>
+            </dl>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+              <p className="max-w-sm text-xs text-muted-foreground">Disconnecting only signs this browser out. Your policies and payouts stay onchain.</p>
+              <div className="flex gap-2">
+                {w.live && !w.onNetwork && w.chainId !== null && <button className={button("danger")} onClick={w.switchNetwork}>Switch to {net.short} Testnet</button>}
+                <button className={button("danger")} onClick={() => { w.disconnect(); notify({ tone: "info", title: "Wallet disconnected" }); }}><LogOut className="size-4" />Disconnect</button>
+              </div>
+            </div>
+          </>
         )}
-        {w.live && !w.onNetwork && w.chainId !== null && <button className={button("danger", "mt-4")} onClick={w.switchNetwork}>Switch to {net.short} Testnet</button>}
         {w.error && <p role="alert" className="mt-3 text-sm text-warning">{w.error}</p>}
       </Card>
 

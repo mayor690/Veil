@@ -1,38 +1,105 @@
 "use client";
 import Link from "next/link";
-import { Loader2, Wallet } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ChevronDown, Copy, ExternalLink, Loader2, LogOut, RefreshCw, Settings, Wallet } from "lucide-react";
+import { Avatar } from "@/components/ui/avatar";
+import { notify } from "@/lib/toast";
 import { button } from "@/components/ui/button";
 import { ACTIVE_NETWORK } from "@/lib/chains";
 import { useWallet } from "@/lib/use-wallet";
-import { shortAddress } from "@/lib/wallet";
+import { explorerAddress, shortAddress } from "@/lib/wallet";
 import { cn } from "@/lib/utils";
+
+function MenuItem({ children, onClick, href, danger }: { children: React.ReactNode; onClick?: () => void; href?: string; danger?: boolean }) {
+  const cls = cn(
+    "flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm transition-colors",
+    danger ? "text-warning hover:bg-warning/10" : "text-foreground hover:bg-muted",
+  );
+  if (href?.startsWith("http")) return <a role="menuitem" href={href} target="_blank" rel="noopener noreferrer" onClick={onClick} className={cls}>{children}</a>;
+  if (href) return <Link role="menuitem" href={href} onClick={onClick} className={cls}>{children}</Link>;
+  return <button role="menuitem" type="button" onClick={onClick} className={cls}>{children}</button>;
+}
 
 export function WalletButton() {
   const w = useWallet();
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent | TouchEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("touchstart", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("mousedown", onDown); document.removeEventListener("touchstart", onDown); document.removeEventListener("keydown", onKey); };
+  }, [open]);
+
   if (!w.ready) return <span className="h-11 w-28 animate-pulse rounded-xl bg-card md:h-9" />;
   if (!w.address) {
     return (
-      <button type="button" className={button("secondary", "px-3")} onClick={w.connect} disabled={w.busy}>
+      <button type="button" className={button("primary", "px-3.5")} onClick={w.connect} disabled={w.busy}>
         {w.busy ? <Loader2 className="size-4 animate-spin" /> : <Wallet className="size-4" />}
         {w.busy ? "Connecting" : "Connect"}
       </button>
     );
   }
   const ok = w.demo || w.onNetwork;
+  const wrong = w.live && w.chainId !== null && !w.onNetwork;
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(w.address); notify({ tone: "success", title: "Address copied" }); } catch { /* clipboard blocked */ }
+  };
+  const disconnect = () => {
+    setOpen(false);
+    w.disconnect();
+    notify({ tone: "info", title: "Wallet disconnected", body: "Your data stays onchain. Reconnect any time." });
+  };
+
   return (
-    <Link
-      href="/settings#wallet"
-      className={button("secondary", "gap-2.5 px-3")}
-      aria-label={`Wallet ${w.address}. Open wallet settings.`}
-    >
-      <span className={cn("size-1.5 rounded-full", ok ? "bg-success" : "bg-warning")} aria-hidden />
-      <span className="tabular-nums">{w.demo ? "Demo wallet" : shortAddress(w.address)}</span>
-      {w.balance && (
-        <span className="hidden text-muted-foreground tabular-nums lg:inline">
-          {w.balance} {ACTIVE_NETWORK.currency.symbol}
+    <div ref={box} className="relative">
+      <button
+        type="button" onClick={() => setOpen((v) => !v)} aria-haspopup="menu" aria-expanded={open}
+        aria-label={`Wallet ${w.address}. Open wallet menu.`}
+        className={button("secondary", "gap-2.5 pl-3 pr-2.5")}
+      >
+        <span className="relative flex size-2" aria-hidden>
+          <span className={cn("absolute inline-flex size-full rounded-full opacity-60", ok ? "animate-ping bg-success" : "bg-warning")} />
+          <span className={cn("relative inline-flex size-2 rounded-full", ok ? "bg-success" : "bg-warning")} />
         </span>
+        <span className="tabular-nums">{w.demo ? "Demo wallet" : shortAddress(w.address)}</span>
+        {w.balance && <span className="hidden text-muted-foreground tabular-nums lg:inline">{w.balance} {ACTIVE_NETWORK.currency.symbol}</span>}
+        <ChevronDown className={cn("size-4 text-muted-foreground transition-transform", open && "rotate-180")} />
+      </button>
+
+      {open && (
+        <div role="menu" className="absolute right-0 top-[calc(100%+0.5rem)] z-50 w-[min(20rem,calc(100vw-2rem))] origin-top-right rounded-2xl border border-border-strong bg-card p-2 shadow-[0_24px_60px_-12px_rgb(0_0_0/0.85)]">
+          <div className="flex items-center gap-3 rounded-xl bg-background/60 p-3">
+            <Avatar name={w.demo ? "Demo" : ""} address={w.address} className="size-10" />
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-mono text-xs">{w.demo ? "Demo wallet" : shortAddress(w.address)}</p>
+              <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+                <span className={cn("size-1.5 rounded-full", ok ? "bg-success" : "bg-warning")} aria-hidden />
+                {wrong ? "Wrong network" : `${ACTIVE_NETWORK.short} Testnet`}
+              </p>
+            </div>
+            {!w.demo && <button type="button" onClick={copy} aria-label="Copy address" className="grid size-9 place-items-center rounded-lg text-muted-foreground transition hover:bg-muted hover:text-foreground"><Copy className="size-4" /></button>}
+          </div>
+          {w.balance && (
+            <div className="mt-2 flex items-center justify-between px-3 py-2 text-xs text-muted-foreground">
+              <span>Gas balance</span><span className="tabular-nums text-foreground">{w.balance} {ACTIVE_NETWORK.currency.symbol}</span>
+            </div>
+          )}
+          <div className="mt-1 space-y-0.5">
+            {wrong && <MenuItem onClick={() => { void w.switchNetwork(); setOpen(false); }}><RefreshCw className="size-4 text-warning" />Switch to {ACTIVE_NETWORK.short} Testnet</MenuItem>}
+            <MenuItem href="/settings#wallet" onClick={() => setOpen(false)}><Settings className="size-4 text-muted-foreground" />Wallet settings</MenuItem>
+            {!w.demo && <MenuItem href={explorerAddress(w.address)} onClick={() => setOpen(false)}><ExternalLink className="size-4 text-muted-foreground" />View on BscScan</MenuItem>}
+          </div>
+          <div className="mt-1 border-t border-border pt-1">
+            <MenuItem danger onClick={disconnect}><LogOut className="size-4" />Disconnect wallet</MenuItem>
+          </div>
+        </div>
       )}
-    </Link>
+    </div>
   );
 }
 

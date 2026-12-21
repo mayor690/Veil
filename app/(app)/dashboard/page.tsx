@@ -21,7 +21,6 @@ import { treasury } from "@/lib/mock-data";
 import { useStore } from "@/lib/store";
 import { usd } from "@/lib/utils";
 import { LiveDashboard } from "@/components/live/live-dashboard";
-import { ModeBanner } from "@/components/live/live-banner";
 import { useLive } from "@/lib/veil/use-live";
 
 function DemoDashboard() {
@@ -86,8 +85,6 @@ function DemoDashboard() {
           <PolicyUsage policies={policies} />
         </div>
       </div>
-
-      <div className="mt-6"><ModeBanner /></div>
     </Page>
   );
 }

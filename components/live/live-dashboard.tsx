@@ -17,7 +17,6 @@ import { Avatar } from "@/components/ui/avatar";
 import { DueRuns } from "./due-runs";
 import { LimitsHealth } from "./limits-health";
 import { PortfolioCard } from "./portfolio-card";
-import { ModeBanner } from "./live-banner";
 import { RevealButton, Secret } from "./secret";
 
 function Setup({ steps, onFund }: { steps: { label: string; done: boolean; href?: string }[]; onFund: () => void }) {
@@ -234,8 +233,6 @@ export function LiveDashboard() {
           </Card>
         </div>
       </div>
-
-      <div className="mt-6"><ModeBanner /></div>
 
       {funding && <FundSheet address={address} run={run} busy={busy} onClose={() => setFunding(false)} />}
     </>
