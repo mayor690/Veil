@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import { Check, ChevronDown, Download, Loader2, ReceiptText, Search, ShieldQuestion, X } from "lucide-react";
-import { formatUnits, isAddress, type Address } from "viem";
+import { formatUnits, type Address } from "viem";
 import { usePrivacy } from "@/components/privacy";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -12,7 +12,6 @@ import { cn } from "@/lib/utils";
 import * as act from "@/lib/veil/actions";
 import { usePayees } from "@/lib/veil/book";
 import { PAYROLL_ADDRESS, TOKENS } from "@/lib/veil/config";
-import { usePayslips } from "@/lib/veil/payslips";
 import { usePendingApprovals } from "@/lib/veil/pending";
 import type { LivePayment, LivePolicy } from "@/lib/veil/reads";
 import { useRevealed } from "@/lib/veil/revealed";
@@ -36,7 +35,7 @@ function outcomeOf(
 }
 
 function usd(n: bigint) {
-  return `$${Number(formatUnits(n, TOKENS.usdc.decimals)).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+  return `$${Number(formatUnits(n, TOKENS.decimals)).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
 }
 
 function Row({
@@ -118,7 +117,7 @@ function Row({
 
 export function LiveActivity() {
   const { address, snap, loading, setError, busy, run } = usePayroll();
-  const { nameOf, find } = usePayees(address);
+  const { nameOf } = usePayees(address);
   const clear = useRevealed();
   const { revealed } = usePrivacy();
   const [q, setQ] = useState("");
@@ -182,14 +181,14 @@ export function LiveActivity() {
   const list = filtered.slice(0, limit);
 
   function exportCsv() {
-    const rows = [["id", "recipient", "name", "policy", "outcome", "sent", "pending"].join(",")];
+    const rows: (string | number)[][] = [["id", "recipient", "name", "policy", "outcome", "sent", "pending"]];
     for (const p of matches) {
       const o = outcomeOf(p, clear, savedHeld);
-      const s = p.sent in clear ? formatUnits(clear[p.sent], TOKENS.usdc.decimals) : "";
-      const h = p.pending in clear ? formatUnits(clear[p.pending], TOKENS.usdc.decimals) : "";
-      rows.push([p.id, p.recipient, JSON.stringify(nameOf(p.recipient)), policyOf(p.policyId)?.label ?? p.policyId, o, s, h].join(","));
+      const s = p.sent in clear ? formatUnits(clear[p.sent], TOKENS.decimals) : "";
+      const h = p.pending in clear ? formatUnits(clear[p.pending], TOKENS.decimals) : "";
+      rows.push([p.id, p.recipient, nameOf(p.recipient), policyOf(p.policyId)?.label ?? p.policyId, o, s, h]);
     }
-    downloadCsv(rows.join("\n"), "veil-activity.csv");
+    downloadCsv("veil-activity.csv", rows);
   }
 
   function item(p: LivePayment, compact = false) {
