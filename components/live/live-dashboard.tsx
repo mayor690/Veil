@@ -155,7 +155,7 @@ export function LiveDashboard() {
               "/payouts?tab=runs",
             ],
             [Users, "Payees", payees.length ? `${payees.length} saved` : "Names and @handles", "/payees"],
-            [ShieldCheck, "Policies", `${activePolicies} active", "/policies"],
+            [ShieldCheck, "Policies", `${activePolicies} active`, "/policies"],
           ] as const
         ).map(([Icon, title, note, href]) => (
           <Link
