@@ -3,7 +3,9 @@ import Link from "next/link";
 import { useState } from "react";
 import { ArrowRight, BellRing, CalendarClock, Check, Plus, ShieldCheck, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import type { Address } from "viem";
 import { PAYROLL_ADDRESS } from "@/lib/veil/config";
+import type { LivePayment } from "@/lib/veil/reads";
 import { button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { FundSheet } from "@/components/payouts/fund-card";
@@ -17,6 +19,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { DueRuns } from "./due-runs";
 import { LimitsHealth } from "./limits-health";
 import { TreasuryHealth } from "./treasury-health";
+import { usePendingApprovals } from "@/lib/veil/pending";
 import { LiveSpend } from "./live-spend";
 import { PortfolioCard } from "./portfolio-card";
 import { RevealButton, Secret } from "./secret";
@@ -74,18 +77,30 @@ function PayoutStatus({ sent, pending, resolved }: { sent: string; pending: stri
   return s > 0n ? <Badge tone="success">Paid</Badge> : <Badge tone="warning">Not paid</Badge>;
 }
 
-/** Under the portfolio: only the pending-approvals chip. The full live banner sits at the bottom of the page. */
-function StatusRow({ pendingCount }: { pendingCount: number }) {
-  if (pendingCount === 0) return null;
+/** Under the portfolio: payments waiting for approval, and a nudge to check recent payouts that have not been decrypted yet. */
+function StatusRow({ held, unchecked, owner, onError }: { held: number; unchecked: LivePayment[]; owner: Address; onError: (m: string) => void }) {
+  if (held === 0 && unchecked.length === 0) return null;
   return (
-    <Link
-      href="/activity?filter=pending"
-      className="mt-4 inline-flex items-center gap-2.5 rounded-2xl border border-warning/25 bg-warning/[0.06] px-3 py-2 transition hover:bg-warning/10"
-    >
-      <BellRing className="size-4 text-warning" />
-      <span className="text-xs font-medium">{pendingCount} pending</span>
-      <ArrowRight className="size-3.5 text-warning" />
-    </Link>
+    <div className="mt-4 flex flex-wrap items-center gap-2">
+      {held > 0 && (
+        <Link
+          href="/activity?filter=pending"
+          className="inline-flex items-center gap-2.5 rounded-2xl border border-warning/25 bg-warning/[0.06] px-3 py-2 transition hover:bg-warning/10"
+        >
+          <BellRing className="size-4 text-warning" />
+          <span className="text-xs font-medium">{held} need{held === 1 ? "s" : ""} approval</span>
+          <ArrowRight className="size-3.5 text-warning" />
+        </Link>
+      )}
+      {unchecked.length > 0 && (
+        <RevealButton
+          user={owner} contract={PAYROLL_ADDRESS!} onError={onError}
+          handles={unchecked.flatMap((p) => [p.sent, p.pending])}
+          label={`Check ${unchecked.length} new payout${unchecked.length === 1 ? "" : "s"}`}
+          className="inline-flex min-h-9 items-center gap-2 rounded-2xl border border-border bg-card/40 px-3 text-xs text-muted-foreground transition hover:border-border-strong hover:text-foreground"
+        />
+      )}
+    </div>
   );
 }
 
@@ -99,7 +114,7 @@ export function LiveDashboard() {
 
   const policies = snap?.policies ?? [];
   const payments = snap?.payments ?? [];
-  const pendingCount = payments.filter((p) => !p.resolved).length;
+  const { held, unchecked } = usePendingApprovals();
   const activePolicies = policies.filter((p) => p.active).length;
 
   const steps = [
@@ -122,7 +137,7 @@ export function LiveDashboard() {
         onError={setError}
       />
 
-      <StatusRow pendingCount={pendingCount} />
+      <StatusRow held={held.length} unchecked={unchecked} owner={address} onError={setError} />
 
       <Setup steps={steps} onFund={() => setFunding(true)} />
 

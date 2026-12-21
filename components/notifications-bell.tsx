@@ -9,7 +9,10 @@ import { events, resolve } from "@/lib/activity";
 import { useStore } from "@/lib/store";
 import { usePayees } from "@/lib/veil/book";
 import type { LivePayment } from "@/lib/veil/reads";
-import { useLive, usePayroll } from "@/lib/veil/use-live";
+import { useLive } from "@/lib/veil/use-live";
+import { usePendingApprovals } from "@/lib/veil/pending";
+import { RevealButton } from "@/components/live/secret";
+import { PAYROLL_ADDRESS } from "@/lib/veil/config";
 import { shortAddress } from "@/lib/wallet";
 
 function formatWhen(ts: number) {
@@ -80,14 +83,15 @@ function DemoList({ onClose }: { onClose: () => void }) {
 /** Header bell: warning-tone dot when approvals wait (matches pending banner). */
 export function NotificationsBell() {
   const { live, address } = useLive();
-  const { snap } = usePayroll();
+  const { held, unchecked } = usePendingApprovals();
   const [state] = useStore();
   const [open, setOpen] = useState(false);
 
-  const livePending = live && snap ? snap.payments.filter((p) => !p.resolved) : [];
+  const livePending = live ? held : [];
   const demoPending =
     !live && state ? resolve(events, state.decisions).filter((e) => e.kind === "payment" && e.pending).length : 0;
   const hasAlert = live ? livePending.length > 0 : demoPending > 0;
+  const hasUnchecked = live && unchecked.length > 0 && !hasAlert;
 
   useEffect(() => {
     if (!open) return;
@@ -110,6 +114,9 @@ export function NotificationsBell() {
         {hasAlert && (
           <span className="absolute right-1.5 top-1.5 size-2 rounded-full bg-warning ring-2 ring-background" aria-hidden />
         )}
+        {hasUnchecked && (
+          <span className="absolute right-1.5 top-1.5 size-2 rounded-full bg-primary/70 ring-2 ring-background" aria-hidden />
+        )}
       </button>
 
       {open && (
@@ -129,6 +136,12 @@ export function NotificationsBell() {
             <LiveList address={address} payments={livePending} onClose={() => setOpen(false)} />
           ) : (
             <DemoList onClose={() => setOpen(false)} />
+          )}
+          {live && address && unchecked.length > 0 && (
+            <div className="mt-4 rounded-2xl border border-border bg-muted/30 p-4 text-sm">
+              <p className="text-muted-foreground">{unchecked.length} recent payout{unchecked.length === 1 ? " hasn’t" : "s haven’t"} been checked. Whether one is waiting for approval is encrypted, so decrypt to find out.</p>
+              <RevealButton user={address} contract={PAYROLL_ADDRESS!} handles={unchecked.flatMap((p) => [p.sent, p.pending])} label={`Check ${unchecked.length} payout${unchecked.length === 1 ? "" : "s"}`} className={button("secondary", "mt-3 w-full")} />
+            </div>
           )}
           {live && address && (
             <p className="mt-4 text-center text-xs text-muted-foreground">

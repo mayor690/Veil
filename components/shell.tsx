@@ -10,8 +10,9 @@ import { CommandPalette, openPalette } from "./command-palette";
 import { useStore } from "@/lib/store";
 import { events, resolve } from "@/lib/activity";
 import { ACTIVE_NETWORK } from "@/lib/chains";
-import { useLive, usePayroll } from "@/lib/veil/use-live";
+import { useLive } from "@/lib/veil/use-live";
 import { warmZama } from "@/lib/veil/zama";
+import { usePendingApprovals, usePendingWatcher } from "@/lib/veil/pending";
 import { useWallet } from "@/lib/use-wallet";
 import { shortAddress } from "@/lib/wallet";
 import { cn } from "@/lib/utils";
@@ -39,8 +40,8 @@ const TABS: Item[] = [{ ...DASH, label: "Home" }, POLICIES, PAY, ACTIVITY, { hre
 function usePendingCount() {
   const [state] = useStore();
   const { live } = useLive();
-  const { snap } = usePayroll();
-  if (live) return snap?.payments.filter((p) => !p.resolved).length ?? 0;
+  const { held } = usePendingApprovals();
+  if (live) return held.length;
   return resolve(events, state?.decisions).filter((e) => e.pending).length;
 }
 
@@ -188,6 +189,7 @@ function BottomNav({ path }: { path: string }) {
 
 function Warmup() {
   const { live } = useLive();
+  usePendingWatcher();
   useEffect(() => {
     if (!live) return;
     const idle = (window as unknown as { requestIdleCallback?: (cb: () => void) => number }).requestIdleCallback;

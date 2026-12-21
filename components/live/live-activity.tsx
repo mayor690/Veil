@@ -13,6 +13,7 @@ import * as act from "@/lib/veil/actions";
 import { usePayees } from "@/lib/veil/book";
 import { PAYROLL_ADDRESS, TOKENS } from "@/lib/veil/config";
 import { usePayslips } from "@/lib/veil/payslips";
+import { usePendingApprovals } from "@/lib/veil/pending";
 import type { LivePayment, LivePolicy } from "@/lib/veil/reads";
 import { useRevealed } from "@/lib/veil/revealed";
 import { usePayroll } from "@/lib/veil/use-live";
@@ -23,9 +24,10 @@ import { StatementSheet } from "./statement-sheet";
 type Outcome = "paid" | "held" | "not-paid" | "declined" | "private";
 type Run = ReturnType<typeof usePayroll>["run"];
 
-function outcomeOf(p: LivePayment, clear: Record<string, bigint>): Outcome {
+/** `savedHeld` holds payments already seen waiting for approval in an earlier session, so they stay actionable before a fresh decrypt. */
+function outcomeOf(p: LivePayment, clear: Record<string, bigint>, savedHeld?: Set<number>): Outcome {
   const sent = clear[p.sent], pending = clear[p.pending];
-  if (sent === undefined || pending === undefined) return "private";
+  if (sent === undefined || pending === undefined) return savedHeld?.has(p.id) && !p.resolved ? "held" : "private";
   if (pending > 0n && !p.resolved) return "held";
   if (sent > 0n) return "paid";
   return p.resolved ? "declined" : "not-paid";
@@ -40,16 +42,17 @@ const dayLabel = (t: number) => {
 };
 const PAGE = 20;
 
-type RowProps = { p: LivePayment; policy?: LivePolicy; me: Address; name: string; named?: string; busy: string; run: Run; onError: (m: string) => void; open: boolean; onToggle: () => void; muted?: boolean };
+type RowProps = { p: LivePayment; policy?: LivePolicy; me: Address; name: string; named?: string; busy: string; run: Run; onError: (m: string) => void; open: boolean; onToggle: () => void; muted?: boolean; savedHeld: Set<number> };
 
 /** One payout on one line. Tap to see its details and actions. */
-function Item({ p, policy, me, name, named, busy, run, onError, open, onToggle, muted }: RowProps) {
+function Item({ p, policy, me, name, named, busy, run, onError, open, onToggle, muted, savedHeld }: RowProps) {
   const clear = useRevealed();
   const { revealed } = usePrivacy();
   const slips = usePayslips(me);
   const [auditor, setAuditor] = useState<string>();
-  const outcome = outcomeOf(p, clear);
-  const known = outcome !== "private" && revealed;
+  const outcome = outcomeOf(p, clear, savedHeld);
+  const decrypted = p.sent in clear && p.pending in clear;
+  const known = outcome !== "private" && decrypted && revealed;
   const canDecide = outcome === "held";
   const byAgent = p.submitter.toLowerCase() !== me.toLowerCase();
 
@@ -63,9 +66,9 @@ function Item({ p, policy, me, name, named, busy, run, onError, open, onToggle, 
         </span>
         <span className="shrink-0 text-right">
           {known && outcome === "paid" && <span className="block text-sm font-medium tabular-nums">{usd(clear[p.sent])}</span>}
-          {known && outcome === "held" && <><span className="block text-sm font-medium tabular-nums">{usd(clear[p.pending])}</span><span className="mt-0.5 block text-[11px] text-warning">Needs approval</span></>}
+          {outcome === "held" && <><span className="block text-sm font-medium tabular-nums">{known ? usd(clear[p.pending]) : <Secret handle={p.pending} width="5ch" />}</span><span className="mt-0.5 block text-[11px] text-warning">Needs approval</span></>}
           {known && (outcome === "not-paid" || outcome === "declined") && <span className="block text-xs text-muted-foreground">{outcome === "declined" ? "Declined" : "Not paid"}</span>}
-          {!known && <><span className="block"><Secret handle={p.sent} width="5ch" /></span><span className="mt-0.5 block text-[11px] text-muted-foreground">Private</span></>}
+          {!known && outcome !== "held" && <><span className="block"><Secret handle={p.sent} width="5ch" /></span><span className="mt-0.5 block text-[11px] text-muted-foreground">Private</span></>}
         </span>
         <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} aria-hidden />
       </button>
@@ -141,6 +144,8 @@ export function LiveActivity() {
   const policyOf = (id: number) => snap?.policies.find((x) => x.id === id);
   const allClear = payments.length > 0 && payments.every((p) => p.sent in clear && p.pending in clear);
   const known = allClear && revealed;
+  const { held: heldNow } = usePendingApprovals();
+  const savedHeld = useMemo(() => new Set(heldNow.map((p) => p.id)), [heldNow]);
 
   const needle = q.trim().toLowerCase();
   const matches = useMemo(() => payments.filter((p) => !needle || `${nameOf(p.recipient)} ${p.recipient} ${policyOf(p.policyId)?.label ?? ""} #${p.id}`.toLowerCase().includes(needle)),
@@ -149,17 +154,17 @@ export function LiveActivity() {
 
   const buckets = useMemo(() => {
     const b: Record<Outcome, LivePayment[]> = { paid: [], held: [], "not-paid": [], declined: [], private: [] };
-    matches.forEach((p) => b[outcomeOf(p, clear)].push(p));
+    matches.forEach((p) => b[outcomeOf(p, clear, savedHeld)].push(p));
     return b;
-  }, [matches, clear]);
+  }, [matches, clear, savedHeld]);
 
   if (!address) return null;
 
-  const sumPaid = payments.reduce((n, p) => n + (clear[p.sent] && outcomeOf(p, clear) !== "held" ? clear[p.sent] : 0n), 0n);
-  const heldList = known ? buckets.held : [];
+  const sumPaid = payments.reduce((n, p) => n + (clear[p.sent] && outcomeOf(p, clear, savedHeld) !== "held" ? clear[p.sent] : 0n), 0n);
+  const heldList = buckets.held;
   const failed = [...buckets["not-paid"], ...buckets.declined];
   // Before decrypting we cannot tell failures apart, so everything stays in one calm list.
-  const mainAll = known ? matches.filter((p) => !["not-paid", "declined", "held"].includes(outcomeOf(p, clear))) : matches;
+  const mainAll = matches.filter((p) => { const o = outcomeOf(p, clear, savedHeld); return o === "held" ? false : !known || !["not-paid", "declined"].includes(o); });
   const main = filter === "all" ? mainAll : filter === "paid" ? buckets.paid : filter === "held" ? [] : [];
   const mainShown = main.slice(0, limit);
   const days = mainShown.reduce<{ label: string; items: LivePayment[] }[]>((acc, p) => {
@@ -169,7 +174,7 @@ export function LiveActivity() {
     return acc;
   }, []);
   const showFailed = known && failed.length > 0 && (filter === "all" || filter === "not-paid") && (showNotPaid || filter === "not-paid");
-  const showHeld = known && heldList.length > 0 && (filter === "all" || filter === "held");
+  const showHeld = heldList.length > 0 && (filter === "all" || filter === "held");
 
   const exportCsv = () => {
     const amt = (h: string) => (h in clear ? formatUnits(clear[h], TOKENS.decimals) : "encrypted");
@@ -181,7 +186,7 @@ export function LiveActivity() {
 
   const item = (p: LivePayment, muted = false) => (
     <Item key={p.id} p={p} policy={policyOf(p.policyId)} me={address} name={nameOf(p.recipient)} named={find(p.recipient)?.name} busy={busy} run={run} onError={setError}
-      open={openId === p.id} onToggle={() => setOpenId((c) => (c === p.id ? undefined : p.id))} muted={muted} />
+      open={openId === p.id} onToggle={() => setOpenId((c) => (c === p.id ? undefined : p.id))} muted={muted} savedHeld={savedHeld} />
   );
   const card = "divide-y divide-border overflow-hidden rounded-3xl border border-border bg-card/40";
 

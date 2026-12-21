@@ -144,6 +144,8 @@ export async function readIsAgent(owner: Address, agent: Address): Promise<boole
 // ---------------------------------------------------------------- snapshot cache
 const SNAP_KEY = (owner: Address) => `veil:snap:${owner.toLowerCase()}`;
 const snapMem = new Map<string, { snap: LiveSnapshot; at: number }>();
+const snapSubs = new Set<() => void>();
+export const subscribeSnapshots = (l: () => void) => { snapSubs.add(l); return () => { snapSubs.delete(l); }; };
 const snapInflight = new Map<string, Promise<LiveSnapshot>>();
 
 /** Last known snapshot for instant paint. Contains only public onchain data (handles, labels, recipients). */
@@ -167,6 +169,7 @@ export function loadSnapshotCached(owner: Address, maxAgeMs = 0): Promise<LiveSn
   const p = loadSnapshot(owner)
     .then((snap) => {
       snapMem.set(key, { snap, at: Date.now() });
+      snapSubs.forEach((l) => l());
       try { localStorage.setItem(SNAP_KEY(owner), JSON.stringify(snap)); } catch { /* storage full or blocked */ }
       return snap;
     })
