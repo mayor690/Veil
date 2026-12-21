@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 import "./globals.css";
+import { ConnectHost } from "@/components/connect-host";
 
 const description =
   "Confidential payroll and agent payouts on BNB Chain. Limits and amounts stay encrypted onchain with Zama FHE, your agent pays inside your rules, and you choose who can decrypt.";
@@ -32,7 +33,10 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${GeistSans.variable} ${GeistMono.variable}`}>
-      <body>{children}</body>
+      <body>
+        {children}
+        <ConnectHost />
+      </body>
     </html>
   );
 }

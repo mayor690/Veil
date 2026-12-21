@@ -107,6 +107,15 @@ export function WalletButton() {
 export function WalletNotice() {
   const w = useWallet();
   const wrong = w.live && w.chainId !== null && !w.onNetwork;
+  const noGas = w.live && w.onNetwork && w.balance !== null && Number(w.balance) === 0;
+  if (noGas && !w.error) {
+    return (
+      <div role="status" className="flex flex-wrap items-center justify-between gap-3 border-b border-primary/20 bg-primary/[0.06] px-4 py-3 text-sm md:px-10">
+        <span>This wallet has no {ACTIVE_NETWORK.currency.symbol} for gas yet. Get some free test BNB to send transactions.</span>
+        <a href={ACTIVE_NETWORK.faucet} target="_blank" rel="noopener noreferrer" className={button("secondary", "px-3 py-1.5")}>Get test BNB</a>
+      </div>
+    );
+  }
   if (!wrong && !w.error) return null;
   return (
     <div

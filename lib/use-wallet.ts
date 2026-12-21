@@ -2,14 +2,18 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { ACTIVE_NETWORK } from "./chains";
 import { useStore } from "./store";
+import { openConnect } from "./connect-ui";
 import {
   clearActiveProvider,
-  connectWallet,
+  disconnectWallet,
+  discoverWallets,
   getChainId,
   getEth,
-  getExistingAccounts,
   getNativeBalance,
+  hasRememberedWallet,
+  restoreWallet,
   switchToActiveNetwork,
+  walletConnectEnabled,
 } from "./wallet";
 
 type Info = { addr: string; chainId: number | null; balance: string | null };
@@ -51,18 +55,31 @@ function refreshInfo(address: string, force = false): Promise<void> {
   return inflight;
 }
 
+let listenedTo: ReturnType<typeof getEth>;
+let detach: (() => void) | undefined;
+
+/** Follow account and network changes on whichever wallet is active, and re-attach if the user switches wallet. */
 function listen(setWallet: (patch: { wallet: string }) => void) {
   const eth = getEth();
-  if (listening || !eth?.on) return;
-  listening = true;
-  eth.on("accountsChanged", ((accounts: string[]) => {
+  if (!eth?.on || eth === listenedTo) return;
+  detach?.();
+  listenedTo = eth;
+  const onAccounts = ((accounts: string[]) => {
     const next = accounts[0] ?? "";
-    if (!next) clearActiveProvider();
+    if (!next) void disconnectWallet();
     setWallet({ wallet: next });
-  }) as never);
-  eth.on("chainChanged", (() => {
-    void refreshInfo(currentAddr, true);
-  }) as never);
+  }) as never;
+  const onChain = (() => { void refreshInfo(currentAddr, true); }) as never;
+  const onDisconnect = (() => { void disconnectWallet(); setWallet({ wallet: "" }); }) as never;
+  eth.on("accountsChanged", onAccounts);
+  eth.on("chainChanged", onChain);
+  eth.on("disconnect", onDisconnect);
+  detach = () => {
+    eth.removeListener?.("accountsChanged", onAccounts);
+    eth.removeListener?.("chainChanged", onChain);
+    eth.removeListener?.("disconnect", onDisconnect);
+    listenedTo = undefined;
+  };
 }
 
 export function useWallet() {
@@ -79,24 +96,22 @@ export function useWallet() {
 
   const refresh = useCallback(() => refreshInfo(address, true), [address]);
 
+  // On load, quietly bring back the wallet the user last connected. Never connects a wallet they did not pick.
   useEffect(() => {
     if (!state || autoTried) return;
     autoTried = true;
-    const eth = getEth();
-    setHasProvider(!!eth);
-    if (!eth) return;
-
-    if (state.wallet?.startsWith("0x")) {
-      listen(update);
-      void refreshInfo(state.wallet, true);
-      return;
-    }
-
     void (async () => {
-      const accounts = await getExistingAccounts();
-      if (accounts[0]) {
-        update({ wallet: accounts[0] });
+      discoverWallets();
+      const remembered = hasRememberedWallet();
+      const restored = remembered ? await restoreWallet() : undefined;
+      const eth = getEth();
+      setHasProvider(!!eth || walletConnectEnabled);
+      if (state.wallet?.startsWith("0x")) {
+        if (remembered && !restored) { update({ wallet: "" }); return; } // that session ended
+        if (eth) { listen(update); void refreshInfo(restored ?? state.wallet, true); }
+        return;
       }
+      if (restored) { update({ wallet: restored }); }
     })();
   }, [state, update]);
 
@@ -106,20 +121,11 @@ export function useWallet() {
     void refreshInfo(live ? address : "");
   }, [address, live, update]);
 
+  /** Opens the wallet picker. The picker connects and saves the account. */
   const connect = useCallback(async () => {
-    setBusy(true);
     setError("");
-    try {
-      const addr = await connectWallet();
-      update({ wallet: addr });
-      setHasProvider(true);
-    } catch (e) {
-      setError((e as Error).message);
-      setHasProvider(!!getEth());
-    } finally {
-      setBusy(false);
-    }
-  }, [update]);
+    openConnect();
+  }, []);
 
   const switchNetwork = useCallback(async () => {
     const eth = getEth();
@@ -148,7 +154,7 @@ export function useWallet() {
     switchNetwork,
     refresh,
     disconnect: () => {
-      clearActiveProvider();
+      void disconnectWallet();
       update({ wallet: "" });
     },
   };

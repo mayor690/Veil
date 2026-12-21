@@ -1,12 +1,12 @@
 "use client";
 import { button } from "@/components/ui/button";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { Check, ShieldCheck, Wallet } from "lucide-react";
 import { PolicyForm } from "@/components/policies/policy-form";
 import { mockPolicies, type Policy } from "@/lib/policies";
-import { connectWallet } from "@/lib/wallet";
+import { openConnect } from "@/lib/connect-ui";
 import { useStore } from "@/lib/store";
 import { cn, usd } from "@/lib/utils";
 import { ChainBadge } from "@/components/chain-badge";
@@ -24,22 +24,22 @@ const focusHeading = (el: HTMLHeadingElement | null) => el?.focus(); // stable, 
 
 export default function Onboarding() {
   const router = useRouter();
-  const [, update] = useStore();
+  const [state, update] = useStore();
   const [[step, dir], setPos] = useState([0, 1]);
   const setStep = (n: number) => setPos(([s]) => [n, n > s ? 1 : -1]);
   const [wallet, setWallet] = useState("");
   const [policy, setPolicy] = useState<Policy>();
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   const finish = (policies: Policy[]) => { update({ policies, wallet, onboarded: true }); router.push("/dashboard"); };
 
-  async function connect() {
-    setBusy(true); setError("");
-    try { setWallet(await connectWallet()); setStep(1); }
-    catch (e) { setError(`${(e as Error).message} You can also use the demo wallet.`); }
-    finally { setBusy(false); }
-  }
+  function connect() { setError(""); openConnect(); }
+
+  // The connect sheet saves the account; carry on as soon as a real wallet is connected.
+  useEffect(() => {
+    if (step === 0 && state?.wallet?.startsWith("0x")) { setWallet(state.wallet); setStep(1); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state?.wallet]);
 
   return (
     <MotionConfig reducedMotion="user">
@@ -62,7 +62,7 @@ export default function Onboarding() {
             {step === 0 && (
               <div className="mt-10 space-y-3">
                 <span className="mx-auto mb-8 grid size-16 place-items-center rounded-2xl bg-primary/10"><Wallet className="size-8 text-primary" strokeWidth={1.25} /></span>
-                <button className={primary} onClick={connect} disabled={busy}>{busy ? "Waiting for wallet…" : "Connect wallet"}</button>
+                <button className={primary} onClick={connect}>Connect wallet</button>
                 {error && <p role="alert" className="text-sm text-warning">{error}</p>}
                 <button className={quiet} onClick={() => { setWallet("Demo wallet"); setStep(1); }}>Continue with a demo wallet</button>
                 <button className={quiet} onClick={() => finish(mockPolicies)}>Explore with sample data</button>

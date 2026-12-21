@@ -24,7 +24,7 @@ Ready for a testnet submission once the three open items below are done. Mainnet
 | Contract deployed on BNB Smart Chain Testnet | Yes: `0xfF2AF9cece22cb658d1B626c9024588DF2E301C8`, block 149001503 |
 | Source verified | Yes: exact match on [Sourcify](https://sourcify.dev/server/v2/contract/97/0xfF2AF9cece22cb658d1B626c9024588DF2E301C8) (creation and runtime), and the request was forwarded to BscScan |
 | Contract tests | 35 passing. Homomorphic cost per payout is about 2.3M HCU, under the protocol caps |
-| Live web demo | https://agentic-veil.vercel.app loads and is wired to the deployment (payroll address set on Vercel) |
+| Live web demo | https://use-veil-privacy.vercel.app loads and is wired to the deployment (payroll address set on Vercel) |
 | Public repository | https://github.com/mayor690/Veil (readable without sign-in) |
 | Social card and icons | Open Graph, Twitter card, favicon, Apple icon and manifest all load on the live site |
 | Onchain proof of real use | `paymentCount` is 2 and the owner wallet `0x5894…3c89` has one policy with 6 recipients. A full encrypted payout through the live cUSDCMock has succeeded |
@@ -35,7 +35,7 @@ Ready for a testnet submission once the three open items below are done. Mainnet
 HackQuest asks for all four. Fill these in before you submit.
 
 - [x] **Project codebase**: https://github.com/mayor690/Veil
-- [x] **App website**: https://agentic-veil.vercel.app
+- [x] **App website**: https://use-veil-privacy.vercel.app
 - [ ] **X post**: post introducing Veil
 - [ ] **Video pitch**: about 3 minutes
 

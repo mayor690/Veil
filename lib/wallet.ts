@@ -48,7 +48,7 @@ export function listProviders(): Eth[] {
 }
 
 function pickProvider(): Eth | undefined {
-  if (activeProvider && listProviders().includes(activeProvider)) return activeProvider;
+  if (activeProvider) return activeProvider;
 
   const all = listProviders();
   if (all.length === 0) return undefined;
@@ -94,7 +94,138 @@ export async function switchToActiveNetwork(eth: Eth): Promise<void> {
   }
 }
 
-function isMobile(): boolean {
+// ---------------------------------------------------------------- wallet discovery (EIP-6963)
+export type WalletSource =
+  | { kind: "injected"; id: string; name: string; icon?: string; provider: Eth }
+  | { kind: "walletconnect"; id: "walletconnect"; name: string };
+
+type Announce = CustomEvent<{ info: { uuid: string; name: string; icon?: string; rdns?: string }; provider: Eth }>;
+const announced = new Map<string, Extract<WalletSource, { kind: "injected" }>>();
+const registryListeners = new Set<() => void>();
+let registrySnapshot: Extract<WalletSource, { kind: "injected" }>[] = [];
+let discovering = false;
+
+const flagName = (p: Eth) =>
+  p.isRabby ? "Rabby" : p.isCoinbaseWallet ? "Coinbase Wallet" : p.isTrust ? "Trust Wallet" : p.isOkxWallet ? "OKX Wallet" : p.isBraveWallet ? "Brave Wallet" : p.isMetaMask ? "MetaMask" : "Browser wallet";
+
+function rebuildRegistry() {
+  const list = [...announced.values()];
+  const known = new Set(list.map((w) => w.provider));
+  for (const p of listProviders()) if (!known.has(p)) list.push({ kind: "injected", id: `legacy:${flagName(p)}`, name: flagName(p), provider: p });
+  registrySnapshot = list;
+  registryListeners.forEach((l) => l());
+}
+
+/** Ask every installed wallet to announce itself, so the user can pick one instead of us guessing. */
+export function discoverWallets() {
+  if (typeof window === "undefined" || discovering) return;
+  discovering = true;
+  window.addEventListener("eip6963:announceProvider", ((e: Announce) => {
+    const { info, provider } = e.detail ?? {};
+    if (!info?.uuid || typeof provider?.request !== "function") return;
+    announced.set(info.rdns ?? info.uuid, { kind: "injected", id: info.rdns ?? info.uuid, name: info.name, icon: info.icon, provider });
+    rebuildRegistry();
+  }) as EventListener);
+  window.dispatchEvent(new Event("eip6963:requestProvider"));
+  rebuildRegistry();
+}
+export const subscribeWallets = (l: () => void) => { registryListeners.add(l); return () => { registryListeners.delete(l); }; };
+export const getWalletsSnapshot = () => registrySnapshot;
+
+// ---------------------------------------------------------------- WalletConnect
+export const WALLETCONNECT_PROJECT_ID = process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID?.trim() ?? "";
+export const walletConnectEnabled = WALLETCONNECT_PROJECT_ID.length > 0;
+const LAST_KEY = "veil:wallet";
+type WcProvider = Eth & { connect: () => Promise<void>; disconnect: () => Promise<void>; accounts: string[]; session?: unknown };
+let wc: Promise<WcProvider> | undefined;
+
+function getWalletConnect(): Promise<WcProvider> {
+  // Loaded on first use only: the library is large and most people use a browser wallet.
+  wc ??= import("@walletconnect/ethereum-provider").then(async ({ EthereumProvider }) => {
+    const origin = window.location.origin;
+    return (await EthereumProvider.init({
+      projectId: WALLETCONNECT_PROJECT_ID,
+      optionalChains: [net.id],
+      rpcMap: { [net.id]: net.rpc[0] },
+      showQrModal: true,
+      metadata: { name: "Veil", description: "Confidential payroll on BNB Chain", url: origin, icons: [`${origin}/icon.svg`] },
+      qrModalOptions: { themeMode: "dark" },
+    })) as unknown as WcProvider;
+  });
+  wc.catch(() => { wc = undefined; });
+  return wc;
+}
+
+const remember = (id: string) => { try { localStorage.setItem(LAST_KEY, id); } catch { /* storage blocked */ } };
+const forget = () => { try { localStorage.removeItem(LAST_KEY); } catch { /* storage blocked */ } };
+const lastWallet = () => { try { return localStorage.getItem(LAST_KEY) ?? ""; } catch { return ""; } };
+export const hasRememberedWallet = () => lastWallet() !== "";
+
+/** Connect with the wallet the user picked. Returns the account. */
+export async function connectWith(source: WalletSource): Promise<string> {
+  let eth: Eth;
+  let address: string | undefined;
+  try {
+    if (source.kind === "walletconnect") {
+      const p = await getWalletConnect();
+      if (!p.session) await p.connect(); // opens the QR code, or the wallet list on a phone
+      address = p.accounts?.[0];
+      eth = p;
+    } else {
+      eth = source.provider;
+      [address] = (await eth.request({ method: "eth_requestAccounts" })) as string[];
+    }
+  } catch (e) {
+    if (code(e) === 4001 || /reject|declin|cancel|closed/i.test((e as Error)?.message ?? "")) throw new Error("Request declined in your wallet.");
+    throw new Error("Could not connect. Open your wallet and try again.");
+  }
+  if (!address) throw new Error("Your wallet returned no account.");
+  activeProvider = eth;
+  remember(source.id);
+  try { await switchToActiveNetwork(eth); } catch { /* connected on another network: the UI shows a switch prompt */ }
+  return address;
+}
+
+/** On page load: bring back the wallet the user last connected, without prompting. */
+export async function restoreWallet(): Promise<string | undefined> {
+  const last = lastWallet();
+  if (!last || typeof window === "undefined") return undefined;
+  try {
+    if (last === "walletconnect") {
+      if (!walletConnectEnabled) return undefined;
+      const p = await getWalletConnect();
+      if (!p.session || !p.accounts?.[0]) return undefined;
+      activeProvider = p;
+      return p.accounts[0];
+    }
+    discoverWallets();
+    await new Promise((r) => setTimeout(r, 250)); // wallets announce a moment after load
+    const src = registrySnapshot.find((w) => w.id === last);
+    if (!src) return undefined;
+    const [account] = (await src.provider.request({ method: "eth_accounts" })) as string[];
+    if (!account) return undefined;
+    activeProvider = src.provider;
+    return account;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Sign out of this browser: end any WalletConnect session and forget the wallet. */
+export async function disconnectWallet() {
+  const p = activeProvider as Partial<WcProvider> | undefined;
+  clearActiveProvider();
+  forget();
+  try { if (p && typeof p.disconnect === "function") await p.disconnect(); } catch { /* already closed */ }
+}
+
+export const openInWalletLinks = (href: string) => [
+  { name: "MetaMask", url: `https://metamask.app.link/dapp/${href.replace(/^https?:\/\//, "")}` },
+  { name: "Trust Wallet", url: `https://link.trustwallet.com/open_url?coin_id=20000714&url=${encodeURIComponent(href)}` },
+  { name: "Coinbase Wallet", url: `https://go.cb-w.com/dapp?cb_url=${encodeURIComponent(href)}` },
+];
+
+export function isMobile(): boolean {
   if (typeof navigator === "undefined") return false;
   return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
 }

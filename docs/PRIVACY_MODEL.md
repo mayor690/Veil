@@ -45,6 +45,14 @@ Decryption happens off chain. The owner's wallet signs a decryption permit, and 
 
 A normal contract reverts when a payment is too large. A revert is public, so it would tell every observer that the payment hit a limit, which leaks the limit. Veil instead settles zero when a payment does not fit, so a refused payment looks the same as a paid one from outside.
 
+## Connecting a wallet
+
+Veil asks for no account, email or login. Your own wallet signs everything, including decryption permits, so the only party who can decrypt is whoever controls that wallet.
+
+- **Browser wallets** talk to Veil directly. No third party is involved.
+- **WalletConnect** (phones) relays end-to-end encrypted messages between Veil and your wallet app. The relay can see connection metadata such as timing and IP address, but not your keys or what you sign.
+- **Social login and embedded wallets** are deliberately not supported. A provider holding the keys, or linking an email to a wallet, could also sign a decryption permit or tie your identity to your payroll address. That would weaken the model above, so it needs its own threat analysis before it is offered, and likely stays out of any mainnet release.
+
 ## Honest limits
 
 1. **Recipients are public.** Anyone can see who was paid, how often, and when. Only the amounts are hidden. Hiding recipients needs stealth addresses, which are on the roadmap.
