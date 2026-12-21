@@ -105,7 +105,7 @@ function Row({
             )}
             {outcome === "private" && <RevealButton user={me} contract={PAYROLL_ADDRESS!} handles={[p.sent, p.pending]} label="Decrypt this payout" onError={onError} />}
             {decrypted && outcome === "held" && (
-              <button type="button" className={button("secondary")} disabled={busy} onClick={() => act.decline(p.id).catch((e) => onError(String(e?.message ?? e)))}>
+              <button type="button" className={button("secondary")} disabled={busy} onClick={() => act.declinePayment(me, p.id).catch((e) => onError(String(e?.message ?? e)))}>
                 <X className="size-4" /> Decline
               </button>
             )}
@@ -207,7 +207,7 @@ export function LiveActivity() {
         busy={busy}
         onToggle={() => setOpenId((id) => (id === p.id ? undefined : p.id))}
         onError={setError}
-        onApprove={() => run(() => act.approve(p.id))}
+        onApprove={() => run(() => act.approvePayment(address!, p.id))}
       />
     );
   }
