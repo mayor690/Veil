@@ -15,6 +15,7 @@ import type { usePayroll } from "@/lib/veil/use-live";
 import { usePayees } from "@/lib/veil/book";
 import { cn } from "@/lib/utils";
 import { MultiPayout } from "./multi-payout";
+import { readRequest, type PayRequest } from "@/lib/share";
 import { RecipientPicker } from "./recipient-picker";
 
 type Run = ReturnType<typeof usePayroll>["run"];
@@ -70,6 +71,9 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
   const [amount, setAmount] = useState("");
   const [sent, setSent] = useState<{ amount: string; to: string }>();
   const [many, setMany] = useState(false);
+  const [request, setRequest] = useState<PayRequest>();
+  const requestApplied = useRef(false);
+  const { nameOf: payeeName } = usePayees(address);
 
   const prefilled = useRef(false);
   useEffect(() => {
@@ -88,10 +92,48 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
     }
   }, [policies]);
 
+  // A payment request link (?to=&amount=&memo=). Only well-formed values are accepted.
+  useEffect(() => {
+    const r = readRequest(window.location.search);
+    if (!r) return;
+    setRequest(r);
+    if (r.amount) setAmount(r.amount);
+  }, []);
+  useEffect(() => {
+    if (!request || requestApplied.current) return;
+    const hit = usable.find((p) => p.recipients.some((x) => x.toLowerCase() === request.to.toLowerCase()));
+    if (!hit) return;
+    requestApplied.current = true;
+    setPolicyId(hit.id);
+    setRecipient(hit.recipients.find((x) => x.toLowerCase() === request.to.toLowerCase())!);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [request, policies]);
+
   const policy = usable.find((p) => p.id === policyId) ?? usable[0];
   const to = recipient && policy?.recipients.some((r) => r.toLowerCase() === recipient.toLowerCase())
     ? (policy.recipients.find((r) => r.toLowerCase() === recipient.toLowerCase()) as Address)
     : "";
+
+  const requestOnPolicy = !!request && !!policy && policy.recipients.some((x) => x.toLowerCase() === request.to.toLowerCase());
+  const requestBanner = request && (
+    <div className="mb-6 rounded-2xl border border-primary/25 bg-primary/[0.06] p-4 text-sm">
+      <p className="font-medium">Payment request</p>
+      <p className="mt-1 text-muted-foreground">
+        From <span className="text-foreground">{payeeName(request.to)}</span>
+        {request.amount ? <> for <span className="text-foreground">${Number(request.amount).toLocaleString()}</span></> : null}
+        {request.memo ? <> · “{request.memo}”</> : null}
+      </p>
+      {!requestOnPolicy && policy && (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-background/60 p-3">
+          <p className="text-xs text-warning">This wallet isn’t on “{policy.label}” yet. Only add people you trust.</p>
+          <button type="button" className={button("secondary", "px-3 py-1.5")} disabled={!!busy}
+            onClick={async () => { if (await run("allow", () => act.setRecipient(address, policy.id, request.to, true), "Payee added to policy")) { requestApplied.current = false; setRecipient(request.to); } }}>
+            {busy === "allow" ? <Loader2 className="size-3.5 animate-spin" /> : null}Allow on this policy
+          </button>
+        </div>
+      )}
+    </div>
+  );
 
   let units: bigint | undefined;
   try { units = amount ? parseUnits(amount, TOKENS.decimals) : undefined; } catch { units = undefined; }
@@ -140,6 +182,7 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
         if (!valid || !to) return;
         if (await run("pay", () => act.pay(address, address, policy!.id, to as Address, units!), "Payout submitted")) setSent({ amount, to });
       }}>
+        {requestBanner}
         <AmountInput size="lg" id="payout-amount" value={amount} onChange={setAmount} chips={["100", "500", "1000", "2500"]} />
 
         {usable.length > 1 && (

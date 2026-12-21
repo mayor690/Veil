@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Inbox, Loader2, RefreshCw } from "lucide-react";
 import type { Address } from "viem";
 import { RevealButton, Secret } from "@/components/live/secret";
+import { RequestCard } from "./request-card";
 import { Badge } from "@/components/ui/badge";
 import { button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -165,6 +166,7 @@ function LiveReceived({ address }: { address: Address }) {
         note="Your confidential balance and payments sent to this wallet. Amounts stay veiled unless you decrypt."
       />
       <BalanceCard address={address} />
+      <RequestCard address={address} />
       <InboundList address={address} />
     </>
   );

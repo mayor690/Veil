@@ -90,13 +90,13 @@ Full threat model: [docs/PRIVACY_MODEL.md](docs/PRIVACY_MODEL.md).
 
 | Area | What you can do |
 | --- | --- |
-| **Home** | Portfolio card, pending approvals, setup checklist, due pay runs, limits health, a daily spend chart (decrypt once to draw it), recent payouts |
+| **Home** | Portfolio card, pending approvals, setup checklist, due pay runs, treasury health (runway and a monthly budget), limits health, a daily spend chart (decrypt once to draw it), recent payouts |
 | **Payouts** | Pay one person or several. Pick a policy and payees, or paste and import a CSV. Add funds (mint, shield, unshield, authorize) and approve a payout agent |
 | **Pay runs** | Save a payroll once with a weekly, monthly, or one-time schedule. Run it in a tap, with preflight checks and retry |
 | **Policies** | Create and update encrypted limits, manage recipients, pause a policy, share a policy with an auditor |
 | **Payees** | A local address book with names, roles, and optional `@handles`, shown everywhere an address would be |
-| **Activity** | Search, filter by outcome, decrypt, approve or decline held payments, share one payment with an auditor, export CSV |
-| **Received** | Recipient view: your confidential balance and inbound Veil payments |
+| **Activity** | Payouts grouped by day with a summary of paid, waiting and not paid. Decrypt, approve or decline held payments, send a payslip to the payee, share one payment with an auditor, print a monthly statement, export CSV |
+| **Received** | Recipient view: your confidential balance, inbound Veil payments, payslips the sender has shared with you, and a payment request link to send to whoever pays you |
 | **Settings** | Wallet and network, agent defaults, local privacy defaults, disconnect |
 
 Also: a command palette (Ctrl+K or Cmd+K), a hide/reveal toggle for all decrypted values, and phone-friendly bottom sheets.
