@@ -8,6 +8,12 @@ import { useWallet } from "@/lib/use-wallet";
 import { cn } from "@/lib/utils";
 
 import { setPaletteOpen as set, usePaletteOpen as useOpen } from "@/lib/palette";
+import { parseCommand, resolveIntent, type AssistantIntent, helpText } from "@/lib/veil/assistant";
+import { usePayees } from "@/lib/veil/book";
+import { useRuns } from "@/lib/veil/runs";
+import { usePayroll } from "@/lib/veil/use-live";
+import { isAddress, type Address } from "viem";
+import { AssistantPreview } from "@/components/assistant/preview";
 
 type Cmd = { id: string; label: string; hint?: string; icon: LucideIcon; run: () => void };
 
@@ -19,12 +25,16 @@ export function CommandPaletteImpl() {
   const w = useWallet();
   const [q, setQ] = useState("");
   const [active, setActive] = useState(0);
+  const [intent, setIntent] = useState<AssistantIntent | null>(null);
   const ref = useRef<HTMLDialogElement>(null);
+  const { address, snap } = usePayroll();
+  const { resolve, save } = usePayees(address);
+  const { runs } = useRuns(address);
 
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
-    if (isOpen && !d.open) { setQ(""); setActive(0); d.showModal(); }
+    if (isOpen && !d.open) { setQ(""); setActive(0); setIntent(null); d.showModal(); }
     if (!isOpen && d.open) d.close();
   }, [isOpen]);
 
@@ -62,12 +72,21 @@ export function CommandPaletteImpl() {
       <div className="flex items-center gap-3 border-b border-border px-5">
         <Search className="size-4 text-muted-foreground" />
         <input
-          autoFocus value={q} placeholder="Search pages and actions" aria-label="Search pages and actions"
-          onChange={(e) => { setQ(e.target.value); setActive(0); }}
+          autoFocus value={q} placeholder="Pay Ada 100, run payroll, pending… or search" aria-label="Assistant and search"
+          onChange={(e) => { setQ(e.target.value); setActive(0); if (intent) setIntent(null); }}
           onKeyDown={(e) => {
             if (e.key === "ArrowDown") { e.preventDefault(); setActive((a) => Math.min(a + 1, shown.length - 1)); }
             if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); }
-            if (e.key === "Enter") { e.preventDefault(); choose(shown[active]); }
+            if (e.key === "Enter") {
+              e.preventDefault();
+              const parsed = parseCommand(q);
+              if (parsed && parsed.kind !== "unknown") {
+                const resolved = resolveIntent(parsed, { resolveRecipient: resolve, policies: snap?.policies ?? [], runs });
+                setIntent(resolved);
+                return;
+              }
+              choose(shown[active]);
+            }
           }}
           className="h-14 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground"
         />
@@ -87,6 +106,36 @@ export function CommandPaletteImpl() {
           </li>
         ))}
       </ul>
+      {intent && (
+        <div className="border-t border-border">
+          <AssistantPreview
+            intent={intent}
+            help={helpText()}
+            onCancel={() => setIntent(null)}
+            onConfirm={() => {
+              const i = intent;
+              setIntent(null);
+              set(false);
+              if (i.kind === "pending") { router.push("/activity?filter=pending"); return; }
+              if (i.kind === "pay" && i.resolved && !i.error) {
+                const params = new URLSearchParams({ to: i.resolved.address, amount: i.amount });
+                if (i.resolved.policy) params.set("policy", String(i.resolved.policy.id));
+                router.push(`/payouts?${params.toString()}`);
+                return;
+              }
+              if (i.kind === "run" && i.resolved) {
+                router.push(`/payouts?tab=runs&run=${encodeURIComponent(i.resolved.id)}`);
+                return;
+              }
+              if (i.kind === "add_payee" && !i.error && isAddress(i.address)) {
+                save({ name: i.name.trim() || "Payee", handle: i.handle, address: i.address as Address, role: "Other" });
+                notify({ tone: "success", title: "Payee saved" });
+              }
+            }}
+            onAddPayee={(seed) => { setIntent(null); setQ(seed.startsWith("add") ? seed : `add payee ${seed} `); }}
+          />
+        </div>
+      )}
     </dialog>
   );
 }
