@@ -155,10 +155,10 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
 
   return (
     <Card className="p-5 md:p-7">
-      <div className="mb-6 grid grid-cols-2 gap-1 rounded-2xl bg-muted/60 p-1" role="group" aria-label="How many people">
+      <div className="mb-6 grid grid-cols-2 gap-1 rounded-2xl border border-border bg-background/60 p-1" role="group" aria-label="How many people">
         {([[false, "One person"], [true, "Several people"]] as const).map(([v, label]) => (
           <button key={label} type="button" aria-pressed={many === v} onClick={() => setMany(v)}
-            className={cn("min-h-11 rounded-xl text-sm transition", many === v ? "bg-card text-foreground shadow-sm ring-1 ring-border-strong" : "text-muted-foreground hover:text-foreground")}>{label}</button>
+            className={cn("min-h-11 rounded-xl text-sm transition", many === v ? "bg-gradient-to-b from-primary/35 to-primary/15 text-foreground ring-1 ring-primary/60 shadow-[0_8px_24px_-10px_rgb(141_124_240/0.7)]" : "text-muted-foreground hover:bg-muted hover:text-foreground")}>{label}</button>
         ))}
       </div>
       {many && policy ? (

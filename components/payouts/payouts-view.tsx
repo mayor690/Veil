@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { CalendarClock, Send } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { isDueSoon, useRuns } from "@/lib/veil/runs";
 import { RunsPanel } from "@/components/runs/runs-view";
@@ -45,13 +46,13 @@ type Tab = "payout" | "runs";
 
 /** The switch between a one-off payout and saved pay runs. The choice lives in the URL, so links and reloads keep it. */
 function TabSwitch({ tab, onChange, due }: { tab: Tab; onChange: (t: Tab) => void; due: number }) {
-  const items: [Tab, string][] = [["payout", "Payout"], ["runs", "Pay runs"]];
+  const items = [["payout", "Payout", Send], ["runs", "Pay runs", CalendarClock]] as const;
   return (
-    <div className="mb-6 grid grid-cols-2 gap-1 rounded-2xl bg-muted/60 p-1 md:max-w-sm" role="tablist" aria-label="Payout or pay run">
-      {items.map(([id, label]) => (
+    <div className="mb-6 grid grid-cols-2 gap-1 rounded-2xl border border-border bg-card/60 p-1 md:max-w-sm" role="tablist" aria-label="Payout or pay run">
+      {items.map(([id, label, Icon]) => (
         <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => onChange(id)}
-          className={cn("relative flex min-h-11 items-center justify-center gap-2 rounded-xl text-sm transition", tab === id ? "bg-card text-foreground shadow-sm ring-1 ring-border-strong" : "text-muted-foreground hover:text-foreground")}>
-          {label}
+          className={cn("relative flex min-h-11 items-center justify-center gap-2 rounded-xl text-sm transition", tab === id ? "bg-gradient-to-b from-primary/35 to-primary/15 text-foreground ring-1 ring-primary/60 shadow-[0_8px_24px_-10px_rgb(141_124_240/0.7)]" : "text-muted-foreground hover:bg-muted hover:text-foreground")}>
+          <Icon className={cn("size-4", tab === id ? "text-primary" : "")} />{label}
           {id === "runs" && due > 0 && <span className="grid min-w-5 place-items-center rounded-full bg-warning/20 px-1.5 text-[11px] text-warning tabular-nums">{due}</span>}
         </button>
       ))}
