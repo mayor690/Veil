@@ -7,7 +7,6 @@ import { PAYROLL_ADDRESS } from "@/lib/veil/config";
 import { useLive, usePayroll } from "@/lib/veil/use-live";
 import { AgentCard } from "./agent-card";
 import { FundSheet } from "./fund-card";
-import { TreasuryCard } from "./treasury-card";
 import { useTokenState } from "@/lib/veil/token-state";
 import { PayCard } from "./pay-card";
 
@@ -40,7 +39,7 @@ function GoLive() {
 }
 
 function Live() {
-  const { address, snap, setError, busy, run, lastTx } = usePayroll();
+  const { address, snap, setError, busy, run, lastTx, refresh } = usePayroll();
   const [funding, setFunding] = useState(false);
   const { state: t, shielded } = useTokenState(address);
   if (!address) return null;
@@ -48,9 +47,8 @@ function Live() {
   return (
     <>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
-        <PayCard address={address} policies={snap?.policies ?? []} payments={snap?.payments ?? []} run={run} busy={busy} lastTx={lastTx} ready={ready || !t} onAddFunds={() => setFunding(true)} onError={setError} />
+        <PayCard refresh={refresh} address={address} policies={snap?.policies ?? []} payments={snap?.payments ?? []} run={run} busy={busy} lastTx={lastTx} ready={ready || !t} onAddFunds={() => setFunding(true)} onError={setError} />
         <div className="space-y-6">
-          <TreasuryCard address={address} onAddFunds={() => setFunding(true)} onError={setError} />
           <details className="group rounded-2xl border border-border bg-card/40">
             <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between px-5 text-sm marker:hidden">
               <span>Agent access</span><span className="text-xs text-muted-foreground group-open:hidden">Optional</span>

@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
-import { Plus, X } from "lucide-react";
+import { FileUp, Plus, X } from "lucide-react";
+import { CsvImport } from "@/components/payouts/csv-import";
 import { isAddress, parseUnits, type Address } from "viem";
 import { AmountInput } from "@/components/ui/amount-input";
 import { button } from "@/components/ui/button";
@@ -18,17 +19,18 @@ function parseAmount(v: string): bigint | null {
   try { const n = parseUnits(v || "0", TOKENS.decimals); return n > 0n && n <= MAX_AMOUNT ? n : null; } catch { return null; }
 }
 
-export function RunEditor({ owner, run, policies, onClose, onSave }: {
-  owner: Address; run?: PayRun; policies: LivePolicy[]; onClose: () => void; onSave: (r: Omit<PayRun, "id"> & { id?: string }) => void;
+export function RunEditor({ owner, run, prefill, policies, onClose, onSave }: {
+  owner: Address; run?: PayRun; prefill?: { policyId: number; lines: RunLine[] }; policies: LivePolicy[]; onClose: () => void; onSave: (r: Omit<PayRun, "id"> & { id?: string }) => void;
 }) {
   const { payees } = usePayees(owner);
   const active = policies.filter((p) => p.active);
   const [name, setName] = useState(run?.name ?? "");
   const [cadence, setCadence] = useState<Cadence>(run?.cadence ?? "monthly");
   const [due, setDue] = useState(run?.nextDue ?? toISODate(new Date()));
-  const [policyId, setPolicyId] = useState(run?.policyId ?? active[0]?.id ?? 0);
-  const [lines, setLines] = useState<RunLine[]>(run?.lines ?? [{ to: "" as Address, amount: "" }]);
+  const [policyId, setPolicyId] = useState(run?.policyId ?? prefill?.policyId ?? active[0]?.id ?? 0);
+  const [lines, setLines] = useState<RunLine[]>(run?.lines ?? prefill?.lines ?? [{ to: "" as Address, amount: "" }]);
   const [tried, setTried] = useState(false);
+  const [importing, setImporting] = useState(false);
 
   const policy = policies.find((p) => p.id === policyId);
   const onPolicy = (a: string) => !!policy?.recipients.some((r) => r.toLowerCase() === a.toLowerCase());
@@ -96,7 +98,7 @@ export function RunEditor({ owner, run, policies, onClose, onSave }: {
         <section>
           <div className="flex items-center justify-between">
             <h3 className="text-sm">Payees</h3>
-            <button type="button" className="text-xs text-ring hover:underline" onClick={addFromPolicy}>Add everyone on this policy</button>
+            <div className="flex gap-3 text-xs"><button type="button" className="inline-flex items-center gap-1 text-ring hover:underline" onClick={() => setImporting(true)}><FileUp className="size-3.5" />Import</button><button type="button" className="text-ring hover:underline" onClick={addFromPolicy}>Add everyone</button></div>
           </div>
           <ul className="mt-3 space-y-3">
             {lines.map((l, i) => {
@@ -129,6 +131,8 @@ export function RunEditor({ owner, run, policies, onClose, onSave }: {
           {tried && errors.lines && <p role="alert" className="mt-2 text-xs text-warning">{errors.lines}</p>}
         </section>
       </div>
+      {importing && <CsvImport owner={owner} allowed={policy?.recipients ?? []} onClose={() => setImporting(false)}
+        onAdd={(rows) => setLines((ls) => [...ls.filter((l) => l.to && !rows.some((r) => r.to.toLowerCase() === l.to.toLowerCase())), ...rows])} />}
     </Sheet>
   );
 }

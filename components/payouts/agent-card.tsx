@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import * as act from "@/lib/veil/actions";
+import { useAgentStatus } from "@/lib/veil/agent-client";
 import { readIsAgent } from "@/lib/veil/reads";
 import type { usePayroll } from "@/lib/veil/use-live";
 import { shortAddress } from "@/lib/wallet";
@@ -17,6 +18,7 @@ export function AgentCard({ address, paused, run, busy, bare }: { address: Addre
   const [agent, setAgent] = useState("");
   const [status, setStatus] = useState<boolean>();
   const valid = isAddress(agent);
+  const server = useAgentStatus(address);
   useEffect(() => {
     let off = false;
     if (valid) readIsAgent(address, agent).then((v) => { if (!off) setStatus(v); }, () => { if (!off) setStatus(undefined); });
@@ -45,6 +47,15 @@ export function AgentCard({ address, paused, run, busy, bare }: { address: Addre
       <p className="mt-4 text-sm text-muted-foreground">
         An agent can submit encrypted payouts inside your policies. It cannot read your limits or see whether its payouts went through, and you can switch it off any time.
       </p>
+      {server.status?.configured && server.status.agent && (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/25 bg-primary/[0.06] p-3.5 text-xs">
+          <div className="min-w-0">
+            <p className="font-medium text-foreground">This app has an agent wallet</p>
+            <p className="mt-0.5 text-muted-foreground"><span className="font-mono">{shortAddress(server.status.agent)}</span>{server.status.balance ? ` · ${server.status.balance} tBNB for gas` : ""}{server.registered ? " · approved" : ""}</p>
+          </div>
+          {!server.registered && <button type="button" className={button("secondary", "px-3 py-1.5")} onClick={() => setAgent(server.status!.agent!)}>Use this wallet</button>}
+        </div>
+      )}
       <div className="mt-4 flex flex-wrap gap-2">
         <input
           className="field min-w-0 flex-1 font-mono text-xs"
@@ -81,12 +92,12 @@ export function AgentCard({ address, paused, run, busy, bare }: { address: Addre
           <Link href="/runs" className="text-ring hover:underline">
             Pay runs
           </Link>
-          , then use <span className="text-foreground">Export</span> to download a pack (\`payrun.json\`, \`.env.example\`, sample cron, and a Node script).
+          , then use <span className="text-foreground">Export</span> to download a pack (payrun.json, .env.example, sample cron, and a Node script).
         </p>
         <ul className="list-disc space-y-1 pl-4">
           <li>Fund a bot wallet with test BNB for gas.</li>
           <li>Paste its address above and approve it once.</li>
-          <li>Export from Pay runs and deploy on your host with \`AGENT_PRIVATE_KEY\` and \`CRON_SECRET\`.</li>
+          <li>Export from Pay runs and deploy on your host with AGENT_PRIVATE_KEY and CRON_SECRET.</li>
         </ul>
       </div>
 

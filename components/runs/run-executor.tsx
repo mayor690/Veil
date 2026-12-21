@@ -1,11 +1,13 @@
 "use client";
-import { useMemo, useState } from "react";
-import { AlertTriangle, Check, CircleDashed, ExternalLink, Loader2, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { AlertTriangle, Bot, Check, CircleDashed, ExternalLink, Loader2, Wallet, X } from "lucide-react";
 import { parseUnits, type Address } from "viem";
 import { Avatar } from "@/components/ui/avatar";
 import { button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { notify } from "@/lib/toast";
+import { requestAgentRun, useAgentStatus } from "@/lib/veil/agent-client";
+import { cn } from "@/lib/utils";
 import * as act from "@/lib/veil/actions";
 import { usePayees } from "@/lib/veil/book";
 import { explorerTx, TOKENS } from "@/lib/veil/config";
@@ -25,6 +27,12 @@ export function RunExecutor({ owner, run, policies, refresh, onClose, onComplete
   const policy = policies.find((p) => p.id === run.policyId);
   const [status, setStatus] = useState<Status[]>(() => run.lines.map(() => ({ state: "queued" })));
   const [running, setRunning] = useState(false);
+  const agent = useAgentStatus(owner);
+  const [via, setVia] = useState<"wallet" | "agent">("wallet");
+  const [agentError, setAgentError] = useState("");
+  const [chose, setChose] = useState(false);
+  // With several payments, one signature beats one confirmation each, so lead with it when the agent can do it.
+  useEffect(() => { if (agent.ready && !chose && run.lines.length > 1) setVia("agent"); }, [agent.ready, chose, run.lines.length]);
 
   const problems = useMemo(() => {
     const out: string[] = [];
@@ -66,11 +74,41 @@ export function RunExecutor({ owner, run, policies, refresh, onClose, onComplete
     setRunning(false);
     invalidateTokens();
     await refresh();
-    if (ok) {
-      const today = toISODate(new Date());
-      onComplete({ ...run, lastRun: today, ...(run.cadence === "once" ? { done: true } : { nextDue: advance(run.nextDue, run.cadence) }) });
-      notify({ tone: "success", title: `${run.name} sent`, body: `${run.lines.length} encrypted payment${run.lines.length === 1 ? "" : "s"}. Decrypt them in Activity.` });
+    if (ok) finish();
+  }
+
+  function finish() {
+    const today = toISODate(new Date());
+    onComplete({ ...run, lastRun: today, ...(run.cadence === "once" ? { done: true } : { nextDue: advance(run.nextDue, run.cadence) }) });
+    notify({ tone: "success", title: `${run.name} sent`, body: `${run.lines.length} encrypted payment${run.lines.length === 1 ? "" : "s"}. Decrypt them in Activity.` });
+  }
+
+  /** One signature from the owner. The agent wallet sends the payments that are not done yet. */
+  async function startAgent() {
+    setRunning(true);
+    setAgentError("");
+    const todo = run.lines.map((l, i) => ({ l, i })).filter(({ i }) => status[i].state !== "done");
+    const next = [...status];
+    let ok = false;
+    todo.forEach(({ i }) => { next[i] = { state: "active" }; });
+    setStatus([...next]);
+    try {
+      const res = await requestAgentRun(owner, run.policyId, todo.map(({ l }) => l));
+      if (res.skipped && res.reason) setAgentError(res.reason);
+      for (const { l, i } of todo) {
+        const r = res.lines.find((x) => x.recipient.toLowerCase() === l.to.toLowerCase());
+        next[i] = r?.status === "paid" ? { state: "done", hash: r.hash } : { state: "failed", error: r?.error ?? res.reason ?? "The agent skipped this payment." };
+      }
+      ok = next.every((x) => x.state === "done");
+    } catch (e) {
+      todo.forEach(({ i }) => { next[i] = { state: "queued" }; });
+      setAgentError(e instanceof Error ? e.message : "The agent could not run this payout.");
     }
+    setStatus([...next]);
+    setRunning(false);
+    invalidateTokens();
+    await refresh();
+    if (ok) finish();
   }
 
   return (
@@ -78,13 +116,27 @@ export function RunExecutor({ owner, run, policies, refresh, onClose, onComplete
       footer={
         <div className="pb-1">
           {finished ? <button className={button("primary", "w-full py-3")} onClick={onClose}>Done</button> : (
-            <button className={button("primary", "w-full py-3")} disabled={running || problems.length > 0} onClick={start}>
-              {running ? <><Loader2 className="size-4 animate-spin" />Sending {doneCount + 1} of {run.lines.length}</> : failedAt >= 0 ? "Retry from the failed payment" : `Run payroll · ${usd(total)}`}
+            <button className={button("primary", "w-full py-3")} disabled={running || problems.length > 0 || (via === "agent" && !agent.ready)} onClick={via === "agent" ? startAgent : start}>
+              {running ? <><Loader2 className="size-4 animate-spin" />{via === "agent" ? "Your agent is sending" : `Sending ${doneCount + 1} of ${run.lines.length}`}</> : failedAt >= 0 || status.some((x) => x.state === "failed") ? "Retry the rest" : via === "agent" ? `Sign once and send · ${usd(total)}` : `Send · ${usd(total)}`}
             </button>
           )}
-          {!finished && <p className="mt-2 text-center text-xs text-muted-foreground">You’ll confirm each payment in your wallet.</p>}
+          {!finished && <p className="mt-2 text-center text-xs text-muted-foreground">{via === "agent" ? "One free signature. Your agent wallet sends the payments and pays the gas." : "You’ll confirm each payment in your wallet."}</p>}
         </div>
       }>
+      {!finished && (
+        <div className="mt-2 grid grid-cols-2 gap-2" role="group" aria-label="How to send">
+          {([["wallet", "Confirm each", `${run.lines.length} wallet confirmation${run.lines.length === 1 ? "" : "s"}`, Wallet], ["agent", "Sign once", agent.ready ? "Your agent sends them" : "Agent not ready", Bot]] as const).map(([id, label, note, Icon]) => (
+            <button key={id} type="button" disabled={running} aria-pressed={via === id} onClick={() => { setVia(id); setChose(true); }}
+              className={cn("rounded-2xl border p-3.5 text-left transition", via === id ? "border-primary bg-primary/10" : "border-border hover:bg-muted", running && "opacity-60")}>
+              <Icon className={cn("size-4", via === id ? "text-primary" : "text-muted-foreground")} />
+              <span className="mt-2 block text-sm">{label}</span>
+              <span className="mt-0.5 block text-xs text-muted-foreground">{note}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {via === "agent" && !finished && !agent.ready && !agent.loading && <p role="status" className="mt-3 rounded-2xl bg-muted/50 p-3.5 text-xs text-muted-foreground">{agent.reason}</p>}
+      {agentError && <p role="alert" className="mt-3 rounded-2xl border border-warning/30 bg-warning/[0.06] p-3.5 text-xs text-warning">{agentError}</p>}
       {problems.length > 0 && (
         <div role="alert" className="mt-2 space-y-1.5 rounded-2xl border border-warning/30 bg-warning/[0.06] p-4 text-sm text-warning">
           <p className="flex items-center gap-2 font-medium"><AlertTriangle className="size-4" />Fix this before running</p>

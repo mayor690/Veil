@@ -14,6 +14,7 @@ import { useRevealed } from "@/lib/veil/revealed";
 import type { usePayroll } from "@/lib/veil/use-live";
 import { usePayees } from "@/lib/veil/book";
 import { cn } from "@/lib/utils";
+import { MultiPayout } from "./multi-payout";
 import { RecipientPicker } from "./recipient-picker";
 
 type Run = ReturnType<typeof usePayroll>["run"];
@@ -60,14 +61,15 @@ function Result({ payment, amount, to, me, run, busy, lastHash, onAgain, onError
   );
 }
 
-export function PayCard({ address, policies, payments, run, busy, lastTx, ready, onAddFunds, onError }: {
-  address: Address; policies: LivePolicy[]; payments: LivePayment[]; run: Run; busy: string; lastTx?: act.Tx; ready: boolean; onAddFunds: () => void; onError: (m: string) => void;
+export function PayCard({ address, policies, payments, run, busy, lastTx, ready, onAddFunds, onError, refresh }: {
+  refresh: () => Promise<void>; address: Address; policies: LivePolicy[]; payments: LivePayment[]; run: Run; busy: string; lastTx?: act.Tx; ready: boolean; onAddFunds: () => void; onError: (m: string) => void;
 }) {
   const usable = policies.filter((p) => p.active && p.recipients.length > 0);
   const [policyId, setPolicyId] = useState<number>();
   const [recipient, setRecipient] = useState<string>("");
   const [amount, setAmount] = useState("");
   const [sent, setSent] = useState<{ amount: string; to: string }>();
+  const [many, setMany] = useState(false);
 
   const prefilled = useRef(false);
   useEffect(() => {
@@ -111,6 +113,28 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
 
   return (
     <Card className="p-5 md:p-7">
+      <div className="mb-6 grid grid-cols-2 gap-1 rounded-2xl bg-muted/60 p-1" role="group" aria-label="How many people">
+        {([[false, "One person"], [true, "Several people"]] as const).map(([v, label]) => (
+          <button key={label} type="button" aria-pressed={many === v} onClick={() => setMany(v)}
+            className={cn("min-h-11 rounded-xl text-sm transition", many === v ? "bg-card text-foreground shadow-sm ring-1 ring-border-strong" : "text-muted-foreground hover:text-foreground")}>{label}</button>
+        ))}
+      </div>
+      {many && policy ? (
+        <>
+          {usable.length > 1 && (
+            <fieldset className="mb-6">
+              <legend className="text-sm">Pay from</legend>
+              <div className="mt-2.5 flex flex-wrap gap-2">
+                {usable.map((p) => (
+                  <button type="button" key={p.id} aria-pressed={policy.id === p.id} onClick={() => setPolicyId(p.id)}
+                    className={cn("min-h-10 rounded-full border px-4 text-sm transition", policy.id === p.id ? "border-primary bg-primary/15" : "border-border text-muted-foreground hover:text-foreground")}>{p.label}</button>
+                ))}
+              </div>
+            </fieldset>
+          )}
+          <MultiPayout key={policy.id} owner={address} policy={policy} ready={ready} onAddFunds={onAddFunds} refresh={refresh} />
+        </>
+      ) : (
       <form onSubmit={async (e) => {
         e.preventDefault();
         if (!valid || !to) return;
@@ -152,6 +176,7 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
         </button>
         <p className="mt-3 text-center text-xs text-muted-foreground">Observers see who was paid and when. Not the amount, or whether it paid.</p>
       </form>
+      )}
     </Card>
   );
 }

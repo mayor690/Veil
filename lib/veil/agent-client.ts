@@ -1,0 +1,72 @@
+"use client";
+import { useEffect, useState } from "react";
+import type { Address, Hex } from "viem";
+import { payrollAbi } from "./abi";
+import { MAX_REQUEST_TTL_MS, runMessage, type AgentRunRequest } from "./agent-auth";
+import { publicClient, getWalletClient } from "./clients";
+import { PAYROLL_ADDRESS } from "./config";
+import { readIsAgent } from "./reads";
+import { setStage } from "./stage";
+import { friendlyError } from "./actions";
+
+export type AgentStatus = { configured: boolean; agent?: Address; balance?: string; lowGas?: boolean };
+export type AgentLineResult = { recipient: string; amount: string; status: "paid" | "skipped" | "failed" | "dry-run"; hash?: Hex; error?: string };
+export type AgentRunResponse = { ok: boolean; skipped: boolean; reason?: string; lines: AgentLineResult[] };
+
+let cached: { at: number; value: AgentStatus } | undefined;
+async function fetchStatus(): Promise<AgentStatus> {
+  if (cached && Date.now() - cached.at < 30_000) return cached.value;
+  const res = await fetch("/api/agent/status", { cache: "no-store" });
+  const value = (await res.json()) as AgentStatus;
+  cached = { at: Date.now(), value };
+  return value;
+}
+
+/** Whether the one-signature path can work right now, and if not, why in plain words. */
+export function useAgentStatus(owner?: Address) {
+  const [state, setState] = useState<{ loading: boolean; status?: AgentStatus; registered?: boolean }>({ loading: true });
+  useEffect(() => {
+    if (!owner) return;
+    let alive = true;
+    (async () => {
+      try {
+        const status = await fetchStatus();
+        const registered = status.configured && status.agent ? await readIsAgent(owner, status.agent) : undefined;
+        if (alive) setState({ loading: false, status, registered });
+      } catch {
+        if (alive) setState({ loading: false, status: { configured: false } });
+      }
+    })();
+    return () => { alive = false; };
+  }, [owner]);
+
+  const { status, registered, loading } = state;
+  const ready = !!status?.configured && registered === true && !status.lowGas;
+  const reason = loading ? "Checking your agent…"
+    : !status?.configured ? "The agent isn’t set up on this server yet."
+      : registered === false ? "Approve your agent wallet in Payouts, under Agent access."
+        : status.lowGas ? "The agent wallet needs test BNB for gas." : "";
+  return { loading, status, registered, ready, reason };
+}
+
+/** Sign one message, then let the agent wallet send every payment. Returns per-payment results. */
+export async function requestAgentRun(owner: Address, policyId: number, lines: { to: string; amount: string }[]): Promise<AgentRunResponse> {
+  if (!PAYROLL_ADDRESS) throw new Error("VeilPayroll is not configured.");
+  const count = await publicClient.readContract({ address: PAYROLL_ADDRESS, abi: payrollAbi, functionName: "paymentCount" });
+  const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+  const request: AgentRunRequest = {
+    owner, policyId, nonce, paymentCount: Number(count),
+    expiresAt: Date.now() + Math.min(MAX_REQUEST_TTL_MS, 5 * 60_000),
+    lines: lines.map((l) => ({ recipient: l.to, amount: l.amount })),
+  };
+  let signature: Hex;
+  setStage("signing");
+  try { signature = await getWalletClient(owner).signMessage({ account: owner, message: runMessage(request) }); }
+  catch (e) { throw new Error(friendlyError(e)); }
+  finally { setStage(null); }
+
+  const res = await fetch("/api/agent/pay", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...request, signature }) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(typeof data.error === "string" ? data.error : "The agent could not run this payout.");
+  return data as AgentRunResponse;
+}

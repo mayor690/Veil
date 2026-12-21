@@ -1,0 +1,142 @@
+"use client";
+import { useMemo, useState } from "react";
+import { FileUp, Lock, Save, X } from "lucide-react";
+import { formatUnits, parseUnits, type Address } from "viem";
+import { AmountInput } from "@/components/ui/amount-input";
+import { Avatar } from "@/components/ui/avatar";
+import { button } from "@/components/ui/button";
+import { RunEditor } from "@/components/runs/run-editor";
+import { RunExecutor } from "@/components/runs/run-executor";
+import { notify } from "@/lib/toast";
+import { usePayees } from "@/lib/veil/book";
+import { MAX_AMOUNT, TOKENS } from "@/lib/veil/config";
+import type { LivePolicy } from "@/lib/veil/reads";
+import { toISODate, useRuns, type PayRun } from "@/lib/veil/runs";
+import { cn } from "@/lib/utils";
+import { CsvImport } from "./csv-import";
+
+const MAX_PEOPLE = 25;
+type Mode = "each" | "split";
+
+function units(v: string): bigint | null {
+  try { const n = parseUnits(v || "0", TOKENS.decimals); return n > 0n && n <= MAX_AMOUNT ? n : null; } catch { return null; }
+}
+
+/** Pay several people from one policy in one go: the same amount each, a total split equally, or custom amounts. */
+export function MultiPayout({ owner, policy, ready, onAddFunds, refresh }: {
+  owner: Address; policy: LivePolicy; ready: boolean; onAddFunds: () => void; refresh: () => Promise<void>;
+}) {
+  const { nameOf, find } = usePayees(owner);
+  const { save } = useRuns(owner);
+  const [selected, setSelected] = useState<Address[]>([]);
+  const [mode, setMode] = useState<Mode>("each");
+  const [amount, setAmount] = useState("");
+  const [custom, setCustom] = useState<Record<string, string> | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [running, setRunning] = useState(false);
+
+  const inPolicy = useMemo(() => new Set(policy.recipients.map((r) => r.toLowerCase())), [policy.recipients]);
+  const sel = selected.filter((a) => inPolicy.has(a.toLowerCase()));
+
+  const lines = useMemo(() => {
+    if (custom) return sel.map((to) => ({ to, amount: custom[to.toLowerCase()] ?? "" }));
+    const u = units(amount);
+    if (!u || sel.length === 0) return sel.map((to) => ({ to, amount: "" }));
+    if (mode === "each") return sel.map((to) => ({ to, amount }));
+    const share = u / BigInt(sel.length);
+    const rest = u - share * BigInt(sel.length);
+    return sel.map((to, i) => ({ to, amount: formatUnits(i === 0 ? share + rest : share, TOKENS.decimals) }));
+  }, [custom, sel, amount, mode]);
+
+  const parsed = lines.map((l) => units(l.amount));
+  const valid = lines.length > 0 && lines.length <= MAX_PEOPLE && parsed.every((u) => u !== null);
+  const total = lines.reduce((n, l) => n + (Number(l.amount) || 0), 0);
+  const usd = (n: number) => `$${n.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+
+  const toggle = (a: Address) => setSelected((s) => (s.some((x) => x.toLowerCase() === a.toLowerCase()) ? s.filter((x) => x.toLowerCase() !== a.toLowerCase()) : [...s, a]));
+  const editLine = (to: Address, v: string) => setCustom({ ...Object.fromEntries(lines.map((l) => [l.to.toLowerCase(), l.amount])), [to.toLowerCase()]: v });
+  const adhoc: PayRun = { id: "adhoc", name: `Payout to ${lines.length} people`, cadence: "once", nextDue: toISODate(new Date()), policyId: policy.id, lines };
+
+  return (
+    <div className="space-y-7">
+      <fieldset>
+        <div className="flex items-center justify-between">
+          <legend className="text-sm">Who gets paid</legend>
+          <div className="flex gap-3 text-xs">
+            <button type="button" className="text-ring hover:underline" onClick={() => setSelected(policy.recipients.slice(0, MAX_PEOPLE))}>Select all</button>
+            {sel.length > 0 && <button type="button" className="text-muted-foreground hover:underline" onClick={() => { setSelected([]); setCustom(null); }}>Clear</button>}
+          </div>
+        </div>
+        <div className="mt-2.5 flex flex-wrap gap-2">
+          {policy.recipients.map((r) => {
+            const on = sel.some((x) => x.toLowerCase() === r.toLowerCase());
+            return (
+              <button type="button" key={r} aria-pressed={on} onClick={() => toggle(r)}
+                className={cn("flex min-h-11 items-center gap-2 rounded-full border py-1 pl-1.5 pr-3.5 text-sm transition", on ? "border-primary bg-primary/15" : "border-border text-muted-foreground hover:text-foreground")}>
+                <Avatar name={find(r)?.name} address={r} className="size-7 text-[10px]" />
+                <span className="max-w-32 truncate">{nameOf(r)}</span>
+              </button>
+            );
+          })}
+        </div>
+        <button type="button" className={button("ghost", "mt-3 px-0 text-ring")} onClick={() => setImporting(true)}><FileUp className="size-4" />Import from a spreadsheet</button>
+      </fieldset>
+
+      {sel.length > 0 && (
+        <>
+          <section>
+            {custom ? (
+              <div className="flex items-center justify-between rounded-2xl bg-muted/50 px-4 py-3 text-sm">
+                <span className="text-muted-foreground">Custom amounts</span>
+                <button type="button" className="text-ring hover:underline" onClick={() => setCustom(null)}>Use one amount instead</button>
+              </div>
+            ) : (
+              <>
+                <div className="mb-3 grid grid-cols-2 gap-2" role="group" aria-label="How to price it">
+                  {([["each", "Same for everyone"], ["split", "Split a total"]] as const).map(([id, label]) => (
+                    <button key={id} type="button" aria-pressed={mode === id} onClick={() => setMode(id)}
+                      className={cn("min-h-11 rounded-xl border px-3 text-sm transition", mode === id ? "border-primary bg-primary/10" : "border-border text-muted-foreground hover:bg-muted")}>{label}</button>
+                  ))}
+                </div>
+                <AmountInput value={amount} onChange={setAmount} chips={mode === "each" ? ["100", "500", "1000"] : ["1000", "5000", "10000"]} hint={mode === "each" ? "Each person gets this amount." : "Shared equally between everyone selected."} />
+              </>
+            )}
+          </section>
+
+          <ul className="divide-y divide-border rounded-2xl border border-border">
+            {lines.map((l) => (
+              <li key={l.to} className="flex items-center gap-3 p-3">
+                <Avatar name={find(l.to)?.name} address={l.to} className="size-9 text-xs" />
+                <span className="min-w-0 flex-1 truncate text-sm">{nameOf(l.to)}</span>
+                <div className="flex w-28 items-center gap-1 rounded-xl border border-border bg-background px-2.5">
+                  <span className="text-sm text-muted-foreground">$</span>
+                  <input inputMode="decimal" aria-label={`Amount for ${nameOf(l.to)}`} className="h-10 w-full min-w-0 bg-transparent text-sm tabular-nums outline-none" value={l.amount}
+                    onChange={(e) => editLine(l.to, e.target.value.replace(/[^0-9.]/g, ""))} />
+                </div>
+                <button type="button" aria-label={`Remove ${nameOf(l.to)}`} className="grid size-9 place-items-center rounded-full text-muted-foreground hover:bg-muted" onClick={() => toggle(l.to)}><X className="size-4" /></button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      {!ready && <p className="rounded-2xl border border-warning/25 bg-warning/[0.06] p-3.5 text-sm text-warning">You need funds and authorization first. <button type="button" onClick={onAddFunds} className="underline">Add funds</button></p>}
+
+      <div>
+        <button type="button" className={button("primary", "w-full py-3.5 text-base")} disabled={!valid || !ready} onClick={() => setRunning(true)}>
+          <Lock className="size-4" />
+          {valid ? `Review and send to ${lines.length} ${lines.length === 1 ? "person" : "people"} · ${usd(total)}` : sel.length ? "Enter an amount for everyone" : "Choose who to pay"}
+        </button>
+        {valid && <button type="button" className={button("ghost", "mt-2 w-full")} onClick={() => setSaving(true)}><Save className="size-4" />Save as a pay run to repeat it</button>}
+        <p className="mt-3 text-center text-xs text-muted-foreground">Each payment is encrypted separately. Observers see who was paid and when, not the amounts.</p>
+      </div>
+
+      {importing && <CsvImport owner={owner} allowed={policy.recipients} onClose={() => setImporting(false)}
+        onAdd={(rows) => { setSelected(rows.map((r) => r.to)); setCustom(Object.fromEntries(rows.map((r) => [r.to.toLowerCase(), r.amount]))); }} />}
+      {saving && <RunEditor owner={owner} policies={[policy]} prefill={{ policyId: policy.id, lines }} onClose={() => setSaving(false)}
+        onSave={(r) => { save(r); setSaving(false); notify({ tone: "success", title: "Pay run saved", body: "Find it under Pay runs." }); }} />}
+      {running && <RunExecutor owner={owner} run={adhoc} policies={[policy]} refresh={refresh} onClose={() => setRunning(false)} onComplete={() => {}} />}
+    </div>
+  );
+}
