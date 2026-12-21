@@ -91,8 +91,8 @@ Full threat model: [docs/PRIVACY_MODEL.md](docs/PRIVACY_MODEL.md).
 | Area | What you can do |
 | --- | --- |
 | **Home** | Portfolio card, pending approvals, setup checklist, due pay runs, treasury health (runway and a monthly budget), limits health, a daily spend chart (decrypt once to draw it), recent payouts |
-| **Payouts** | Pay one person or several. Pick a policy and payees, or paste and import a CSV. Add funds (mint, shield, unshield, authorize) and approve a payout agent |
-| **Pay runs** | Save a payroll once with a weekly, monthly, or one-time schedule. Run it in a tap, with preflight checks and retry |
+| **Payouts** | A switcher at the top toggles **Payout** and **Pay runs**. Pay one person or several. Pick a policy and payees, or paste and import a CSV. Add funds (mint, shield, unshield, authorize) and approve a payout agent |
+| **Pay runs** (tab inside Payouts) | Save a payroll once with a weekly, monthly, or one-time schedule. Run it in a tap, with preflight checks and retry |
 | **Policies** | Create and update encrypted limits, manage recipients, pause a policy, share a policy with an auditor |
 | **Payees** | A local address book with names, roles, and optional `@handles`, shown everywhere an address would be |
 | **Activity** | Payouts grouped by day with a summary of paid, waiting and not paid. Decrypt, approve or decline held payments, send a payslip to the payee, share one payment with an auditor, print a monthly statement, export CSV |

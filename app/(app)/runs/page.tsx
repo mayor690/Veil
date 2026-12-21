@@ -1,6 +1,7 @@
-import type { Metadata } from "next";
-import { RunsView } from "@/components/runs/runs-view";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "Pay runs" };
-
-export default function Page() { return <RunsView />; }
+/** Pay runs now live inside Payouts. Old links and bookmarks land on the right tab. */
+export default async function Page({ searchParams }: { searchParams: Promise<{ new?: string }> }) {
+  const { new: create } = await searchParams;
+  redirect(`/payouts?tab=runs${create !== undefined ? "&new=1" : ""}`);
+}

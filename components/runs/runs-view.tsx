@@ -110,7 +110,7 @@ function RunCard({
   );
 }
 
-function Live() {
+export function RunsPanel({ embedded = false }: { embedded?: boolean }) {
   const { address, snap, refresh, run, busy } = usePayroll();
   const { runs, save, remove } = useRuns(address);
   const [editing, setEditing] = useState<PayRun | "new" | null>(null);
@@ -131,9 +131,18 @@ function Live() {
   );
   return (
     <>
-      <PageHeader title="Pay runs" note="Save a payroll once, then run it here or export it to your own cron. Policy limits still apply.">
-        {runs.length > 0 && create}
-      </PageHeader>
+      {embedded ? (
+        runs.length > 0 && (
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-muted-foreground">Save a payroll once, then run it in a few taps. Policy limits still apply.</p>
+            {create}
+          </div>
+        )
+      ) : (
+        <PageHeader title="Pay runs" note="Save a payroll once, then run it here or export it to your own cron. Policy limits still apply.">
+          {runs.length > 0 && create}
+        </PageHeader>
+      )}
 
       {!policies.some((p) => p.active) && (
         <p className="mb-6 rounded-2xl border border-border bg-card/50 px-4 py-3 text-sm text-muted-foreground">
@@ -164,7 +173,7 @@ function Live() {
         </div>
       )}
 
-      <details
+      {!embedded && <details
         className="group mt-8 rounded-2xl border border-border bg-card/40 open:bg-card"
         open={agentOpen}
         onToggle={(e) => setAgentOpen((e.target as HTMLDetailsElement).open)}
@@ -179,7 +188,7 @@ function Live() {
         <div className="border-t border-border">
           <AgentCard address={address} paused={snap?.paused ?? false} run={run} busy={busy} bare />
         </div>
-      </details>
+      </details>}
 
       {editing && (
         <RunEditor
@@ -242,7 +251,7 @@ export function RunsView() {
   return (
     <Page>
       {live ? (
-        <Live />
+        <RunsPanel />
       ) : (
         <>
           <PageHeader title="Pay runs" note="Save a payroll once, then run it in a few taps." />

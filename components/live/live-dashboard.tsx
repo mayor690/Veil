@@ -150,7 +150,7 @@ export function LiveDashboard() {
               CalendarClock,
               "Pay runs",
               runs.length ? `${runs.filter((r) => !r.done).length} scheduled` : "Automate a payroll",
-              "/runs",
+              "/payouts?tab=runs",
             ],
             [Users, "Payees", payees.length ? `${payees.length} saved` : "Names and @handles", "/payees"],
             [ShieldCheck, "Policies", `${activePolicies} active`, "/policies"],

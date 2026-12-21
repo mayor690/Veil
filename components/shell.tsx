@@ -3,7 +3,7 @@ import { button } from "@/components/ui/button";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LayoutGroup, LazyMotion, MotionConfig, m } from "framer-motion";
-import { Activity, CalendarClock, ChevronRight, Eye, EyeOff, Inbox, LayoutGrid, MoreHorizontal, Plus, Search, Send, Settings, ShieldCheck, Users, Wallet, type LucideIcon } from "lucide-react";
+import { Activity, ChevronRight, Eye, EyeOff, Inbox, LayoutGrid, MoreHorizontal, Plus, Search, Send, Settings, ShieldCheck, Users, Wallet, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Sheet } from "./ui/sheet";
 import { CommandPalette, openPalette } from "./command-palette";
@@ -29,12 +29,11 @@ const PAY = { href: "/payouts", label: "Payouts", icon: Send };
 const POLICIES = { href: "/policies", label: "Policies", icon: ShieldCheck };
 const ACTIVITY = { href: "/activity", label: "Activity", icon: Activity };
 const SETTINGS = { href: "/settings", label: "Settings", icon: Settings };
-const RUNS = { href: "/runs", label: "Pay runs", icon: CalendarClock };
 const PAYEES = { href: "/payees", label: "Payees", icon: Users };
 const RECEIVED = { href: "/received", label: "Received", icon: Inbox };
 
-const SIDE: Item[] = [DASH, PAY, RECEIVED, RUNS, POLICIES, PAYEES, ACTIVITY, SETTINGS];
-const MORE: Item[] = [RECEIVED, RUNS, PAYEES, SETTINGS];
+const SIDE: Item[] = [DASH, PAY, RECEIVED, POLICIES, PAYEES, ACTIVITY, SETTINGS];
+const MORE: Item[] = [RECEIVED, PAYEES, SETTINGS];
 const TABS: Item[] = [{ ...DASH, label: "Home" }, POLICIES, PAY, ACTIVITY, { href: "#more", label: "More", icon: MoreHorizontal }];
 
 function usePendingCount() {

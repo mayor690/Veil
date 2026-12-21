@@ -31,9 +31,9 @@ export function CommandPaletteImpl() {
   const go = (href: string) => () => router.push(href);
   const commands = useMemo<Cmd[]>(() => [
     { id: "pay", label: "Send a payout", hint: "Payouts", icon: Send, run: go("/payouts") },
-    { id: "run", label: "Run payroll", hint: "Pay runs", icon: CalendarClock, run: go("/runs") },
+    { id: "run", label: "Run payroll", hint: "Pay runs", icon: CalendarClock, run: go("/payouts?tab=runs") },
     { id: "new-policy", label: "New policy", hint: "Policies", icon: Plus, run: go("/policies?new=1") },
-    { id: "new-run", label: "New pay run", hint: "Pay runs", icon: Plus, run: go("/runs?new=1") },
+    { id: "new-run", label: "New pay run", hint: "Pay runs", icon: Plus, run: go("/payouts?tab=runs&new=1") },
     { id: "new-payee", label: "Add payee", hint: "Payees", icon: Plus, run: go("/payees?new=1") },
     { id: "dash", label: "Dashboard", icon: LayoutGrid, run: go("/dashboard") },
     { id: "policies", label: "Policies", icon: ShieldCheck, run: go("/policies") },

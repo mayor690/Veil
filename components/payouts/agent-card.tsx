@@ -89,7 +89,7 @@ export function AgentCard({ address, paused, run, busy, bare }: { address: Addre
         <p className="font-medium text-foreground">Run on your own cron</p>
         <p>
           You run automation with your agent wallet. Veil does not hold your keys. Build a pay run under{" "}
-          <Link href="/runs" className="text-ring hover:underline">
+          <Link href="/payouts?tab=runs" className="text-ring hover:underline">
             Pay runs
           </Link>
           , then use <span className="text-foreground">Export</span> to download a pack (payrun.json, .env.example, sample cron, and a Node script).

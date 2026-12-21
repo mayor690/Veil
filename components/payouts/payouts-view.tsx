@@ -1,5 +1,8 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { cn } from "@/lib/utils";
+import { isDueSoon, useRuns } from "@/lib/veil/runs";
+import { RunsPanel } from "@/components/runs/runs-view";
 import { Card } from "@/components/ui/card";
 import { Page, PageHeader } from "@/components/ui/page";
 import { ACTIVE_NETWORK } from "@/lib/chains";
@@ -38,25 +41,67 @@ function GoLive() {
   );
 }
 
+type Tab = "payout" | "runs";
+
+/** The switch between a one-off payout and saved pay runs. The choice lives in the URL, so links and reloads keep it. */
+function TabSwitch({ tab, onChange, due }: { tab: Tab; onChange: (t: Tab) => void; due: number }) {
+  const items: [Tab, string][] = [["payout", "Payout"], ["runs", "Pay runs"]];
+  return (
+    <div className="mb-6 grid grid-cols-2 gap-1 rounded-2xl bg-muted/60 p-1 md:max-w-sm" role="tablist" aria-label="Payout or pay run">
+      {items.map(([id, label]) => (
+        <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => onChange(id)}
+          className={cn("relative flex min-h-11 items-center justify-center gap-2 rounded-xl text-sm transition", tab === id ? "bg-card text-foreground shadow-sm ring-1 ring-border-strong" : "text-muted-foreground hover:text-foreground")}>
+          {label}
+          {id === "runs" && due > 0 && <span className="grid min-w-5 place-items-center rounded-full bg-warning/20 px-1.5 text-[11px] text-warning tabular-nums">{due}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function AgentAccess({ address, paused, run, busy }: { address: Parameters<typeof AgentCard>[0]["address"]; paused: boolean; run: Parameters<typeof AgentCard>[0]["run"]; busy: string }) {
+  return (
+    <details className="group rounded-2xl border border-border bg-card/40">
+      <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between px-5 text-sm marker:hidden">
+        <span>Agent access</span><span className="text-xs text-muted-foreground group-open:hidden">Optional</span>
+      </summary>
+      <div className="border-t border-border"><AgentCard address={address} paused={paused} run={run} busy={busy} bare /></div>
+    </details>
+  );
+}
+
 function Live() {
   const { address, snap, setError, busy, run, lastTx, refresh } = usePayroll();
   const [funding, setFunding] = useState(false);
+  const [tab, setTab] = useState<Tab>("payout");
   const { state: t, shielded } = useTokenState(address);
+  const { runs } = useRuns(address);
+  useEffect(() => { if (new URLSearchParams(window.location.search).get("tab") === "runs") setTab("runs"); }, []);
   if (!address) return null;
   const ready = shielded && !!t?.operator;
+  const due = runs.filter(isDueSoon).length;
+
+  const choose = (next: Tab) => {
+    setTab(next);
+    const url = new URL(window.location.href);
+    if (next === "runs") url.searchParams.set("tab", "runs"); else { url.searchParams.delete("tab"); url.searchParams.delete("new"); }
+    window.history.replaceState(null, "", url);
+  };
+
   return (
     <>
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
-        <PayCard refresh={refresh} address={address} policies={snap?.policies ?? []} payments={snap?.payments ?? []} run={run} busy={busy} lastTx={lastTx} ready={ready || !t} onAddFunds={() => setFunding(true)} onError={setError} />
+      <TabSwitch tab={tab} onChange={choose} due={due} />
+      {tab === "runs" ? (
         <div className="space-y-6">
-          <details className="group rounded-2xl border border-border bg-card/40">
-            <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between px-5 text-sm marker:hidden">
-              <span>Agent access</span><span className="text-xs text-muted-foreground group-open:hidden">Optional</span>
-            </summary>
-            <div className="border-t border-border"><AgentCard address={address} paused={snap?.paused ?? false} run={run} busy={busy} bare /></div>
-          </details>
+          <RunsPanel embedded />
+          <AgentAccess address={address} paused={snap?.paused ?? false} run={run} busy={busy} />
         </div>
-      </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+          <PayCard refresh={refresh} address={address} policies={snap?.policies ?? []} payments={snap?.payments ?? []} run={run} busy={busy} lastTx={lastTx} ready={ready || !t} onAddFunds={() => setFunding(true)} onError={setError} />
+          <div className="space-y-6"><AgentAccess address={address} paused={snap?.paused ?? false} run={run} busy={busy} /></div>
+        </div>
+      )}
       {funding && <FundSheet address={address} run={run} busy={busy} onClose={() => setFunding(false)} />}
     </>
   );
@@ -66,7 +111,7 @@ export function PayoutsView() {
   const { ready, live } = useLive();
   return (
     <Page>
-      <PageHeader title="Payouts" note="Fund payroll, then pay people through your policies. Amounts are encrypted end to end." />
+      <PageHeader title="Payouts" note="Pay one person or several, or run saved payroll. Amounts are encrypted end to end." />
       {!ready ? <div className="h-48 animate-pulse rounded-2xl bg-card" role="status" aria-label="Loading" /> : live ? <Live /> : <GoLive />}
     </Page>
   );

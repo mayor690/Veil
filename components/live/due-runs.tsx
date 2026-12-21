@@ -18,7 +18,7 @@ export function DueRuns({ owner }: { owner: Address }) {
     <Card className="mb-6 border-primary/30 bg-primary/[0.06] p-5 md:p-6">
       <div className="flex items-center justify-between gap-3">
         <h2 className="flex items-center gap-2 font-medium"><CalendarClock className="size-4 text-primary" />Payroll due</h2>
-        <Link href="/runs" className={button("primary", "px-3 py-1.5")}>Review<ArrowRight className="size-4" /></Link>
+        <Link href="/payouts?tab=runs" className={button("primary", "px-3 py-1.5")}>Review<ArrowRight className="size-4" /></Link>
       </div>
       <ul className="mt-3 divide-y divide-border">
         {due.slice(0, 3).map((r) => {
