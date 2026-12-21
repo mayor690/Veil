@@ -66,3 +66,11 @@ p { text-wrap: pretty; }
   .veil-in, .veil-bar, .animate-pulse, .sheet[open] { animation: none; }
   * { transition-duration: 0s !important; scroll-behavior: auto !important; }
 }
+
+/* Printing a statement: show only the statement, on white. */
+@media print {
+  body * { visibility: hidden !important; }
+  #statement-print, #statement-print * { visibility: visible !important; color: #111 !important; border-color: #ddd !important; background: transparent !important; }
+  #statement-print { position: absolute; left: 0; top: 0; width: 100%; padding: 24px; border: 0 !important; background: #fff !important; }
+  dialog { overflow: visible !important; max-height: none !important; }
+}

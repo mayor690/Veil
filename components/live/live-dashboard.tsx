@@ -16,6 +16,7 @@ import { useRuns } from "@/lib/veil/runs";
 import { Avatar } from "@/components/ui/avatar";
 import { DueRuns } from "./due-runs";
 import { LimitsHealth } from "./limits-health";
+import { TreasuryHealth } from "./treasury-health";
 import { LiveSpend } from "./live-spend";
 import { PortfolioCard } from "./portfolio-card";
 import { RevealButton, Secret } from "./secret";
@@ -207,6 +208,7 @@ export function LiveDashboard() {
         </div>
 
         <div className="space-y-6">
+          <TreasuryHealth owner={address} payments={payments} />
           <LimitsHealth snap={snap} user={address} onError={setError} />
           <Card className="h-fit min-w-0 overflow-hidden">
             <div className="flex items-center justify-between px-5 py-4 md:px-6 md:py-5">

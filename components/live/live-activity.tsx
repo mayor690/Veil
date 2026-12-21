@@ -16,6 +16,8 @@ import { useRevealed } from "@/lib/veil/revealed";
 import { usePayroll } from "@/lib/veil/use-live";
 import { cn } from "@/lib/utils";
 import { shortAddress } from "@/lib/wallet";
+import { usePayslips } from "@/lib/veil/payslips";
+import { StatementSheet } from "./statement-sheet";
 import { RevealButton, Secret } from "./secret";
 
 const when = (t: number) => new Date(t * 1000).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
@@ -32,6 +34,7 @@ function Status({ p }: { p: LivePayment }) {
 function Row({ p, policy, me, busy, run, onError, name, named }: { name: string; named?: string; p: LivePayment; policy?: LivePolicy; me: Address; busy: string; run: ReturnType<typeof usePayroll>["run"]; onError: (m: string) => void }) {
   const clear = useRevealed();
   const [auditor, setAuditor] = useState<string>();
+  const slips = usePayslips(me);
   const pending = clear[p.pending];
   const canDecide = pending !== undefined && pending > 0n && !p.resolved;
   return (
@@ -62,6 +65,14 @@ function Row({ p, policy, me, busy, run, onError, name, named }: { name: string;
           </>
         ) : null}
         <RevealButton user={me} contract={PAYROLL_ADDRESS!} handles={[p.sent, p.pending]} label="Decrypt with wallet" onError={onError} />
+        {p.recipient.toLowerCase() !== me.toLowerCase() && (
+          slips.has(p.id)
+            ? <Badge tone="success">Payslip sent</Badge>
+            : <button className={button("ghost", "px-3 py-1.5")} disabled={!!busy} title="Lets the payee decrypt this payment's amount. This can't be undone."
+                onClick={async () => { if (await run(`slip-${p.id}`, () => act.grantPaymentAudit(me, p.id, p.recipient), `Payslip sent to ${name}`)) slips.mark(p.id); }}>
+                {busy === `slip-${p.id}` ? <Loader2 className="size-3.5 animate-spin" /> : <ReceiptText className="size-3.5" />}Send payslip
+              </button>
+        )}
         {auditor === undefined ? (
           <button className={button("ghost", "px-3 py-1.5")} onClick={() => setAuditor("")}>Share with auditor</button>
         ) : (
@@ -92,6 +103,7 @@ export function LiveActivity() {
   const clear = useRevealed();
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<(typeof FILTERS)[number][0]>("all");
+  const [statement, setStatement] = useState(false);
   if (!address) return null;
   const payments = snap?.payments ?? [];
   const policyOf = (id: number) => snap?.policies.find((x) => x.id === id);
@@ -117,6 +129,7 @@ export function LiveActivity() {
       <PageHeader title="Activity" note="Every payout is onchain, with its amount and outcome encrypted. Decrypt to see what happened.">
         {payments.length > 0 && (
           <div className="flex gap-2 max-sm:w-full">
+            <button className={button("secondary", "max-sm:flex-1")} onClick={() => setStatement(true)}><ReceiptText className="size-4" />Statement</button>
             <button className={button("secondary", "max-sm:flex-1")} onClick={exportCsv}><Download className="size-4" />Export CSV</button>
             <RevealButton user={address} contract={PAYROLL_ADDRESS!} handles={payments.flatMap((p) => [p.sent, p.pending])} label="Decrypt all" className={button("primary", "max-sm:flex-1")} onError={setError} />
           </div>
@@ -152,6 +165,7 @@ export function LiveActivity() {
           <EmptyState icon={ReceiptText} title="No payouts yet" note="Run a payout from the Payouts tab. Its amount is encrypted before it is sent." />
         )}
       </div>
+      {statement && <StatementSheet owner={address} payments={payments} policies={snap?.policies ?? []} onClose={() => setStatement(false)} />}
     </>
   );
 }

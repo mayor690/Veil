@@ -8,7 +8,7 @@ import { button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState, Page, PageHeader } from "@/components/ui/page";
 import { friendlyError } from "@/lib/veil/actions";
-import { TOKENS } from "@/lib/veil/config";
+import { PAYROLL_ADDRESS, TOKENS } from "@/lib/veil/config";
 import { isUnset } from "@/lib/veil/zama";
 import { loadInboundPayments, type LivePayment } from "@/lib/veil/reads";
 import { useTokenState } from "@/lib/veil/token-state";
@@ -72,16 +72,29 @@ function BalanceCard({ address }: { address: Address }) {
   );
 }
 
-function PaymentRow({ p }: { p: LivePayment }) {
+function PaymentRow({ p, me }: { p: LivePayment; me: Address }) {
+  const [err, setErr] = useState("");
+  const notShared = /not allowed|permission|authori[sz]|acl|denied/i.test(err);
   return (
-    <li className="flex flex-wrap items-center gap-3 px-4 py-3.5 md:px-5">
-      <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium">Payment #{p.id}</p>
-        <p className="mt-0.5 text-xs text-muted-foreground">
-          From {shortAddress(p.submitter)} · Policy #{p.policyId} · {formatWhen(p.submittedAt)}
-        </p>
+    <li className="px-4 py-3.5 md:px-5">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-medium">Payment #{p.id}</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            From {shortAddress(p.submitter)} · Policy #{p.policyId} · {formatWhen(p.submittedAt)}
+          </p>
+        </div>
+        <Badge tone={p.resolved ? "success" : "warning"}>{p.resolved ? "Settled" : "Pending"}</Badge>
       </div>
-      <Badge tone={p.resolved ? "success" : "warning"}>{p.resolved ? "Settled" : "Pending"}</Badge>
+      <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2">
+        <div><p className="text-xs text-muted-foreground">Payslip amount</p><p className="mt-1 min-w-16 text-sm"><Secret handle={p.sent} /></p></div>
+        <RevealButton user={me} contract={PAYROLL_ADDRESS!} handles={[p.sent]} label="Show payslip" onError={setErr} />
+      </div>
+      {err && (
+        <p role="alert" className="mt-2 text-xs text-warning">
+          {notShared ? "The sender hasn’t shared this payslip with you yet. Ask them to send it from Activity." : err}
+        </p>
+      )}
     </li>
   );
 }
@@ -137,7 +150,7 @@ function InboundList({ address }: { address: Address }) {
 
       {items && items.length > 0 && (
         <Card className="divide-y divide-border overflow-hidden p-0">
-          <ul>{items.map((p) => <PaymentRow key={p.id} p={p} />)}</ul>
+          <ul>{items.map((p) => <PaymentRow key={p.id} p={p} me={address} />)}</ul>
         </Card>
       )}
     </section>
