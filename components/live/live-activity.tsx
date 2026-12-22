@@ -60,7 +60,7 @@ function Row({
   clear: Record<string, bigint>;
   known: boolean;
   open: boolean;
-  busy: boolean;
+  busy: string;
   onToggle: () => void;
   onError: (m: string) => void;
   onApprove: () => void;
@@ -97,14 +97,14 @@ function Row({
           </dl>
           <div className="flex flex-wrap gap-2">
             {outcome === "held" && (
-              <button type="button" className={button("primary")} disabled={busy} onClick={onApprove}>
+              <button type="button" className={button("primary")} disabled={!!busy} onClick={onApprove}>
                 {busy ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
                 Approve
               </button>
             )}
             {outcome === "private" && <RevealButton user={me} contract={PAYROLL_ADDRESS!} handles={[p.sent, p.pending]} label="Decrypt this payout" onError={onError} />}
             {decrypted && outcome === "held" && (
-              <button type="button" className={button("secondary")} disabled={busy} onClick={() => act.declinePayment(me, p.id).catch((e) => onError(String(e?.message ?? e)))}>
+              <button type="button" className={button("secondary")} disabled={!!busy} onClick={() => act.declinePayment(me, p.id).catch((e) => onError(String(e?.message ?? e)))}>
                 <X className="size-4" /> Decline
               </button>
             )}
