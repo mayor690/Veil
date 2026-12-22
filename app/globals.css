@@ -37,6 +37,8 @@ p { text-wrap: pretty; }
 :focus-visible { outline: 2px solid var(--color-ring); outline-offset: 2px; }
 [tabindex="-1"]:focus-visible { outline: none; }
 
+.assistant-pop { animation: assistant-pop 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); transform-origin: bottom right; }
+@keyframes assistant-pop { from { opacity: 0; transform: translateY(10px) scale(0.96); } }
 .sheet[open] { animation: sheet-in 0.25s ease-out; }
 @keyframes sheet-in { from { transform: translateX(24px); opacity: 0; } }
 @media (max-width: 767px) {
@@ -63,7 +65,7 @@ p { text-wrap: pretty; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  .veil-in, .veil-bar, .animate-pulse, .sheet[open] { animation: none; }
+  .veil-in, .veil-bar, .animate-pulse, .sheet[open], .assistant-pop { animation: none; }
   * { transition-duration: 0s !important; scroll-behavior: auto !important; }
 }
 

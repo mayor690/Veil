@@ -21,7 +21,6 @@ import { LimitsHealth } from "./limits-health";
 import { TreasuryHealth } from "./treasury-health";
 import { usePendingApprovals } from "@/lib/veil/pending";
 import { LiveSpend } from "./live-spend";
-import { AssistantCommandBox } from "@/components/assistant/command-box";
 import { PortfolioCard } from "./portfolio-card";
 import { RevealButton, Secret } from "./secret";
 
@@ -138,8 +137,6 @@ export function LiveDashboard() {
       />
 
       <StatusRow held={held.length} unchecked={unchecked} owner={address} onError={setError} />
-
-      <AssistantCommandBox className="mt-4" />
 
       <Setup steps={steps} onFund={() => setFunding(true)} />
 

@@ -7,6 +7,7 @@ import { Activity, ChevronRight, Eye, EyeOff, Inbox, LayoutGrid, MoreHorizontal,
 import { useEffect, useState } from "react";
 import { Sheet } from "./ui/sheet";
 import { CommandPalette, openPalette } from "./command-palette";
+import { AssistantFab } from "./assistant/fab";
 import { useStore } from "@/lib/store";
 import { events, resolve } from "@/lib/activity";
 import { ACTIVE_NETWORK } from "@/lib/chains";
@@ -223,6 +224,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
         <BottomNav path={path} />
+        <AssistantFab />
         <Notifications />
         <CommandPalette />
         <Warmup />

@@ -17,7 +17,17 @@ import { AssistantPreview } from "./preview";
  * Small command box for the dashboard. Parses text → preview → existing wallet routes.
  * No LLM in v1; parseCommand is structured so a model can replace it later.
  */
-export function AssistantCommandBox({ className }: { className?: string }) {
+export function AssistantCommandBox({
+  className,
+  autoFocus,
+  bare,
+  onDone,
+}: {
+  className?: string;
+  autoFocus?: boolean;
+  bare?: boolean;
+  onDone?: () => void;
+}) {
   const router = useRouter();
   const { address, snap } = usePayroll();
   const { resolve, save, search } = usePayees(address);
@@ -49,6 +59,7 @@ export function AssistantCommandBox({ className }: { className?: string }) {
       setIntent(null);
       setQ("");
       router.push("/activity?filter=pending");
+      onDone?.();
       return;
     }
     if (i.kind === "pay" && i.resolved && !i.error) {
@@ -60,12 +71,14 @@ export function AssistantCommandBox({ className }: { className?: string }) {
       setIntent(null);
       setQ("");
       router.push(`/payouts?${params.toString()}`);
+      onDone?.();
       return;
     }
     if (i.kind === "run" && i.resolved) {
       setIntent(null);
       setQ("");
       router.push(`/payouts?tab=runs&run=${encodeURIComponent(i.resolved.id)}`);
+      onDone?.();
       return;
     }
     if (i.kind === "add_payee" && !i.error && isAddress(i.address)) {
@@ -78,6 +91,7 @@ export function AssistantCommandBox({ className }: { className?: string }) {
       notify({ tone: "success", title: "Payee saved", body: i.handle ? `${i.name} · @${i.handle}` : i.name });
       setIntent(null);
       setQ("");
+      onDone?.();
       return;
     }
   }
@@ -88,8 +102,8 @@ export function AssistantCommandBox({ className }: { className?: string }) {
     return search(t, 4);
   }, [q, search]);
 
-  return (
-    <Card className={cn("overflow-hidden p-0", className)}>
+  const frame = (
+    <>
       <form
         className="flex items-center gap-2 border-b border-border px-3 sm:px-4"
         onSubmit={(e) => {
@@ -108,6 +122,7 @@ export function AssistantCommandBox({ className }: { className?: string }) {
           aria-label="Assistant command"
           className="h-12 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
           autoComplete="off"
+          autoFocus={autoFocus}
           enterKeyHint="go"
         />
         <button type="submit" className={button("ghost", "px-2.5")} aria-label="Run command" disabled={!q.trim()}>
@@ -143,6 +158,9 @@ export function AssistantCommandBox({ className }: { className?: string }) {
           }}
         />
       )}
-    </Card>
+    </>
   );
+
+  if (bare) return <div className={className}>{frame}</div>;
+  return <Card className={cn("overflow-hidden p-0", className)}>{frame}</Card>;
 }
