@@ -206,7 +206,7 @@ export function LiveActivity() {
         busy={busy}
         onToggle={() => setOpenId((id) => (id === p.id ? undefined : p.id))}
         onError={setError}
-        onApprove={() => run(() => act.approvePayment(address!, p.id))}
+        onApprove={() => run("approve", () => act.approvePayment(address!, p.id), "Payment approved")}
       />
     );
   }
@@ -260,7 +260,7 @@ export function LiveActivity() {
           <div className="h-48 animate-pulse rounded-2xl bg-card" role="status" aria-label="Loading" />
         ) : !payments.length ? (
           <EmptyState
-            icon={<ShieldQuestion className="size-6" />}
+            icon={ShieldQuestion}
             title="No payouts yet"
             note="Once you send encrypted payments they appear here. Amounts stay private until you decrypt."
           />
