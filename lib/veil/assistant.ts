@@ -25,6 +25,13 @@ export type AssistantIntent =
       error?: string;
     }
   | { kind: "pending" }
+  | { kind: "summary" }
+  | { kind: "balance" }
+  | { kind: "policies" }
+  | { kind: "payees"; query: string }
+  | { kind: "runs" }
+  | { kind: "history"; query: string; resolved?: { address: Address; label: string; payee?: Payee }; error?: string }
+  | { kind: "request"; amount?: string; memo?: string }
   | {
       kind: "add_payee";
       name: string;
@@ -36,11 +43,16 @@ export type AssistantIntent =
   | { kind: "unknown"; message: string };
 
 const HELP = [
-  "pay <payee|@handle|0x…> <amount> [policyId]",
-  "run <pay run name>",
-  "pending",
+  "pay <payee|@handle|0x…> <amount> [policyId]   e.g. pay @ada 2k",
+  "run <pay run name>   or just: runs",
+  "pending   payments waiting for your approval",
+  "summary   how things stand right now",
+  "balance   your confidential and public USDC",
+  "policies   limits and who is on each policy",
+  "payees [name]   your address book",
+  "history [payee]   recent payouts",
+  "request <amount> [note]   a link to get paid",
   "add payee <name> [@handle] <0x…>",
-  "help",
 ];
 
 export function helpText(): string[] {
@@ -48,10 +60,23 @@ export function helpText(): string[] {
 }
 
 /** Strip filler words so “pay Ada 100” and “pay to Ada $100” both work. */
+/** "2k" becomes "2000", "1.5m" becomes "1500000". Plain numbers pass through. */
+export function expandAmount(t: string): string | undefined {
+  const m = t.match(/^(\d+(?:\.\d{1,6})?)([km])?$/i);
+  if (!m) return undefined;
+  const mult = m[2] ? (m[2].toLowerCase() === "k" ? 1_000 : 1_000_000) : 1;
+  if (mult === 1) return m[1];
+  const n = Number(m[1]) * mult;
+  return Number.isFinite(n) ? String(Math.round(n * 1e6) / 1e6) : undefined;
+}
+
 function clean(raw: string): string {
   return raw
     .trim()
     .replace(/^\/+/, "")
+    .replace(/^(hey|hi|hello)[,!]?\s+/i, "")
+    .replace(/^(can you|could you|would you|i want to|i would like to|i'd like to|let's|lets)\s+/i, "")
+    .replace(/^(send|transfer|give)\b/i, "pay")
     .replace(/[$,]/g, "")
     .replace(/\b(please|to|from|for|usdc|dollars?)\b/gi, " ")
     .replace(/\s+/g, " ")
@@ -67,7 +92,17 @@ export function parseCommand(input: string): AssistantIntent | null {
   if (!s) return null;
   const lower = s.toLowerCase();
 
-  if (lower === "help" || lower === "?" || lower === "commands") return { kind: "help" };
+  if (lower === "help" || lower === "?" || lower === "commands" || lower === "what can you do") return { kind: "help" };
+  if (/^(summary|status|overview|report|dashboard|how am i doing|how are we doing|how are things)$/.test(lower)) return { kind: "summary" };
+  if (/^(balance|balances|my balance|funds|my funds|treasury|how much( money)?( do i have)?)$/.test(lower)) return { kind: "balance" };
+  if (/^(policies|policy|limits|my limits|rules)$/.test(lower)) return { kind: "policies" };
+  if (/^(runs|pay runs|payroll|schedule|due|what'?s due|upcoming|due payroll)$/.test(lower)) return { kind: "runs" };
+  const payees = lower.match(/^(?:payees|contacts|people|team|address book|who can i pay)(?:\s+(.+))?$/);
+  if (payees) return { kind: "payees", query: (payees[1] ?? "").trim() };
+  const hist = s.match(/^(?:history|recent|recents|last payments|payments|activity|what did i pay)(?:\s+(.+))?$/i);
+  if (hist) return { kind: "history", query: (hist[1] ?? "").trim() };
+  const req = s.match(/^request(?:\s+payment)?(?:\s+(\d+(?:\.\d{1,6})?[km]?))?(?:\s+(.+))?$/i);
+  if (req) return { kind: "request", amount: req[1] ? expandAmount(req[1]) : undefined, memo: req[2]?.trim() };
   if (lower === "pending" || lower === "approvals" || lower.startsWith("show pending") || lower.startsWith("pending ")) {
     return { kind: "pending" };
   }
@@ -93,7 +128,7 @@ export function parseCommand(input: string): AssistantIntent | null {
 
   if (s.match(/^run(?:\s+payroll)?(?:\s|$)/i)) {
     const q = s.replace(/^run(?:\s+payroll)?\s*/i, "").trim();
-    if (!q) return { kind: "run", query: "", error: "Name a pay run, e.g. run weekly payroll." };
+    if (!q) return { kind: "runs" };
     return { kind: "run", query: q };
   }
 
@@ -107,8 +142,9 @@ export function parseCommand(input: string): AssistantIntent | null {
     const who: string[] = [];
 
     for (const t of tokens) {
-      if (/^\d+(\.\d{1,6})?$/.test(t) && !amount) {
-        amount = t;
+      const expanded = expandAmount(t);
+      if (expanded && !amount) {
+        amount = expanded;
         continue;
       }
       if (/^\d+$/.test(t) && amount && policyId === undefined && Number(t) < 1_000_000) {
@@ -204,6 +240,14 @@ export function resolveIntent(intent: AssistantIntent, ctx: ResolveCtx): Assista
       ctx.runs.find((r) => r.name.toLowerCase().includes(q));
     if (!hit) return { ...intent, error: `No pay run matches “${intent.query}”.` };
     return { ...intent, resolved: hit };
+  }
+
+  if (intent.kind === "history" && intent.query) {
+    const r = ctx.resolveRecipient(intent.query);
+    if (r.kind === "address") {
+      return { ...intent, resolved: { address: r.address, label: r.payee ? payeeLabel(r.payee) : r.address, payee: r.payee } };
+    }
+    return { ...intent, error: `No payee matches “${intent.query}”.` };
   }
 
   if (intent.kind === "add_payee" && intent.address && !isAddress(intent.address)) {

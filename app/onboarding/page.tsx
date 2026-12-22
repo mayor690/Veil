@@ -43,7 +43,7 @@ export default function Onboarding() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <main className="mx-auto flex min-h-dvh max-w-md flex-col px-5 pb-10 pt-8">
+      <main className="mx-auto flex min-h-dvh max-w-md flex-col px-5 pb-10 pt-[max(2rem,calc(env(safe-area-inset-top)+1rem))]">
         <div className="flex flex-col items-center gap-3"><Logo /><ChainBadge long /></div>
         <ol className="mt-8 grid grid-cols-3 gap-2">
           {STEPS.map((label, i) => (

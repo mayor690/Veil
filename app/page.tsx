@@ -15,7 +15,7 @@ const links = [["#how", "How it works"], ["#privacy", "Privacy"], ["#roadmap", "
 export default function Landing() {
   return (
     <div className="mx-auto max-w-6xl px-5 md:px-10">
-      <header className="flex h-16 items-center justify-between md:h-20">
+      <header className="flex h-[calc(4rem+env(safe-area-inset-top))] items-center justify-between pt-[env(safe-area-inset-top)] md:h-20 md:pt-0">
         <Link href="/" aria-label="Veil home"><Logo /></Link>
         <nav aria-label="Sections" className="hidden items-center gap-1 md:flex">
           {links.map(([href, label]) => <a key={href} href={href} className="rounded-xl px-3 py-2 text-sm text-muted-foreground hover:text-foreground">{label}</a>)}

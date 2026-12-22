@@ -84,7 +84,7 @@ function Header() {
   const [state] = useStore();
   const paused = state?.agent.paused;
   return (
-    <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-border bg-background/75 px-4 backdrop-blur-xl md:px-10">
+    <header className="sticky top-0 z-20 flex h-[calc(4rem+env(safe-area-inset-top))] items-center justify-between gap-3 border-b border-border bg-background/75 px-4 pt-[env(safe-area-inset-top)] backdrop-blur-xl md:h-16 md:px-10 md:pt-0">
       <div className="flex min-w-0 items-center gap-3">
         <Link href="/" aria-label="Veil home" className="md:hidden"><Mark className="size-8" /></Link>
         <span className="hidden items-center gap-2 text-sm text-muted-foreground sm:flex">

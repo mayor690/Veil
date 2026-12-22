@@ -8,12 +8,9 @@ import { useWallet } from "@/lib/use-wallet";
 import { cn } from "@/lib/utils";
 
 import { setPaletteOpen as set, usePaletteOpen as useOpen } from "@/lib/palette";
-import { parseCommand, resolveIntent, type AssistantIntent, helpText } from "@/lib/veil/assistant";
-import { usePayees } from "@/lib/veil/book";
-import { useRuns } from "@/lib/veil/runs";
-import { usePayroll } from "@/lib/veil/use-live";
-import { isAddress, type Address } from "viem";
+import { parseCommand, resolveIntent, type AssistantIntent } from "@/lib/veil/assistant";
 import { AssistantPreview } from "@/components/assistant/preview";
+import { confirmIntent, useAssistantCtx } from "@/components/assistant/use-assistant";
 
 type Cmd = { id: string; label: string; hint?: string; icon: LucideIcon; run: () => void };
 
@@ -26,10 +23,20 @@ export function CommandPaletteImpl() {
   const [q, setQ] = useState("");
   const [active, setActive] = useState(0);
   const [intent, setIntent] = useState<AssistantIntent | null>(null);
+  const [sent, setSent] = useState(false);
   const ref = useRef<HTMLDialogElement>(null);
-  const { address, snap } = usePayroll();
-  const { resolve, save } = usePayees(address);
-  const { runs } = useRuns(address);
+  const runCommand = useRef<(text: string) => void>(() => {});
+  const { ctx, payeesApi } = useAssistantCtx({
+    go: (href) => { set(false); router.push(href); },
+    say: (t) => { setIntent(null); setQ(t); },
+    ask: (t) => runCommand.current(t),
+  });
+  runCommand.current = (text: string) => {
+    const parsed = parseCommand(text);
+    if (!parsed) return;
+    setQ(text); setSent(false);
+    setIntent(parsed.kind === "help" || parsed.kind === "unknown" ? parsed : resolveIntent(parsed, { resolveRecipient: payeesApi.resolve, policies: ctx?.snap?.policies ?? [], runs: ctx?.runs ?? [] }));
+  };
 
   useEffect(() => {
     const d = ref.current;
@@ -79,12 +86,8 @@ export function CommandPaletteImpl() {
             if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); }
             if (e.key === "Enter") {
               e.preventDefault();
-              const parsed = parseCommand(q);
-              if (parsed && parsed.kind !== "unknown") {
-                const resolved = resolveIntent(parsed, { resolveRecipient: resolve, policies: snap?.policies ?? [], runs });
-                setIntent(resolved);
-                return;
-              }
+              const parsed = ctx ? parseCommand(q) : null;
+              if (parsed && parsed.kind !== "unknown") { runCommand.current(q); return; }
               choose(shown[active]);
             }
           }}
@@ -106,33 +109,15 @@ export function CommandPaletteImpl() {
           </li>
         ))}
       </ul>
-      {intent && (
-        <div className="border-t border-border">
+      {intent && ctx && (
+        <div className="max-h-[60vh] overflow-y-auto border-t border-border p-3">
           <AssistantPreview
             intent={intent}
-            help={helpText()}
-            onCancel={() => setIntent(null)}
-            onConfirm={() => {
-              const i = intent;
-              setIntent(null);
-              set(false);
-              if (i.kind === "pending") { router.push("/activity?filter=pending"); return; }
-              if (i.kind === "pay" && i.resolved && !i.error) {
-                const params = new URLSearchParams({ to: i.resolved.address, amount: i.amount });
-                if (i.resolved.policy) params.set("policy", String(i.resolved.policy.id));
-                router.push(`/payouts?${params.toString()}`);
-                return;
-              }
-              if (i.kind === "run" && i.resolved) {
-                router.push(`/payouts?tab=runs&run=${encodeURIComponent(i.resolved.id)}`);
-                return;
-              }
-              if (i.kind === "add_payee" && !i.error && isAddress(i.address)) {
-                save({ name: i.name.trim() || "Payee", handle: i.handle, address: i.address as Address, role: "Other" });
-                notify({ tone: "success", title: "Payee saved" });
-              }
-            }}
-            onAddPayee={(seed) => { setIntent(null); setQ(seed.startsWith("add") ? seed : `add payee ${seed} `); }}
+            ctx={ctx}
+            sent={sent}
+            onSent={() => setSent(true)}
+            onDismiss={() => setIntent(null)}
+            onConfirm={() => { const i = intent; confirmIntent(i, { go: (href) => { set(false); router.push(href); }, save: payeesApi.save, done: () => { setIntent(null); set(false); } }); }}
           />
         </div>
       )}

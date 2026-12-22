@@ -97,6 +97,7 @@ Full threat model: [docs/PRIVACY_MODEL.md](docs/PRIVACY_MODEL.md).
 | **Payees** | A local address book with names, roles, and optional `@handles`, shown everywhere an address would be |
 | **Activity** | Payouts grouped by day with a summary of paid, waiting and not paid. Decrypt, approve or decline held payments, send a payslip to the payee, share one payment with an auditor, print a monthly statement, export CSV |
 | **Received** | Recipient view: your confidential balance, inbound Veil payments, payslips the sender has shared with you, and a payment request link to send to whoever pays you |
+| **Assistant** | A sparkle button opens "Ask Veil". Type or tap: summary, balance, pending approvals, policies and limits, payees, pay runs, recent payouts, or a payment request link. "Pay @ada 2k" shows a confirmation with readiness checks, then sends in one step after you sign. It answers from your own data and never sends anything without your signature |
 | **Settings** | Wallet and network, agent defaults, local privacy defaults, disconnect |
 
 Also: a command palette (Ctrl+K or Cmd+K), a hide/reveal toggle for all decrypted values, and phone-friendly bottom sheets.

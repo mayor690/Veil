@@ -1,166 +1,121 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { isAddress, type Address } from "viem";
-import { CornerDownLeft, Sparkles } from "lucide-react";
+import { CornerDownLeft, Sparkles, Wallet } from "lucide-react";
 import { button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { notify } from "@/lib/toast";
-import { helpText, parseCommand, resolveIntent, type AssistantIntent } from "@/lib/veil/assistant";
-import { usePayees } from "@/lib/veil/book";
-import { useRuns } from "@/lib/veil/runs";
-import { usePayroll } from "@/lib/veil/use-live";
+import { useWallet } from "@/lib/use-wallet";
+import { displayHandle } from "@/lib/veil/book";
+import { parseCommand, resolveIntent, type AssistantIntent } from "@/lib/veil/assistant";
 import { cn } from "@/lib/utils";
 import { AssistantPreview } from "./preview";
+import { confirmIntent, useAssistantCtx } from "./use-assistant";
+
+type Entry = { id: number; from: "you" | "veil"; text?: string; intent?: AssistantIntent; sent?: boolean };
+const CHIPS = ["summary", "balance", "pending", "runs", "payees", "policies", "request"];
+let nextId = 1;
 
 /**
- * Small command box for the dashboard. Parses text → preview → existing wallet routes.
- * No LLM in v1; parseCommand is structured so a model can replace it later.
+ * The assistant: a short conversation made of cards. Every answer is built from your own data, and
+ * nothing is sent until you confirm and sign in your wallet.
  */
-export function AssistantCommandBox({
-  className,
-  autoFocus,
-  bare,
-  onDone,
-}: {
-  className?: string;
-  autoFocus?: boolean;
-  bare?: boolean;
-  onDone?: () => void;
-}) {
+export function AssistantCommandBox({ autoFocus, onDone }: { autoFocus?: boolean; onDone?: () => void }) {
   const router = useRouter();
-  const { address, snap } = usePayroll();
-  const { resolve, save, search } = usePayees(address);
-  const { runs } = useRuns(address);
+  const wallet = useWallet();
   const [q, setQ] = useState("");
-  const [intent, setIntent] = useState<AssistantIntent | null>(null);
+  const [entries, setEntries] = useState<Entry[]>([]);
+  const endRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const submitRef = useRef<(text: string) => void>(() => {});
 
-  const ctx = useMemo(
-    () => ({
-      resolveRecipient: resolve,
-      policies: snap?.policies ?? [],
-      runs,
-    }),
-    [resolve, snap?.policies, runs],
-  );
+  const go = useCallback((href: string) => { router.push(href); onDone?.(); }, [router, onDone]);
+  const say = useCallback((t: string) => { setQ(t); inputRef.current?.focus(); }, []);
+  const ask = useCallback((t: string) => submitRef.current(t), []);
+  const { ctx, payeesApi, address } = useAssistantCtx({ go, say, ask });
 
-  function submit(raw: string) {
-    const parsed = parseCommand(raw);
+  const resolveCtx = useMemo(() => ({ resolveRecipient: payeesApi.resolve, policies: ctx?.snap?.policies ?? [], runs: ctx?.runs ?? [] }), [payeesApi.resolve, ctx?.snap?.policies, ctx?.runs]);
+
+  const submit = useCallback((raw: string) => {
+    const text = raw.trim();
+    if (!text) return;
+    const parsed = parseCommand(text);
     if (!parsed) return;
-    if (parsed.kind === "help") {
-      setIntent(parsed);
-      return;
-    }
-    setIntent(resolveIntent(parsed, ctx));
-  }
+    const intent = parsed.kind === "help" || parsed.kind === "unknown" ? parsed : resolveIntent(parsed, resolveCtx);
+    setEntries((e) => [...e.slice(-9), { id: nextId++, from: "you", text }, { id: nextId++, from: "veil", intent }]);
+    setQ("");
+  }, [resolveCtx]);
+  submitRef.current = submit;
 
-  function confirm(i: AssistantIntent) {
-    if (i.kind === "pending") {
-      setIntent(null);
-      setQ("");
-      router.push("/activity?filter=pending");
-      onDone?.();
-      return;
-    }
-    if (i.kind === "pay" && i.resolved && !i.error) {
-      const params = new URLSearchParams({
-        to: i.resolved.address,
-        amount: i.amount,
-      });
-      if (i.resolved.policy) params.set("policy", String(i.resolved.policy.id));
-      setIntent(null);
-      setQ("");
-      router.push(`/payouts?${params.toString()}`);
-      onDone?.();
-      return;
-    }
-    if (i.kind === "run" && i.resolved) {
-      setIntent(null);
-      setQ("");
-      router.push(`/payouts?tab=runs&run=${encodeURIComponent(i.resolved.id)}`);
-      onDone?.();
-      return;
-    }
-    if (i.kind === "add_payee" && !i.error && isAddress(i.address)) {
-      save({
-        name: i.name.trim() || "Payee",
-        handle: i.handle,
-        address: i.address as Address,
-        role: "Other",
-      });
-      notify({ tone: "success", title: "Payee saved", body: i.handle ? `${i.name} · @${i.handle}` : i.name });
-      setIntent(null);
-      setQ("");
-      onDone?.();
-      return;
-    }
-  }
+  // Open with a summary, so there is something useful before you type anything.
+  const greeted = useRef(false);
+  useEffect(() => {
+    if (greeted.current || !ctx) return;
+    greeted.current = true;
+    setEntries([{ id: nextId++, from: "veil", intent: { kind: "summary" } }]);
+  }, [ctx]);
+
+  useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [entries.length]);
 
   const suggestions = useMemo(() => {
     const t = q.trim();
-    if (!t || t.includes(" ")) return [];
-    return search(t, 4);
-  }, [q, search]);
+    if (!t || t.includes(" ") || !address) return [];
+    return payeesApi.search(t, 4);
+  }, [q, payeesApi, address]);
 
-  const frame = (
+  const dismiss = (id: number) => setEntries((e) => e.filter((x) => x.id !== id));
+
+  if (!address || !ctx) {
+    return (
+      <div className="grid flex-1 place-items-center p-6 text-center">
+        <div>
+          <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-primary/10 text-primary"><Sparkles className="size-6" /></span>
+          <h3 className="mt-4 font-medium">Connect a wallet to ask Veil</h3>
+          <p className="mx-auto mt-1.5 max-w-xs text-sm text-muted-foreground">Veil answers from your own policies, payees and payouts, so it needs your wallet first.</p>
+          <button type="button" className={button("primary", "mt-5")} onClick={() => { wallet.connect(); onDone?.(); }}><Wallet className="size-4" />Connect wallet</button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
     <>
-      <form
-        className="flex items-center gap-2 border-b border-border px-3 sm:px-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          submit(q);
-        }}
-      >
-        <Sparkles className="size-4 shrink-0 text-primary" aria-hidden />
-        <input
-          value={q}
-          onChange={(e) => {
-            setQ(e.target.value);
-            if (intent) setIntent(null);
-          }}
-          placeholder="Pay Ada 100, run weekly payroll, show pending…"
-          aria-label="Assistant command"
-          className="h-12 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
-          autoComplete="off"
-          autoFocus={autoFocus}
-          enterKeyHint="go"
-        />
-        <button type="submit" className={button("ghost", "px-2.5")} aria-label="Run command" disabled={!q.trim()}>
-          <CornerDownLeft className="size-4" />
-        </button>
-      </form>
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4">
+        {entries.map((en) =>
+          en.from === "you" ? (
+            <div key={en.id} className="flex justify-end"><p className="max-w-[85%] rounded-2xl rounded-br-md bg-primary/20 px-3.5 py-2 text-sm">{en.text}</p></div>
+          ) : (
+            <div key={en.id} className="flex gap-2.5">
+              <span className="mt-1 grid size-7 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#c4b5fd] via-[#7c8cf8] to-[#5eead4] text-white"><Sparkles className="size-3.5" /></span>
+              <div className="min-w-0 flex-1">
+                {en.intent && (
+                  <AssistantPreview intent={en.intent} ctx={ctx} sent={!!en.sent}
+                    onSent={() => setEntries((all) => all.map((x) => (x.id === en.id ? { ...x, sent: true } : x)))}
+                    onDismiss={() => dismiss(en.id)}
+                    onConfirm={() => confirmIntent(en.intent!, { go, save: payeesApi.save, done: () => dismiss(en.id) })} />
+                )}
+              </div>
+            </div>
+          ),
+        )}
+        <div ref={endRef} />
+      </div>
 
-      {suggestions.length > 0 && !intent && (
-        <ul className="flex flex-wrap gap-1.5 border-b border-border px-3 py-2 sm:px-4">
-          {suggestions.map((p) => (
-            <li key={p.id}>
-              <button
-                type="button"
-                className="rounded-full border border-border px-2.5 py-1 text-xs text-muted-foreground transition hover:text-foreground"
-                onClick={() => setQ(`pay @${p.handle || p.name} `)}
-              >
-                {p.handle ? `@${p.handle}` : p.name}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {intent && (
-        <AssistantPreview
-          intent={intent}
-          help={helpText()}
-          onCancel={() => setIntent(null)}
-          onConfirm={() => confirm(intent)}
-          onAddPayee={(seed) => {
-            setIntent(null);
-            setQ(seed.startsWith("add") ? seed : `add payee ${seed} `);
-          }}
-        />
-      )}
+      <div className="border-t border-border bg-card/95 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">
+        <div className="flex gap-1.5 overflow-x-auto px-4 pb-2 [scrollbar-width:none]" role="group" aria-label="Quick commands">
+          {CHIPS.map((c) => <button key={c} type="button" onClick={() => submit(c)} className="shrink-0 rounded-full border border-border px-3 py-1.5 text-xs text-muted-foreground transition hover:border-border-strong hover:text-foreground">{c}</button>)}
+        </div>
+        {suggestions.length > 0 && (
+          <ul className="flex flex-wrap gap-1.5 px-4 pb-2">
+            {suggestions.map((p) => (
+              <li key={p.id}><button type="button" className="rounded-full bg-primary/10 px-2.5 py-1 text-xs text-primary" onClick={() => setQ(`pay ${p.handle ? displayHandle(p.handle) : p.name} `)}>{p.handle ? displayHandle(p.handle) : p.name}</button></li>
+            ))}
+          </ul>
+        )}
+        <form className="mx-4 flex items-center gap-2 rounded-2xl border border-border bg-background px-3 focus-within:border-primary" onSubmit={(e) => { e.preventDefault(); submit(q); }}>
+          <input ref={inputRef} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Pay @ada 2k, run payroll, balance…" aria-label="Ask Veil"
+            className={cn("h-12 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground")} autoComplete="off" autoCapitalize="none" autoFocus={autoFocus} enterKeyHint="send" />
+          <button type="submit" className={button("primary", "size-9 shrink-0 !rounded-xl p-0")} aria-label="Send" disabled={!q.trim()}><CornerDownLeft className="size-4" /></button>
+        </form>
+      </div>
     </>
   );
-
-  if (bare) return <div className={className}>{frame}</div>;
-  return <Card className={cn("overflow-hidden p-0", className)}>{frame}</Card>;
 }
