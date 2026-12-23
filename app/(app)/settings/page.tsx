@@ -10,6 +10,7 @@ import { useWallet } from "@/lib/use-wallet";
 import { explorerAddress, shortAddress } from "@/lib/wallet";
 import { Badge } from "@/components/ui/badge";
 import { LogOut } from "lucide-react";
+import { PermissionCard } from "@/components/payouts/permission-card";
 import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
@@ -75,6 +76,8 @@ export default function Settings() {
           </div>
         </details>
       </Card>
+
+      <PermissionCard />
 
       <Card className="p-5 md:p-6">
         <h2 className="mb-4 font-medium">Auto-pay</h2>

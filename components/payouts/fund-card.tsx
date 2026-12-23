@@ -14,6 +14,7 @@ import type { usePayroll } from "@/lib/veil/use-live";
 import { isUnset } from "@/lib/veil/zama";
 import { useStage } from "@/lib/veil/stage";
 import { COPY } from "@/lib/copy";
+import { PermissionRow } from "./permission-card";
 import { cn } from "@/lib/utils";
 
 type Run = ReturnType<typeof usePayroll>["run"];
@@ -120,6 +121,7 @@ export function AddMoneySheet({ address, run, busy, onClose }: { address: Addres
           <p className="mt-5 text-xs text-muted-foreground">
             Your wallet asks you to confirm each step. Only you can see your private balance.
           </p>
+          <div className="mt-5 rounded-2xl bg-muted p-4"><PermissionRow address={address} run={run} busy={busy} /></div>
         </>
       )}
     </Sheet>
