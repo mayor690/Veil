@@ -9,10 +9,8 @@ import { button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState, Page, PageHeader } from "@/components/ui/page";
 import { friendlyError } from "@/lib/veil/actions";
-import { PAYROLL_ADDRESS, TOKENS } from "@/lib/veil/config";
-import { isUnset } from "@/lib/veil/zama";
+import { PAYROLL_ADDRESS } from "@/lib/veil/config";
 import { loadInboundPayments, type LivePayment } from "@/lib/veil/reads";
-import { useTokenState } from "@/lib/veil/token-state";
 import { useLive } from "@/lib/veil/use-live";
 import { shortAddress } from "@/lib/wallet";
 
@@ -28,51 +26,6 @@ function formatWhen(ts: number) {
   }
 }
 
-function BalanceCard({ address }: { address: Address }) {
-  const { state, shielded, refresh } = useTokenState(address);
-  const handle = state?.cusdcHandle;
-  const hasBalance = !!handle && !isUnset(handle);
-  const [err, setErr] = useState("");
-
-  return (
-    <Card className="p-5 md:p-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="text-xs text-muted-foreground">Confidential cUSDC</p>
-          <p className="mt-1 text-2xl font-medium tabular-nums">
-            {hasBalance ? <Secret handle={handle!} width="8ch" /> : <span className="text-muted-foreground">$0.00</span>}
-          </p>
-          <p className="mt-1.5 text-xs text-muted-foreground">
-            {hasBalance
-              ? "Encrypted onchain. Decrypt with your wallet to see the amount."
-              : "No confidential balance yet."}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {hasBalance && (
-            <RevealButton
-              user={address}
-              contract={TOKENS.cusdc}
-              handles={[handle!]}
-              label="Decrypt balance"
-              className={button("primary", "px-3 py-1.5")}
-              onError={setErr}
-            />
-          )}
-          <button type="button" className={button("ghost", "px-3")} aria-label="Refresh balance" onClick={() => void refresh()}>
-            <RefreshCw className="size-3.5" />
-          </button>
-        </div>
-      </div>
-      {err && (
-        <p role="alert" className="mt-3 text-sm text-warning">
-          {err}
-        </p>
-      )}
-    </Card>
-  );
-}
-
 function PaymentRow({ p, me }: { p: LivePayment; me: Address }) {
   const [err, setErr] = useState("");
   const notShared = /not allowed|permission|authori[sz]|acl|denied/i.test(err);
@@ -82,18 +35,18 @@ function PaymentRow({ p, me }: { p: LivePayment; me: Address }) {
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium">Payment #{p.id}</p>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            From {shortAddress(p.submitter)} · Policy #{p.policyId} · {formatWhen(p.submittedAt)}
+            From {shortAddress(p.submitter)} · {formatWhen(p.submittedAt)}
           </p>
         </div>
-        <Badge tone={p.resolved ? "success" : "warning"}>{p.resolved ? "Settled" : "Pending"}</Badge>
+        <Badge tone={p.resolved ? "success" : "warning"}>{p.resolved ? "Done" : "Waiting"}</Badge>
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2">
-        <div><p className="text-xs text-muted-foreground">Payslip amount</p><p className="mt-1 min-w-16 text-sm"><Secret handle={p.sent} /></p></div>
-        <RevealButton user={me} contract={PAYROLL_ADDRESS!} handles={[p.sent]} label="Show payslip" onError={setErr} />
+        <div><p className="text-xs text-muted-foreground">Amount</p><p className="mt-1 min-w-16 text-sm"><Secret handle={p.sent} /></p></div>
+        <RevealButton user={me} contract={PAYROLL_ADDRESS!} handles={[p.sent]} label="Show amount" onError={setErr} />
       </div>
       {err && (
         <p role="alert" className="mt-2 text-xs text-warning">
-          {notShared ? "The sender hasn’t shared this payslip with you yet. Ask them to send it from Activity." : err}
+          {notShared ? "The sender hasn’t shared this payment with you yet. Ask them to use Share proof in their Activity." : err}
         </p>
       )}
     </li>
@@ -124,7 +77,7 @@ function InboundList({ address }: { address: Address }) {
   return (
     <section className="mt-8">
       <div className="mb-3 flex items-center justify-between gap-3">
-        <h2 className="text-sm font-medium">Inbound payments</h2>
+        <h2 className="text-sm font-medium">Payments to you</h2>
         <button type="button" className={button("ghost", "px-3 py-1.5")} disabled={loading} onClick={() => void load()}>
           {loading ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}
           Refresh
@@ -138,14 +91,14 @@ function InboundList({ address }: { address: Address }) {
       )}
 
       {loading && !items && (
-        <div className="h-32 animate-pulse rounded-2xl bg-card" role="status" aria-label="Loading payments" />
+        <div className="h-32 animate-pulse rounded-3xl bg-card" role="status" aria-label="Loading payments" />
       )}
 
       {!loading && items && items.length === 0 && (
         <EmptyState
           icon={Inbox}
           title="No payments yet"
-          note="When someone pays this wallet through Veil, public details show up here. Amounts stay encrypted."
+          note="When someone pays this wallet through Veil, it shows up here. Amounts stay private."
         />
       )}
 
@@ -158,16 +111,21 @@ function InboundList({ address }: { address: Address }) {
   );
 }
 
+/** Money sent to you, and a link to ask someone to pay you. Shown as a tab inside Activity. */
+export function ReceivedPanel({ address }: { address: Address }) {
+  return (
+    <div className="max-w-3xl">
+      <RequestCard address={address} />
+      <InboundList address={address} />
+    </div>
+  );
+}
+
 function LiveReceived({ address }: { address: Address }) {
   return (
     <>
-      <PageHeader
-        title="Received"
-        note="Your confidential balance and payments sent to this wallet. Amounts stay veiled unless you decrypt."
-      />
-      <BalanceCard address={address} />
-      <RequestCard address={address} />
-      <InboundList address={address} />
+      <PageHeader title="Received" note="Payments sent to this wallet. Amounts show once the sender shares them with you." />
+      <ReceivedPanel address={address} />
     </>
   );
 }
@@ -178,7 +136,7 @@ export function ReceivedView() {
   if (!ready) {
     return (
       <Page>
-        <div className="h-48 animate-pulse rounded-2xl bg-card" role="status" aria-label="Loading" />
+        <div className="h-48 animate-pulse rounded-3xl bg-card" role="status" aria-label="Loading" />
       </Page>
     );
   }
@@ -189,11 +147,11 @@ export function ReceivedView() {
         <LiveReceived address={address} />
       ) : (
         <>
-          <PageHeader title="Received" note="See confidential balance and inbound Veil payments for this wallet." />
+          <PageHeader title="Received" note="See payments sent to this wallet." />
           <EmptyState
             icon={Inbox}
-            title="Connect to view received"
-            note="Connect a wallet on BNB Chain Testnet to decrypt your cUSDC balance and list payments sent to you."
+            title="Connect to see payments to you"
+            note="Connect a wallet on BNB Chain Testnet to see payments sent to you."
           />
         </>
       )}

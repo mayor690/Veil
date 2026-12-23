@@ -40,14 +40,14 @@ export default function Settings() {
   const [note, setNote] = useState("");
   const w = useWallet();
   const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => { document.title = "Agent settings · Veil"; }, []);
+  useEffect(() => { document.title = "Settings · Veil"; }, []);
   if (!state) return null;
   const { agent, privacy } = state;
   const form = draft ?? agent;
 
   function save(e: React.FormEvent) {
     e.preventDefault();
-    if (!form.name.trim()) return setNote("Give your agent a name.");
+    if (!form.name.trim()) return setNote("Give your auto-pay a name.");
     update({ agent: { ...agent, name: form.name.trim(), description: form.description.trim() } });
     setDraft(undefined); setNote("Changes saved");
   }
@@ -55,15 +55,32 @@ export default function Settings() {
 
   return (
     <Page>
-      <PageHeader title="Agent settings" note="How your agent behaves and what stays private.">
-        <Badge tone={agent.paused ? "warning" : "success"}>{agent.paused ? "Paused" : "Active"}</Badge>
-      </PageHeader>
+      <PageHeader title="Settings" note="Your wallet, your privacy, and how auto-pay behaves." />
 
       <div className="mx-auto max-w-2xl space-y-6">
-      <Card className="divide-y divide-border p-6">
+      <Card className="p-5 md:p-6">
+        <h2 className="mb-4 font-medium">Privacy</h2>
+        <div className="divide-y divide-border">
+          <Row title="Hide amounts when I leave this tab" note="Amounts show after you sign in with your wallet. Turn this on to hide them whenever you switch away.">
+            <Toggle label="Hide amounts when I leave this tab" on={privacy.hideWhenAway} onChange={() => update({ privacy: { ...privacy, hideWhenAway: !privacy.hideWhenAway } })} />
+          </Row>
+        </div>
+        <details className="group mt-4 rounded-2xl bg-muted p-4 text-sm">
+          <summary className="cursor-pointer list-none font-medium marker:hidden">How privacy works</summary>
+          <div className="mt-3 space-y-2 text-xs leading-relaxed text-muted-foreground">
+            <p>Only you can see your balance, your limits and your amounts. They are stored as encrypted numbers onchain, and your wallet unlocks them for you.</p>
+            <p>Veil checks your spending rules without ever seeing the numbers, using fully homomorphic encryption (Zama). When a payment goes over a limit it is simply not sent, so nobody can tell a limit was reached.</p>
+            <p>Wallet addresses, rule names, and the fact that a payment happened are public. You can share proof of a single payment with someone you choose. They see that payment and nothing else.</p>
+            <p>Veil is a testnet prototype and has not had an independent security audit.</p>
+          </div>
+        </details>
+      </Card>
+
+      <Card className="p-5 md:p-6">
+        <h2 className="mb-4 font-medium">Auto-pay</h2>
         <form onSubmit={save} className="space-y-5 pb-4">
           <div>
-            <label className="text-sm" htmlFor="agent-name">Agent name</label>
+            <label className="text-sm" htmlFor="agent-name">Name</label>
             <input id="agent-name" className={input} maxLength={40} value={form.name} onChange={(e) => setDraft({ ...form, name: e.target.value })} />
           </div>
           <div>
@@ -75,9 +92,6 @@ export default function Settings() {
             {note && <span className="text-xs text-muted-foreground">{note}</span>}
           </div>
         </form>
-        <Row title="Hide amounts by default" note="Start with values veiled until you decrypt.">
-          <Toggle label="Hide amounts by default" on={privacy.hideByDefault} onChange={() => update({ privacy: { ...privacy, hideByDefault: !privacy.hideByDefault } })} />
-        </Row>
       </Card>
 
       <Card id="wallet" className="p-5 md:p-6">
@@ -86,20 +100,20 @@ export default function Settings() {
           {w.address && <Badge tone={w.onNetwork || w.demo ? "success" : "warning"}>{w.onNetwork || w.demo ? "Connected" : "Wrong network"}</Badge>}
         </div>
         {!w.ready ? <p className="text-sm text-muted-foreground">Checking wallet…</p> : !w.address ? (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-border-strong p-4">
-            <p className="text-sm text-muted-foreground">No wallet connected. Connect one to use live mode.</p>
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-border-strong p-4">
+            <p className="text-sm text-muted-foreground">No wallet connected. Connect one to use your own money.</p>
             <button className={button("primary")} onClick={w.connect} disabled={w.busy}>{w.busy ? "Connecting…" : "Connect wallet"}</button>
           </div>
         ) : (
           <>
             <dl className="grid gap-3 text-sm sm:grid-cols-2">
-              <div className="rounded-xl border border-border bg-background/40 p-3.5"><dt className="text-xs text-muted-foreground">Address</dt><dd className="mt-1 break-all font-mono text-xs">{w.demo ? "Demo wallet" : w.address}</dd></div>
-              <div className="rounded-xl border border-border bg-background/40 p-3.5"><dt className="text-xs text-muted-foreground">Network</dt><dd className="mt-1">{w.onNetwork || w.demo ? net.short + " Testnet" : "Wrong network"}</dd></div>
-              <div className="rounded-xl border border-border bg-background/40 p-3.5"><dt className="text-xs text-muted-foreground">Gas balance</dt><dd className="mt-1 tabular-nums">{w.balance ? `${w.balance} ${net.currency.symbol}` : "—"}</dd></div>
-              <div className="rounded-xl border border-border bg-background/40 p-3.5"><dt className="text-xs text-muted-foreground">Explorer</dt><dd className="mt-1">{w.demo ? "—" : <a className="text-ring hover:underline" href={explorerAddress(w.address)} target="_blank" rel="noopener noreferrer">View on BscScan</a>}</dd></div>
+              <div className="rounded-2xl bg-muted p-3.5"><dt className="text-xs text-muted-foreground">Address</dt><dd className="mt-1 break-all font-mono text-xs">{w.demo ? "Demo wallet" : w.address}</dd></div>
+              <div className="rounded-2xl bg-muted p-3.5"><dt className="text-xs text-muted-foreground">Network</dt><dd className="mt-1">{w.onNetwork || w.demo ? net.short + " Testnet" : "Wrong network"}</dd></div>
+              <div className="rounded-2xl bg-muted p-3.5"><dt className="text-xs text-muted-foreground">Gas balance</dt><dd className="mt-1 tabular-nums">{w.balance ? `${w.balance} ${net.currency.symbol}` : "—"}</dd></div>
+              <div className="rounded-2xl bg-muted p-3.5"><dt className="text-xs text-muted-foreground">Explorer</dt><dd className="mt-1">{w.demo ? "—" : <a className="text-primary hover:underline" href={explorerAddress(w.address)} target="_blank" rel="noopener noreferrer">View on BscScan</a>}</dd></div>
             </dl>
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
-              <p className="max-w-sm text-xs text-muted-foreground">Disconnecting only signs this browser out. Your policies and payouts stay onchain.</p>
+              <p className="max-w-sm text-xs text-muted-foreground">Disconnecting only signs this browser out. Your spending rules and payments stay onchain.</p>
               <div className="flex gap-2">
                 {w.live && !w.onNetwork && w.chainId !== null && <button className={button("danger")} onClick={w.switchNetwork}>Switch to {net.short} Testnet</button>}
                 <button className={button("danger")} onClick={() => { w.disconnect(); notify({ tone: "info", title: "Wallet disconnected" }); }}><LogOut className="size-4" />Disconnect</button>
@@ -112,7 +126,7 @@ export default function Settings() {
 
       <Card className="p-5 md:p-6">
         <h2 className="mb-4 font-medium">Network</h2>
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-background/40 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-muted p-4">
           <div><p className="text-sm">{net.name}</p><p className="mt-1 text-xs text-muted-foreground">Chain ID {net.id}, gas in {net.currency.symbol}</p></div>
           <ChainBadge />
         </div>
@@ -121,19 +135,19 @@ export default function Settings() {
         </div>
       </Card>
 
-      <Card className="divide-y divide-border border-warning/25 p-6">
+      <Card className="divide-y divide-border border-warning/30 p-6">
         <h2 className="pb-4 font-medium">Danger zone</h2>
-        <Row title={agent.paused ? "Resume agent" : "Pause agent"} note={agent.paused ? "Lets the agent pay within policy again." : "Marks the agent as stopped until you resume it."}>
-          <button className={btn} onClick={() => setPaused(!agent.paused)}>{agent.paused ? "Resume agent" : "Pause agent"}</button>
+        <Row title={agent.paused ? "Resume auto-pay" : "Pause auto-pay"} note={agent.paused ? "Lets auto-pay send within your spending rules again." : "Marks auto-pay as stopped until you resume it."}>
+          <button className={btn} onClick={() => setPaused(!agent.paused)}>{agent.paused ? "Resume auto-pay" : "Pause auto-pay"}</button>
         </Row>
-        <Row title="Reset Veil" note="Deletes policies and settings from this browser.">
+        <Row title="Reset Veil" note="Deletes your saved settings from this browser.">
           <button className={button("danger")} onClick={() => dialog.current?.showModal()}>Reset</button>
         </Row>
       </Card>
 
-      <dialog ref={dialog} aria-labelledby="reset-title" className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl border border-border bg-card p-6 text-foreground backdrop:bg-black/60">
+      <dialog ref={dialog} aria-labelledby="reset-title" className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-3xl border border-border bg-card p-6 text-foreground backdrop:bg-[var(--scrim)]">
         <h2 id="reset-title" className="text-lg font-medium">Reset Veil?</h2>
-        <p className="mt-2 text-sm text-muted-foreground">Your policies and settings in this browser will be deleted. This can’t be undone.</p>
+        <p className="mt-2 text-sm text-muted-foreground">Your saved settings in this browser will be deleted. This can’t be undone.</p>
         <div className="mt-6 flex justify-end gap-3">
           <button autoFocus className={btn} onClick={() => dialog.current?.close()}>Cancel</button>
           <button className={button("danger-solid")} onClick={reset}>Reset Veil</button>

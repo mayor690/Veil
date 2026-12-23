@@ -210,7 +210,7 @@ function Live() {
       </PageHeader>
       {unnamed.length > 0 && (
         <Card className="mb-6 p-5">
-          <h2 className="text-sm font-medium">Recipients on your policies without a name</h2>
+          <h2 className="text-sm font-medium">People on your spending rules without a name</h2>
           <ul className="mt-3 divide-y divide-border">
             {unnamed.map((a) => (
               <li key={a} className="flex items-center justify-between gap-3 py-2.5">
@@ -230,7 +230,7 @@ function Live() {
         <EmptyState
           icon={Users}
           title="Save the people you pay"
-          note="Add a name and optional @handle. Payouts, pay runs and activity then resolve @nina to a wallet."
+          note="Add a name and optional @handle. Send, auto-pay and activity then resolve @nina to a wallet."
         >
           {add}
         </EmptyState>

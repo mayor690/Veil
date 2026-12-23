@@ -43,14 +43,14 @@ export type AssistantIntent =
   | { kind: "unknown"; message: string };
 
 const HELP = [
-  "pay <payee|@handle|0x…> <amount> [policyId]   e.g. pay @ada 2k",
-  "run <pay run name>   or just: runs",
+  "pay <payee|@handle|0x…> <amount> [rule number]   e.g. pay @ada 2k",
+  "run <schedule name>   or just: runs",
   "pending   payments waiting for your approval",
   "summary   how things stand right now",
-  "balance   your confidential and public USDC",
-  "policies   limits and who is on each policy",
+  "balance   your private and public balance",
+  "rules   limits and who is on each spending rule",
   "payees [name]   your address book",
-  "history [payee]   recent payouts",
+  "history [payee]   recent payments",
   "request <amount> [note]   a link to get paid",
   "add payee <name> [@handle] <0x…>",
 ];
@@ -194,7 +194,7 @@ export function resolveIntent(intent: AssistantIntent, ctx: ResolveCtx): Assista
         : active.find((p) => p.recipients.some((x) => x.toLowerCase() === r.address.toLowerCase())) ?? active[0];
 
     if (intent.policyId !== undefined && !policy) {
-      return { ...intent, error: `No policy with id ${intent.policyId}.` };
+      return { ...intent, error: `No spending rule with number ${intent.policyId}.` };
     }
     if (!policy) {
       return {
@@ -204,7 +204,7 @@ export function resolveIntent(intent: AssistantIntent, ctx: ResolveCtx): Assista
           label: r.payee ? payeeLabel(r.payee) : r.address,
           payee: r.payee,
         },
-        error: "Create an active policy before paying.",
+        error: "Create a spending rule before paying.",
       };
     }
     const onPolicy = policy.recipients.some((x) => x.toLowerCase() === r.address.toLowerCase());
@@ -217,7 +217,7 @@ export function resolveIntent(intent: AssistantIntent, ctx: ResolveCtx): Assista
           payee: r.payee,
           policy,
         },
-        error: `${r.payee ? payeeLabel(r.payee) : "This address"} is not on “${policy.label}”. Add them in Policies first.`,
+        error: `${r.payee ? payeeLabel(r.payee) : "This address"} is not on “${policy.label}”. Add them in Spending rules first.`,
       };
     }
     return {
@@ -238,7 +238,7 @@ export function resolveIntent(intent: AssistantIntent, ctx: ResolveCtx): Assista
       ctx.runs.find((r) => r.id === intent.query) ||
       ctx.runs.find((r) => r.name.toLowerCase() === q) ||
       ctx.runs.find((r) => r.name.toLowerCase().includes(q));
-    if (!hit) return { ...intent, error: `No pay run matches “${intent.query}”.` };
+    if (!hit) return { ...intent, error: `No schedule matches “${intent.query}”.` };
     return { ...intent, resolved: hit };
   }
 

@@ -57,35 +57,35 @@ export function TreasuryHealth({ owner, payments }: { owner: Address; payments: 
     <Card className="min-w-0 p-5 md:p-6">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="font-medium">Treasury health</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Runway and budget, from your last 30 days.</p>
+          <h2 className="font-medium">How long your money lasts</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Based on your last 30 days.</p>
         </div>
         {!(known && revealed) && handles.length > 0 && (
           <button type="button" className={button("secondary", "px-3 py-1.5")} disabled={busy} onClick={known ? () => setRevealed(true) : decrypt}>
-            {busy ? <Loader2 className="size-3.5 animate-spin" /> : <KeyRound className="size-3.5" />}{known ? "Show" : "Decrypt"}
+            {busy ? <Loader2 className="size-3.5 animate-spin" /> : <KeyRound className="size-3.5" />}{"Show amounts"}
           </button>
         )}
       </div>
 
       <div className="mt-5 grid grid-cols-2 gap-3">
-        <div className="rounded-2xl border border-border bg-background/40 p-4">
-          <p className="text-xs text-muted-foreground">Runway</p>
+        <div className="rounded-2xl bg-muted p-4">
+          <p className="text-xs text-muted-foreground">Lasts about</p>
           <p className="mt-1.5 text-2xl font-medium tabular-nums">
             {known && revealed ? (runway !== undefined ? `${runway >= 24 ? "24+" : runway.toFixed(1)} mo` : "No spend yet") : <Veiled show={false} width="5ch">{null}</Veiled>}
           </p>
-          <p className="mt-1 text-xs text-muted-foreground">{known && revealed && balance !== undefined ? `${usd(balance)} at ${usd(spent)} a month` : "Balance ÷ monthly spend"}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{known && revealed && balance !== undefined ? `${usd(balance)} at ${usd(spent)} a month` : "Private balance ÷ monthly spend"}</p>
         </div>
-        <div className="rounded-2xl border border-border bg-background/40 p-4">
+        <div className="rounded-2xl bg-muted p-4">
           <p className="text-xs text-muted-foreground">Spent, 30 days</p>
           <p className="mt-1.5 text-2xl font-medium tabular-nums">{known && revealed ? usd(spent) : <Veiled show={false} width="5ch">{null}</Veiled>}</p>
-          <p className="mt-1 text-xs text-muted-foreground">{recent.length} payout{recent.length === 1 ? "" : "s"}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{recent.length} payment{recent.length === 1 ? "" : "s"}</p>
         </div>
       </div>
 
       <div className="mt-5">
         <div className="flex items-center justify-between text-sm">
           <span>Monthly budget</span>
-          {!editing && <button type="button" className="inline-flex items-center gap-1.5 text-xs text-ring hover:underline" onClick={() => { setDraft(raw); setEditing(true); }}><Pencil className="size-3" />{budget ? usd(budget) : "Set a budget"}</button>}
+          {!editing && <button type="button" className="inline-flex items-center gap-1.5 text-xs text-primary hover:underline" onClick={() => { setDraft(raw); setEditing(true); }}><Pencil className="size-3" />{budget ? usd(budget) : "Set a budget"}</button>}
         </div>
         {editing ? (
           <form className="mt-2 flex gap-2" onSubmit={(e) => { e.preventDefault(); set(draft.replace(/[^0-9.]/g, "")); setEditing(false); }}>
@@ -97,7 +97,7 @@ export function TreasuryHealth({ owner, payments }: { owner: Address; payments: 
             <div className="mt-2.5 h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={known && revealed ? Math.round(pct) : undefined} aria-valuemin={0} aria-valuemax={100} aria-label="Budget used">
               <div className={cn("h-full rounded-full transition-all", pct >= 90 ? "bg-warning" : "bg-primary")} style={{ width: known && revealed ? `${pct}%` : "35%", opacity: known && revealed ? 1 : 0.35 }} />
             </div>
-            <p className="mt-1.5 text-xs text-muted-foreground">{known && revealed ? `${Math.round(pct)}% of ${usd(budget)} used${pct >= 90 ? ". Close to your budget." : "."}` : "Decrypt to see how much you have used."}</p>
+            <p className="mt-1.5 text-xs text-muted-foreground">{known && revealed ? `${Math.round(pct)}% of ${usd(budget)} used${pct >= 90 ? ". Close to your budget." : "."}` : "Show amounts to see how much you have used."}</p>
           </>
         ) : <p className="mt-1.5 text-xs text-muted-foreground">Set a number to see how this month compares.</p>}
       </div>

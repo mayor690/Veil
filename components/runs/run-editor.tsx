@@ -42,7 +42,7 @@ export function RunEditor({ owner, run, prefill, policies, onClose, onSave }: {
         : parseAmount(l.amount) === null ? "Enter an amount above $0." : "";
   const errors = {
     name: name.trim() ? "" : "Name this run, for example “Monthly salaries”.",
-    policy: policy ? "" : "Choose a policy to pay under.",
+    policy: policy ? "" : "Choose a spending rule to pay under.",
     lines: lines.length === 0 ? "Add at least one payee." : lines.some((l, i) => lineError(l, i)) ? "Fix the highlighted lines." : "",
   };
   const total = lines.reduce((n, l) => n + (Number(l.amount) || 0), 0);
@@ -60,11 +60,11 @@ export function RunEditor({ owner, run, prefill, policies, onClose, onSave }: {
   };
 
   return (
-    <Sheet title={run ? "Edit pay run" : "New pay run"} subtitle="Save who gets paid and how much. You confirm every run." onClose={onClose}
+    <Sheet title={run ? "Edit schedule" : "New schedule"} subtitle="Save who gets paid and how much. You confirm every run." onClose={onClose}
       footer={
         <div className="pb-1">
           <div className="mb-3 flex items-center justify-between text-sm"><span className="text-muted-foreground">Total per run</span><span className="tabular-nums">${total.toLocaleString(undefined, { maximumFractionDigits: 2 })}</span></div>
-          <button type="button" className={button("primary", "w-full py-3")} onClick={submit}>{run ? "Save changes" : "Save pay run"}</button>
+          <button type="button" className={button("primary", "w-full py-3")} onClick={submit}>{run ? "Save changes" : "Save schedule"}</button>
         </div>
       }>
       <div className="space-y-6 pt-2">
@@ -98,7 +98,7 @@ export function RunEditor({ owner, run, prefill, policies, onClose, onSave }: {
         <section>
           <div className="flex items-center justify-between">
             <h3 className="text-sm">Payees</h3>
-            <div className="flex gap-3 text-xs"><button type="button" className="inline-flex items-center gap-1 text-ring hover:underline" onClick={() => setImporting(true)}><FileUp className="size-3.5" />Import</button><button type="button" className="text-ring hover:underline" onClick={addFromPolicy}>Add everyone</button></div>
+            <div className="flex gap-3 text-xs"><button type="button" className="inline-flex items-center gap-1 text-primary hover:underline" onClick={() => setImporting(true)}><FileUp className="size-3.5" />Import</button><button type="button" className="text-primary hover:underline" onClick={addFromPolicy}>Add everyone</button></div>
           </div>
           <ul className="mt-3 space-y-3">
             {lines.map((l, i) => {
@@ -122,7 +122,7 @@ export function RunEditor({ owner, run, prefill, policies, onClose, onSave }: {
                   </div>
                   {mode === CUSTOM && <input className="field mt-2 font-mono text-xs" placeholder="0x…" spellCheck={false} value={l.to} onChange={(e) => setLine(i, { to: e.target.value.trim() as Address })} />}
                   <div className="mt-2"><AmountInput value={l.amount} onChange={(v) => setLine(i, { amount: v })} error={err} /></div>
-                  {isAddress(l.to) && !onPolicy(l.to) && <p className="mt-2 text-xs text-warning">Not on “{policy?.label}” yet. Add them in Policies before running.</p>}
+                  {isAddress(l.to) && !onPolicy(l.to) && <p className="mt-2 text-xs text-warning">Not on “{policy?.label}” yet. Add them in Spending rules before running.</p>}
                 </li>
               );
             })}

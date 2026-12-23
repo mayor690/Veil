@@ -41,7 +41,7 @@ function LiveList({ address, payments, onClose }: { address: Address; payments: 
             <span className="min-w-0 flex-1">
               <span className="block truncate font-medium">Payment #{p.id}</span>
               <span className="mt-0.5 block truncate text-xs text-muted-foreground">
-                To {nameOf(p.recipient)} · Policy #{p.policyId}
+                To {nameOf(p.recipient)} · Spending rule #{p.policyId}
                 {p.submittedAt ? ` · ${formatWhen(p.submittedAt)}` : ""}
               </span>
             </span>
@@ -122,7 +122,7 @@ export function NotificationsBell() {
       {open && (
         <Sheet
           title="Approvals"
-          subtitle="Payments above a policy threshold wait here until you approve or decline."
+          subtitle="Payments above your limit wait here until you approve or decline."
           onClose={() => setOpen(false)}
           footer={
             <div className="pb-1">
@@ -145,7 +145,7 @@ export function NotificationsBell() {
           )}
           {live && address && (
             <p className="mt-4 text-center text-xs text-muted-foreground">
-              Signed in as {shortAddress(address)}. Decrypt amounts in Activity before you decide.
+              Signed in as {shortAddress(address)}. See the amounts in Activity before you decide.
             </p>
           )}
         </Sheet>

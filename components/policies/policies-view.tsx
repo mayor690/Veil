@@ -20,7 +20,7 @@ function DemoPolicies() {
   const [editing, setEditing] = useState<Policy | "new" | null>(null);
   const create = (
     <button onClick={() => setEditing("new")} className={button("primary")}>
-      <Plus className="size-4" />Create policy
+      <Plus className="size-4" />New spending rule
     </button>
   );
   const save = (p: Policy) => {
@@ -29,11 +29,11 @@ function DemoPolicies() {
   };
   return (
     <Page>
-      <PageHeader title="Policies" note="The limits your agent has to stay within.">{items.length > 0 && create}</PageHeader>
+      <PageHeader title="Spending rules" note="Set how much can go out each day and week, and when it needs your OK.">{items.length > 0 && create}</PageHeader>
       {items.length ? (
         <>
         <Card className="mb-6 grid grid-cols-3 divide-x divide-border text-sm">
-          {([["Policies", String(items.length)], ["Active", String(items.filter((p) => p.active).length)],
+          {([["Rules", String(items.length)], ["Active", String(items.filter((p) => p.active).length)],
             ["Weekly capacity", <Veiled key="c" width="5ch">{usd(items.filter((p) => p.active).reduce((n, p) => n + p.weekly, 0))}</Veiled>]] as const).map(([k, v]) => (
             <div key={k} className="px-4 py-3.5 md:px-6"><p className="text-xs text-muted-foreground">{k}</p><p className="mt-1 text-lg tabular-nums md:text-xl">{v}</p></div>
           ))}
@@ -46,7 +46,7 @@ function DemoPolicies() {
         </div>
         </>
       ) : (
-        <EmptyState icon={ShieldCheck} title="Set your agent’s first boundary" note="Choose who it can pay and how much. It can’t spend until a policy allows it.">{create}</EmptyState>
+        <EmptyState icon={ShieldCheck} title="Create your first spending rule" note="Choose who can be paid and how much. Nothing is sent until a rule allows it.">{create}</EmptyState>
       )}
       {editing && <PolicySheet policy={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} onSave={save} />}
     </Page>

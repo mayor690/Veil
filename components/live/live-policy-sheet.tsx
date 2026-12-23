@@ -11,12 +11,12 @@ import { MAX_AMOUNT, NO_THRESHOLD, TOKENS } from "@/lib/veil/config";
 import type { LivePolicy } from "@/lib/veil/reads";
 import { shortAddress } from "@/lib/wallet";
 
-export const CATEGORIES = ["Employees", "Contractors", "Agents", "Other"] as const;
+export const CATEGORIES = ["Employees", "Contractors", "Auto-pay", "Other"] as const;
 
 const TEMPLATES = [
   { id: "salary", name: "Salaries", category: 0, daily: "10000", weekly: "25000", threshold: "5000" },
   { id: "contractors", name: "Contractors", category: 1, daily: "5000", weekly: "15000", threshold: "2500" },
-  { id: "agents", name: "Agent services", category: 2, daily: "500", weekly: "2500", threshold: "250" },
+  { id: "agents", name: "Auto-pay services", category: 2, daily: "500", weekly: "2500", threshold: "250" },
   { id: "custom", name: "Custom", category: 3, daily: "", weekly: "", threshold: "" },
 ] as const;
 
@@ -103,11 +103,11 @@ export function LivePolicySheet({ policy, busy, me, onClose, onSave }: Props) {
 
   const d = toUnits(daily), w = toUnits(weekly), th = approval ? toUnits(threshold) : NO_THRESHOLD;
   const errors = {
-    label: label.trim() && label.trim().length <= 64 ? "" : "Give this policy a name.",
+    label: label.trim() && label.trim().length <= 64 ? "" : "Give this rule a name.",
     daily: d ? "" : "Enter a daily limit above $0.",
     weekly: w && d && w >= d ? "" : "The weekly limit must be at least the daily limit.",
     threshold: !approval || (th && d && th <= d) ? "" : "Set an amount above $0, at or below the daily limit.",
-    recipients: editing || recipients.length > 0 ? "" : "Add at least one recipient.",
+    recipients: editing || recipients.length > 0 ? "" : "Add at least one person.",
   };
   const valid = !Object.values(errors).some(Boolean);
 
@@ -119,19 +119,19 @@ export function LivePolicySheet({ policy, busy, me, onClose, onSave }: Props) {
 
   return (
     <Sheet
-      title={editing ? "Update limits" : "New policy"}
-      subtitle={editing ? "Enter the new limits. Spend so far is kept." : "Pick a starting point. You can change everything."}
+      title={editing ? "Update limits" : "New spending rule"}
+      subtitle={editing ? "Enter the new limits. Spending so far is kept." : "Pick a starting point. You can change everything."}
       onClose={onClose}
       footer={
         <div className="space-y-3 pb-1">
           {valid && d && w && (
             <p className="rounded-xl bg-muted/60 p-3 text-xs leading-relaxed text-muted-foreground">
-              Your agent can pay up to <b className="font-medium text-foreground">{usd(daily)}</b> a day and <b className="font-medium text-foreground">{usd(weekly)}</b> a week
-              {approval && threshold ? <>. Anything above <b className="font-medium text-foreground">{usd(threshold)}</b> waits for your approval.</> : ", with no approval step."}
+              You and your auto-pay wallet can send up to <b className="font-medium text-foreground">{usd(daily)}</b> a day and <b className="font-medium text-foreground">{usd(weekly)}</b> a week
+              {approval && threshold ? <>. Anything above <b className="font-medium text-foreground">{usd(threshold)}</b> waits for your OK.</> : ", with no extra OK needed."}
             </p>
           )}
           <button className={button("primary", "w-full py-3")} disabled={busy} onClick={submit}>
-            {busy ? <Loader2 className="size-4 animate-spin" /> : <Lock className="size-4" />}{busy ? "Encrypting and sending" : editing ? "Encrypt and save" : "Encrypt and create"}
+            {busy ? <Loader2 className="size-4 animate-spin" /> : <Lock className="size-4" />}{busy ? "Saving" : editing ? "Save limits" : "Create rule"}
           </button>
         </div>
       }
@@ -150,7 +150,7 @@ export function LivePolicySheet({ policy, busy, me, onClose, onSave }: Props) {
       )}
 
       <Section title="Name" hint="The name and group are public onchain.">
-        <input className="field" value={label} maxLength={64} onChange={(e) => setLabel(e.target.value)} aria-label="Policy name" />
+        <input className="field" value={label} maxLength={64} onChange={(e) => setLabel(e.target.value)} aria-label="Rule name" />
         {tried && errors.label && <p role="alert" className="mt-2 text-xs text-warning">{errors.label}</p>}
         <div className="mt-3 flex flex-wrap gap-2">
           {CATEGORIES.map((c, i) => (
@@ -160,14 +160,14 @@ export function LivePolicySheet({ policy, busy, me, onClose, onSave }: Props) {
         </div>
       </Section>
 
-      <Section title="Limits" hint="Encrypted in your browser before they leave it. Only your wallet can read them.">
+      <Section title="Limits" hint="Made private in your browser before they leave it. Only you can read them.">
         <div className="space-y-5">
           <AmountInput label="Per day" value={daily} onChange={setDaily} chips={["500", "1000", "5000", "10000"]} error={tried ? errors.daily : ""} />
           <AmountInput label="Per week" value={weekly} onChange={setWeekly} chips={["2500", "5000", "15000", "25000"]} error={tried ? errors.weekly : ""} />
         </div>
       </Section>
 
-      <Section title="Approval">
+      <Section title="Needs your OK">
         <label className="flex min-h-12 cursor-pointer items-center justify-between gap-4 rounded-2xl border border-border px-4 py-3">
           <span className="text-sm">Ask me before large payments</span>
           <button type="button" role="switch" aria-checked={approval} aria-label="Ask me before large payments" onClick={() => setApproval(!approval)}
@@ -175,11 +175,11 @@ export function LivePolicySheet({ policy, busy, me, onClose, onSave }: Props) {
             <span className={cn("block size-6 rounded-full bg-foreground transition-transform", approval && "translate-x-5")} />
           </button>
         </label>
-        {approval && <div className="mt-4"><AmountInput label="Approve payments above" value={threshold} onChange={setThreshold} chips={["250", "1000", "2500", "5000"]} error={tried ? errors.threshold : ""} /></div>}
+        {approval && <div className="mt-4"><AmountInput label="Needs your OK above" value={threshold} onChange={setThreshold} chips={["250", "1000", "2500", "5000"]} error={tried ? errors.threshold : ""} /></div>}
       </Section>
 
       {!editing && (
-        <Section title="Who can be paid" hint="Recipient addresses are public. Their amounts are not.">
+        <Section title="Who can be paid" hint="Wallet addresses are public. Amounts are not.">
           <RecipientsInput value={recipients} onChange={setRecipients} me={me} />
           {tried && errors.recipients && <p role="alert" className="mt-2 text-xs text-warning">{errors.recipients}</p>}
         </Section>

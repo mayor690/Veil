@@ -9,8 +9,8 @@ import { shortAddress } from "@/lib/wallet";
 import { cn } from "@/lib/utils";
 
 /**
- * Searchable recipient control for policy-bound payouts.
- * Resolves @handle, name, or 0x to an address that must be on the policy list.
+ * Searchable recipient control. Resolves a name, @handle or wallet address.
+ * People already on the chosen spending rule are suggested first; anyone else is added to the rule when you send.
  */
 export function RecipientPicker({
   owner,
@@ -28,10 +28,8 @@ export function RecipientPicker({
   const [open, setOpen] = useState(false);
   const [hint, setHint] = useState("");
 
-  const allowedSet = useMemo(() => new Set(allowed.map((a) => a.toLowerCase())), [allowed]);
-
   const suggestions = useMemo(() => {
-    const fromBook = search(q, 12).filter((p) => allowedSet.has(p.address.toLowerCase()));
+    const fromBook = search(q, 12);
     const bookAddrs = new Set(fromBook.map((p) => p.address.toLowerCase()));
     const extras: Payee[] = [];
     for (const a of allowed) {
@@ -47,7 +45,7 @@ export function RecipientPicker({
     const merged = [...fromBook];
     for (const e of filteredExtras) if (!merged.some((m) => m.address.toLowerCase() === e.address.toLowerCase())) merged.push(e);
     return merged.slice(0, 12);
-  }, [q, search, allowed, allowedSet, find]);
+  }, [q, search, allowed, find]);
 
   const pick = (address: Address) => {
     onChange(address);
@@ -64,12 +62,7 @@ export function RecipientPicker({
     }
     if (r.kind === "unknown") {
       onChange("");
-      setHint(`No payee matches “${raw.trim()}”. Add them under Payees, then try again.`);
-      return;
-    }
-    if (!allowedSet.has(r.address.toLowerCase())) {
-      onChange("");
-      setHint(`${r.payee ? nameOf(r.address) : shortAddress(r.address)} is not on this policy. Add the address in Policies first.`);
+      setHint(`No payee matches “${raw.trim()}”. Paste a wallet address, or add them under Payees.`);
       return;
     }
     pick(r.address);
@@ -84,7 +77,7 @@ export function RecipientPicker({
         <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         <input
           className="field pl-10"
-          placeholder="@handle, name, or 0x…"
+          placeholder="Name, @handle, or wallet address"
           value={open || q ? q : selected ? (selectedPayee ? `${selectedPayee.name}${selectedPayee.handle ? ` ${displayHandle(selectedPayee.handle)}` : ""}` : shortAddress(selected)) : ""}
           onChange={(e) => {
             setQ(e.target.value);
@@ -109,9 +102,9 @@ export function RecipientPicker({
           aria-label="Recipient"
         />
         {open && (
-          <ul className="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-2xl border border-border bg-card py-1 shadow-xl">
+          <ul className="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-2xl border border-border bg-card py-1 shadow-[var(--shadow-pop)]">
             {suggestions.length === 0 && (
-              <li className="px-4 py-3 text-sm text-muted-foreground">No matches on this policy.</li>
+              <li className="px-4 py-3 text-sm text-muted-foreground">No matches. Paste a wallet address and press Enter.</li>
             )}
             {suggestions.map((p) => {
               const on = selected?.toLowerCase() === p.address.toLowerCase();
@@ -139,7 +132,7 @@ export function RecipientPicker({
             {q.trim().startsWith("@") && suggestions.length === 0 && (
               <li className="border-t border-border px-4 py-3 text-xs text-muted-foreground">
                 Unknown handle.{" "}
-                <Link href="/payees?new=1" className="text-ring hover:underline">
+                <Link href="/payees?new=1" className="text-primary hover:underline">
                   Add payee
                 </Link>
               </li>
@@ -184,7 +177,7 @@ export function RecipientPicker({
 
       {selected && !hint && (
         <p className="text-xs text-muted-foreground">
-          Paying {nameOf(selected)} · <span className="font-mono">{shortAddress(selected)}</span>
+          Sending to {nameOf(selected)} · <span className="font-mono">{shortAddress(selected)}</span>
         </p>
       )}
     </div>

@@ -32,6 +32,6 @@ export function Mark({ className }: { className?: string }) {
 export const Logo = ({ className, markClassName }: { className?: string; markClassName?: string }) => (
   <span className={cn("inline-flex items-center gap-3 text-xl font-semibold leading-none tracking-[-0.05em]", className)}>
     <Mark className={markClassName} />
-    <span className="bg-gradient-to-b from-white to-[#c4bcf9] bg-clip-text pb-0.5 text-transparent">Veil</span>
+    <span className="pb-0.5 text-foreground">Veil</span>
   </span>
 );

@@ -29,7 +29,7 @@ export function PolicyCard({ p, onEdit, onToggle }: { p: Policy; onEdit: () => v
       <p className="mt-2 text-xs text-muted-foreground"><Veiled width="3ch">{Math.round(used)}%</Veiled> used this week</p>
       <dl className="mt-5 space-y-2 text-sm">
         <div className="flex justify-between"><dt className="text-muted-foreground">Daily limit</dt><dd><Veiled>{usd(p.daily)}</Veiled></dd></div>
-        <div className="flex justify-between"><dt className="text-muted-foreground">Needs approval above</dt>
+        <div className="flex justify-between"><dt className="text-muted-foreground">Needs your OK above</dt>
           <dd>{p.threshold ? <Veiled>{usd(p.threshold)}</Veiled> : "Not set"}</dd></div>
       </dl>
       <div className="mt-6 flex justify-between border-t border-border pt-4">

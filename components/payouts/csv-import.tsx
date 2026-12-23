@@ -10,7 +10,7 @@ import { parsePayoutText } from "@/lib/veil/csv-import";
 
 const EXAMPLE = "@ada, 2500\n@ben, 1800.50\n0x1234…abcd, 900";
 
-/** Paste or upload payout rows. Only rows that match a payee already allowed on the policy can be added. */
+/** Paste or upload payment rows. Only rows that match a payee already allowed on the policy can be added. */
 export function CsvImport({ owner, allowed, onAdd, onClose }: {
   owner: Address; allowed: Address[]; onAdd: (rows: { to: Address; amount: string }[]) => void; onClose: () => void;
 }) {
@@ -18,13 +18,13 @@ export function CsvImport({ owner, allowed, onAdd, onClose }: {
   const [text, setText] = useState("");
   const allowedSet = useMemo(() => new Set(allowed.map((a) => a.toLowerCase())), [allowed]);
   const rows = useMemo(
-    () => parsePayoutText(text, resolve).map((r) => (r.to && !r.error && !allowedSet.has(r.to.toLowerCase()) ? { ...r, error: "Not on this policy. Add them in Policies first." } : r)),
+    () => parsePayoutText(text, resolve).map((r) => (r.to && !r.error && !allowedSet.has(r.to.toLowerCase()) ? { ...r, error: "Not on this spending rule. Add them in Spending rules first." } : r)),
     [text, resolve, allowedSet],
   );
   const good = rows.filter((r) => !r.error && r.to && r.amount);
 
   return (
-    <Sheet title="Import payouts" subtitle="One payee and amount per row. Paste from a spreadsheet or upload a CSV." onClose={onClose}
+    <Sheet title="Import payments" subtitle="One payee and amount per row. Paste from a spreadsheet or upload a CSV." onClose={onClose}
       footer={
         <button type="button" className={button("primary", "w-full py-3")} disabled={good.length === 0}
           onClick={() => { onAdd(good.map((r) => ({ to: r.to!, amount: r.amount! }))); onClose(); }}>

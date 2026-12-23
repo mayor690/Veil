@@ -1,227 +1,208 @@
 "use client";
 import { useState } from "react";
 import { Check, Loader2 } from "lucide-react";
-import { formatUnits, parseUnits, type Address } from "viem";
-import { RevealButton, Secret } from "@/components/live/secret";
+import { parseUnits, type Address } from "viem";
+import { money } from "@/components/live/secret";
 import { AmountInput } from "@/components/ui/amount-input";
 import { button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import * as act from "@/lib/veil/actions";
 import { TOKENS } from "@/lib/veil/config";
-import { useRevealed } from "@/lib/veil/revealed";
+import { requestReveal, useRevealed, useRevealStatus } from "@/lib/veil/revealed";
 import { useTokenState } from "@/lib/veil/token-state";
 import type { usePayroll } from "@/lib/veil/use-live";
 import { isUnset } from "@/lib/veil/zama";
+import { useStage } from "@/lib/veil/stage";
+import { COPY } from "@/lib/copy";
 import { cn } from "@/lib/utils";
 
 type Run = ReturnType<typeof usePayroll>["run"];
+type Step = act.AddMoneyStep | "done" | null;
 
-function Step({
-  n,
-  title,
-  done,
-  children,
-}: {
-  n: number;
-  title: string;
-  done: boolean;
-  children?: React.ReactNode;
-}) {
+const toUnits = (v: string): bigint | undefined => {
+  try {
+    return v ? parseUnits(v, TOKENS.decimals) : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+function Progress({ items }: { items: { label: string; state: "todo" | "active" | "done" }[] }) {
   return (
-    <li className={cn("rounded-2xl border border-border p-4 transition", done && "border-success/25")}>
-      <div className="flex items-center gap-3">
-        <span
-          className={cn(
-            "grid size-7 shrink-0 place-items-center rounded-full text-xs",
-            done ? "bg-success/15 text-success" : "bg-primary/15 text-primary",
-          )}
-        >
-          {done ? <Check className="size-3.5" /> : n}
-        </span>
-        <h3 className="text-sm font-medium">{title}</h3>
-      </div>
-      {children && <div className="mt-3 pl-10 text-sm text-muted-foreground">{children}</div>}
-    </li>
+    <ol className="mt-5 space-y-2.5" aria-label="Progress">
+      {items.map((it) => (
+        <li key={it.label} className="flex items-center gap-3 text-sm">
+          <span
+            className={cn(
+              "grid size-6 shrink-0 place-items-center rounded-full text-xs",
+              it.state === "done" && "bg-success/15 text-success",
+              it.state === "active" && "bg-primary/15 text-primary",
+              it.state === "todo" && "bg-muted text-muted-foreground",
+            )}
+          >
+            {it.state === "done" ? <Check className="size-3.5" /> : it.state === "active" ? <Loader2 className="size-3.5 animate-spin" /> : <span className="size-1.5 rounded-full bg-current" />}
+          </span>
+          <span className={it.state === "todo" ? "text-muted-foreground" : ""}>{it.label}</span>
+        </li>
+      ))}
+    </ol>
   );
 }
 
-/** Fund actions stay available so you can mint, shield, and unshield more than once. */
-export function FundSheet({ address, run, busy, onClose }: { address: Address; run: Run; busy: string; onClose: () => void }) {
-  const { state: t, shielded } = useTokenState(address);
-  const clear = useRevealed();
-  const [amount, setAmount] = useState("500");
-  const [unshieldAmount, setUnshieldAmount] = useState("100");
+/** One flow to put money into your private balance. Steps that are already done are skipped. */
+export function AddMoneySheet({ address, run, busy, onClose }: { address: Address; run: Run; busy: string; onClose: () => void }) {
+  const { state: t } = useTokenState(address);
+  const stage = useStage();
+  const [amount, setAmount] = useState("100");
+  const [step, setStep] = useState<Step>(null);
+  const [added, setAdded] = useState<bigint>();
 
-  let units: bigint | undefined;
-  try {
-    units = amount ? parseUnits(amount, TOKENS.decimals) : undefined;
-  } catch {
-    units = undefined;
-  }
+  const units = toUnits(amount);
+  const valid = !!units && units > 0n;
+  const needsMint = !!t && valid && t.usdc < units;
+  const needsAllow = !!t && !t.operator;
+  const working = busy === "add";
 
-  let unshieldUnits: bigint | undefined;
-  try {
-    unshieldUnits = unshieldAmount ? parseUnits(unshieldAmount, TOKENS.decimals) : undefined;
-  } catch {
-    unshieldUnits = undefined;
-  }
+  const steps = [
+    ...(needsMint || step === "mint" ? [{ id: "mint" as const, label: "Get test money" }] : []),
+    { id: "move" as const, label: "Move it to your private balance" },
+    ...(needsAllow || step === "allow" ? [{ id: "allow" as const, label: "Let Veil send payments for you" }] : []),
+  ];
+  const order = ["mint", "move", "allow", "done"] as const;
+  const items = steps.map((s) => {
+    const at = step ? order.indexOf(step) : -1;
+    const me = order.indexOf(s.id);
+    return { label: s.label, state: (step === "done" || at > me ? "done" : at === me ? "active" : "todo") as "todo" | "active" | "done" };
+  });
 
-  const usdc = t ? Number(formatUnits(t.usdc, TOKENS.decimals)) : 0;
-  const hasUsdc = usdc > 0;
-  const authorized = !!t?.operator;
-  const enough = !!units && units > 0n && !!t && units <= t.usdc;
-  const ready = hasUsdc && shielded && authorized;
-
-  const cusdcHandle = t?.cusdcHandle;
-  const hasConfidential = !!cusdcHandle && !isUnset(cusdcHandle);
-  const revealedBalance = cusdcHandle ? clear[cusdcHandle] : undefined;
-  const unshieldOk =
-    !!unshieldUnits &&
-    unshieldUnits > 0n &&
-    hasConfidential &&
-    (revealedBalance === undefined || unshieldUnits <= revealedBalance);
+  const submit = async () => {
+    if (!units || !valid) return;
+    setStep(null);
+    const ok = await run("add", () => act.addMoney(address, units, (s) => setStep(s)), "Money added to your private balance");
+    if (ok) setAdded(units);
+    else setStep(null);
+  };
 
   return (
     <Sheet
-      title="Add funds"
-      subtitle="Test tokens on BNB Chain Testnet. No real value."
+      title={COPY.addMoney}
+      subtitle={COPY.testnet}
       onClose={onClose}
       footer={
-        <div className="pb-1">
-          <button type="button" className={button(ready ? "primary" : "secondary", "w-full py-3")} onClick={onClose}>
-            {ready ? "You're ready to pay" : "Close"}
+        added ? (
+          <button type="button" className={button("primary", "w-full py-3")} onClick={onClose}>Done</button>
+        ) : (
+          <button type="button" className={button("primary", "w-full py-3")} disabled={!!busy || !valid || !t} onClick={submit}>
+            {working && <Loader2 className="size-4 animate-spin" />}
+            {working ? stage?.label ?? "Working" : valid ? `Add ${money(units!)}` : COPY.addMoney}
           </button>
-        </div>
+        )
       }
     >
-      <ol className="space-y-3">
-        <Step n={1} title="Get test USDC" done={hasUsdc}>
-          <p>Mint free test USDC anytime. You can do this more than once.</p>
-          <button
-            type="button"
-            className={button("primary", "mt-3")}
+      {added ? (
+        <div className="py-6 text-center">
+          <span className="mx-auto grid size-14 place-items-center rounded-full bg-success/15 text-success"><Check className="size-7" /></span>
+          <p className="mt-4 text-lg font-medium">{money(added)} added</p>
+          <p className="mt-1 text-sm text-muted-foreground">It is in your private balance and ready to send.</p>
+        </div>
+      ) : (
+        <>
+          <AmountInput
+            value={amount}
+            onChange={setAmount}
+            chips={["100", "500", "1000"]}
+            hint={t ? `${money(t.usdc)} of public balance is used first. Anything extra is topped up with test money.` : undefined}
             disabled={!!busy}
-            onClick={() =>
-              run("mint", () => act.mintTestUsdc(address, parseUnits("1000", TOKENS.decimals)), "1,000 test USDC minted")
-            }
-          >
-            {busy === "mint" && <Loader2 className="size-4 animate-spin" />}
-            Mint 1,000 USDC
+            size="lg"
+            autoFocus
+          />
+          <Progress items={items} />
+          <p className="mt-5 text-xs text-muted-foreground">
+            Your wallet asks you to confirm each step. Only you can see your private balance.
+          </p>
+        </>
+      )}
+    </Sheet>
+  );
+}
+
+/** Move money from your private balance back to your public wallet balance. */
+export function WithdrawSheet({ address, run, busy, onClose }: { address: Address; run: Run; busy: string; onClose: () => void }) {
+  const { state: t } = useTokenState(address);
+  const clear = useRevealed();
+  const status = useRevealStatus();
+  const stage = useStage();
+  const [amount, setAmount] = useState("");
+  const [done, setDone] = useState<bigint>();
+
+  const handle = t?.cusdcHandle;
+  const hasPrivate = !!handle && !isUnset(handle);
+  const balance = handle ? clear[handle] : undefined;
+  const units = toUnits(amount);
+  const valid = !!units && units > 0n && hasPrivate && (balance === undefined || units <= balance);
+  const over = balance !== undefined && !!units && units > balance;
+  const working = busy === "withdraw";
+
+  const submit = async () => {
+    if (!units) return;
+    const ok = await run("withdraw", () => act.unshield(address, units), "Money moved to your public balance");
+    if (ok) setDone(units);
+  };
+
+  return (
+    <Sheet
+      title={COPY.withdraw}
+      subtitle="Move money from your private balance to your public wallet balance."
+      onClose={onClose}
+      footer={
+        done ? (
+          <button type="button" className={button("primary", "w-full py-3")} onClick={onClose}>Done</button>
+        ) : (
+          <button type="button" className={button("primary", "w-full py-3")} disabled={!!busy || !valid} onClick={submit}>
+            {working && <Loader2 className="size-4 animate-spin" />}
+            {working ? stage?.label ?? "Working" : valid ? `Withdraw ${money(units!)}` : COPY.withdraw}
           </button>
-        </Step>
-
-        <Step n={2} title="Shield into confidential USDC" done={shielded}>
-          <p>
-            Shielding turns public USDC into cUSDC. You hold{" "}
-            <span className="text-foreground">{usdc.toLocaleString()}</span> public USDC
-            {shielded ? ". Confidential balance is set." : "."}
-          </p>
-          {hasUsdc ? (
-            <>
-              <div className="mt-3">
-                <AmountInput
-                  value={amount}
-                  onChange={setAmount}
-                  chips={["100", "500", "1000"]}
-                  error={units && t && !enough ? "More than your public balance." : ""}
-                />
-              </div>
-              <button
-                type="button"
-                className={button("primary", "mt-4")}
-                disabled={!!busy || !enough}
-                onClick={() => run("shield", () => act.shield(address, units!), "Shielded into cUSDC")}
-              >
-                {busy === "shield" && <Loader2 className="size-4 animate-spin" />}
-                {busy === "shield" ? "Shielding" : "Shield"}
+        )
+      }
+    >
+      {done ? (
+        <div className="py-6 text-center">
+          <span className="mx-auto grid size-14 place-items-center rounded-full bg-success/15 text-success"><Check className="size-7" /></span>
+          <p className="mt-4 text-lg font-medium">{money(done)} withdrawn</p>
+          <p className="mt-1 text-sm text-muted-foreground">It is now in your public balance.</p>
+        </div>
+      ) : !hasPrivate ? (
+        <p className="py-6 text-sm text-muted-foreground">Your private balance is empty. Add money first.</p>
+      ) : (
+        <>
+          <p className="text-sm text-muted-foreground">
+            {COPY.privateBalance}:{" "}
+            {balance !== undefined ? (
+              <span className="text-foreground tabular-nums">{money(balance)}</span>
+            ) : status === "working" ? (
+              "checking"
+            ) : (
+              <button type="button" className="text-primary underline" onClick={() => void requestReveal(address, [{ handle: handle!, contract: TOKENS.cusdc }])}>
+                {COPY.showAmount}
               </button>
-            </>
-          ) : (
-            <p className="mt-2 text-xs">Mint test USDC first, then shield any amount you hold.</p>
-          )}
-        </Step>
-
-        <Step n={3} title="Let Veil pay from your balance" done={authorized}>
-          <p>
-            Veil never holds your funds. Authorize it for 30 days so payouts can move cUSDC from you to recipients.
+            )}
           </p>
-          {authorized ? (
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              <span className="text-xs text-success">Authorized</span>
-              <button
-                type="button"
-                className={button("secondary", "px-3 py-1.5")}
-                disabled={!!busy}
-                onClick={() => run("revoke", () => act.revokePayroll(address), "Authorization removed")}
-              >
-                {busy === "revoke" && <Loader2 className="size-4 animate-spin" />}
-                Revoke
-              </button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              className={button("primary", "mt-3")}
+          <div className="mt-3">
+            <AmountInput
+              value={amount}
+              onChange={setAmount}
+              chips={["100", "500", "1000"]}
+              error={over ? "That is more than your private balance." : ""}
               disabled={!!busy}
-              onClick={() => run("auth", () => act.authorizePayroll(address, 30), "Veil authorized for 30 days")}
-            >
-              {busy === "auth" && <Loader2 className="size-4 animate-spin" />}
-              Authorize Veil
-            </button>
-          )}
-        </Step>
-
-        <Step n={4} title="Unshield to public USDC" done={false}>
-          <p>
-            Convert cUSDC back to Mock USDC. Unwrap, wait for public decryption, then finalize. All via the Zama SDK.
+              size="lg"
+              autoFocus
+            />
+          </div>
+          <p className="mt-5 text-xs text-muted-foreground">
+            Your wallet may ask you to confirm twice. Your balance updates when it finishes.
           </p>
-          {hasConfidential ? (
-            <>
-              <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-                <span>
-                  Confidential balance:{" "}
-                  {revealedBalance !== undefined ? <Secret handle={cusdcHandle!} width="6ch" /> : <span className="text-muted-foreground">encrypted</span>}
-                </span>
-                <RevealButton
-                  user={address}
-                  contract={TOKENS.cusdc}
-                  handles={[cusdcHandle!]}
-                  label="Decrypt balance"
-                  className={button("ghost", "px-2 py-1")}
-                />
-              </div>
-              <div className="mt-3">
-                <AmountInput
-                  value={unshieldAmount}
-                  onChange={setUnshieldAmount}
-                  chips={["100", "500", "1000"]}
-                  error={
-                    revealedBalance !== undefined && unshieldUnits && unshieldUnits > revealedBalance
-                      ? "More than your confidential balance."
-                      : ""
-                  }
-                />
-              </div>
-              <button
-                type="button"
-                className={button("primary", "mt-4")}
-                disabled={!!busy || !unshieldOk}
-                onClick={() =>
-                  run("unshield", () => act.unshield(address, unshieldUnits!), "Unshielded to public USDC")
-                }
-              >
-                {busy === "unshield" && <Loader2 className="size-4 animate-spin" />}
-                {busy === "unshield" ? "Unshielding" : "Unshield"}
-              </button>
-              <p className="mt-2 text-xs text-muted-foreground">
-                Two wallet confirmations may appear (unwrap, then finalize). Balances refresh when it finishes.
-              </p>
-            </>
-          ) : (
-            <p className="mt-2 text-xs">Shield some USDC first, then you can unshield it back.</p>
-          )}
-        </Step>
-      </ol>
+        </>
+      )}
     </Sheet>
   );
 }

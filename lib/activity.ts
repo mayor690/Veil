@@ -18,7 +18,7 @@ export const events: Event[] = [
   pay("a2", "Today", "13:05", "Contractor invoices", "Northbeam Studio", 14800, true),
   change("a3", "Today", "09:12", "Contractor invoices", "Approval threshold lowered", 15000, 10000),
   pay("a4", "Yesterday", "17:30", "Infrastructure", "RPC provider", 1190),
-  pay("a5", "Yesterday", "11:02", "Agent services", "Indexer agent", 42),
+  pay("a5", "Yesterday", "11:02", "Auto-pay services", "Indexer service", 42),
   change("a6", "Earlier", "Dec 12", "Core team salaries", "Weekly limit raised", 80000, 90000),
 ];
 

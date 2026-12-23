@@ -53,13 +53,13 @@ export const usdcAbi = parseAbi([
 
 /** Plain-English messages for the contract's custom errors. */
 export const ERROR_COPY: Record<string, string> = {
-  NotAuthorized: "Only the owner or an approved agent can do that.",
+  NotAuthorized: "Only you or an approved auto-pay wallet can do that.",
   OwnerPaused: "Payments are paused. Resume them first.",
-  UnknownPolicy: "That policy doesn't exist.",
+  UnknownPolicy: "That spending rule doesn't exist.",
   UnknownPayment: "That payment doesn't exist.",
-  PolicyInactive: "That policy is paused.",
-  RecipientNotAllowed: "That address isn't on the policy's recipient list.",
-  NotOperator: "Authorize Veil to move your confidential USDC first.",
+  PolicyInactive: "That spending rule is paused.",
+  RecipientNotAllowed: "That person isn't on this spending rule's list.",
+  NotOperator: "Add money first so Veil can send payments for you.",
   AlreadyResolved: "You already decided on this payment.",
-  InvalidArgument: "Check the policy details and try again.",
+  InvalidArgument: "Check the details and try again.",
 };

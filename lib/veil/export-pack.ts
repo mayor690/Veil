@@ -172,7 +172,7 @@ Schedule note from the app: **${scheduleNote}** (documentation only; your cron d
 
 1. **Create an agent wallet** (fresh key). Fund it with test BNB for gas on BNB Chain Testnet.
 2. **Approve the agent in Veil**  
-   Open [Payouts → Agent](https://agentic-veil.vercel.app/payouts), paste the agent address, and approve (\`setAgent\`). The owner wallet signs this once.
+   Open [Auto-pay](https://agentic-veil.vercel.app/runs), paste the agent address under "Auto-pay wallet", and allow it (\`setAgent\`). The owner wallet signs this once.
 3. **Copy env**  
    Copy \`.env.example\` to \`.env\` (or Vercel project env). Set:
    - \`AGENT_PRIVATE_KEY\` — the agent key only (never the owner key)
@@ -282,7 +282,7 @@ async function main() {
     publicClient.readContract({ address: payroll, abi: payrollAbi, functionName: "isAgent", args: [owner, agent] }),
   ]);
   if (paused) throw new Error("Owner has paused payouts");
-  if (!isAgent) throw new Error("Agent not approved. Owner must setAgent in Veil Payouts.");
+  if (!isAgent) throw new Error("Agent not approved. The owner must allow it under Auto-pay in the Veil app.");
 
   const [{ ZamaSDK }, { createConfig }, { web }, { bscTestnet: chain }] = await Promise.all([
     import("@zama-fhe/sdk"),

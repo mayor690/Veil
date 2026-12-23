@@ -12,7 +12,7 @@ export type PayRequest = { to: Address; amount?: string; memo?: string };
 const MAX_MEMO = 80;
 const clean = (s: string) => s.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, MAX_MEMO);
 
-/** A link that opens Payouts with the payee and amount filled in. It carries only public details. */
+/** A link that opens Send with the payee and amount filled in. It carries only public details. */
 export function buildRequestLink(r: PayRequest): string {
   const q = new URLSearchParams({ to: r.to });
   if (r.amount) q.set("amount", r.amount);

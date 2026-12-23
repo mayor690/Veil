@@ -29,7 +29,7 @@ export function ProofDialog({ event, onClose }: { event: Event; onClose: () => v
 
   return (
     <dialog ref={ref} onClose={onClose} aria-labelledby="proof-title"
-      className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-border bg-card p-6 text-foreground backdrop:bg-black/60 backdrop:backdrop-blur-sm">
+      className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-border bg-card p-6 text-foreground backdrop:bg-[var(--scrim)] backdrop:backdrop-blur-sm">
       <h2 id="proof-title" className="text-lg font-medium">{status === "done" ? "Your demo proof" : "Choose what to disclose"}</h2>
       <p className="mt-1 text-sm text-muted-foreground">
         {status === "done" ? "A sample only. It can’t be verified onchain yet." : "Anything you leave unchecked stays private."}

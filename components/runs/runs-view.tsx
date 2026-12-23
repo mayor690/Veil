@@ -43,14 +43,14 @@ function RunCard({
       downloadAutomationPack(run, owner);
       notify({
         tone: "success",
-        title: "Automation pack downloaded",
-        body: "You run this with your agent wallet. Veil does not hold your keys.",
+        title: "Auto-pay pack downloaded",
+        body: "You run this with your auto-pay wallet. Veil does not hold your keys.",
       });
     } catch (e) {
       notify({
         tone: "error",
         title: "Could not export",
-        body: e instanceof Error ? e.message : "Check the run has a policy, recipients, and amounts.",
+        body: e instanceof Error ? e.message : "Check the schedule has a spending rule, people, and amounts.",
       });
     }
   }
@@ -86,20 +86,20 @@ function RunCard({
           className={button("secondary", "flex-1")}
           onClick={exportPack}
           disabled={!!exportBlock}
-          title={exportBlock ?? "Download files to run this pay run on your own cron"}
+          title={exportBlock ?? "Download files to run this schedule on your own server"}
         >
           <Download className="size-4" />
           Export
         </button>
-        <button type="button" aria-label="Edit run" className={button("ghost", "px-3")} onClick={onEdit}>
+        <button type="button" aria-label="Edit schedule" className={button("ghost", "px-3")} onClick={onEdit}>
           <Pencil className="size-4" />
         </button>
-        <button type="button" aria-label="Delete run" className={button("ghost", "px-3")} onClick={onDelete}>
+        <button type="button" aria-label="Delete schedule" className={button("ghost", "px-3")} onClick={onDelete}>
           <Trash2 className="size-4" />
         </button>
       </div>
       <p className="mt-3 text-xs text-muted-foreground">
-        Export packs your pay run for your own server. You run it with your agent wallet. Veil does not hold your keys.
+        Export a pack to run this on your own schedule. It uses your auto-pay wallet. Veil does not hold your keys.
       </p>
       {run.lastRun && (
         <p className="mt-1 text-xs text-muted-foreground">
@@ -119,7 +119,7 @@ export function RunsPanel({ embedded = false }: { embedded?: boolean }) {
     if (new URLSearchParams(window.location.search).has("new")) setEditing("new");
   }, []);
   const [running, setRunning] = useState<PayRun | null>(null);
-  // Assistant deep-link: /payouts?tab=runs&run=<id>
+  // Assistant deep-link: /runs?run=<id>
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get("run");
     if (!id || !runs.length) return;
@@ -133,7 +133,7 @@ export function RunsPanel({ embedded = false }: { embedded?: boolean }) {
   const create = (
     <button type="button" className={button("primary")} onClick={() => setEditing("new")} disabled={!policies.some((p) => p.active)}>
       <Plus className="size-4" />
-      New run
+      New schedule
     </button>
   );
   return (
@@ -141,27 +141,27 @@ export function RunsPanel({ embedded = false }: { embedded?: boolean }) {
       {embedded ? (
         runs.length > 0 && (
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm text-muted-foreground">Save a payroll once, then run it in a few taps. Policy limits still apply.</p>
+            <p className="text-sm text-muted-foreground">Save a payment schedule once, then run it in a few taps. Your spending rule limits still apply.</p>
             {create}
           </div>
         )
       ) : (
-        <PageHeader title="Pay runs" note="Save a payroll once, then run it here or export it to your own cron. Policy limits still apply.">
+        <PageHeader title="Auto-pay" note="Schedule payments once, then run them in a tap or let your auto-pay wallet send them. Your spending rule limits still apply.">
           {runs.length > 0 && create}
         </PageHeader>
       )}
 
       {!policies.some((p) => p.active) && (
-        <p className="mb-6 rounded-2xl border border-border bg-card/50 px-4 py-3 text-sm text-muted-foreground">
-          Create an active policy first. Pay runs spend under a policy.
+        <p className="mb-6 rounded-2xl bg-muted px-4 py-3 text-sm text-muted-foreground">
+          Create a spending rule first. Scheduled payments follow its limits.
         </p>
       )}
 
       {sorted.length === 0 ? (
         <EmptyState
           icon={CalendarClock}
-          title="Run payroll in one tap"
-          note="Add your team once with amounts and a schedule. Run now in the app, or export a pack for your own Vercel cron. Veil never holds your keys."
+          title="Pay your team in one tap"
+          note="Add your people once with amounts and a schedule. Run it in the app, or export a pack to run on your own schedule. Veil never holds your keys."
         >
           {create}
         </EmptyState>
@@ -181,14 +181,14 @@ export function RunsPanel({ embedded = false }: { embedded?: boolean }) {
       )}
 
       {!embedded && <details
-        className="group mt-8 rounded-2xl border border-border bg-card/40 open:bg-card"
+        className="group mt-8 rounded-3xl border border-border bg-card shadow-[var(--shadow-soft)]"
         open={agentOpen}
         onToggle={(e) => setAgentOpen((e.target as HTMLDetailsElement).open)}
       >
         <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-5 marker:hidden">
-          <span className="text-sm font-medium">Agent access</span>
+          <span className="text-sm font-medium">Auto-pay wallet</span>
           <span className="flex items-center gap-2 text-xs text-muted-foreground">
-            <span className="group-open:hidden">Approve agent · export cron</span>
+            <span className="group-open:hidden">Advanced</span>
             <ChevronDown className={cn("size-4 transition group-open:rotate-180")} />
           </span>
         </summary>
@@ -223,9 +223,9 @@ export function RunsPanel({ embedded = false }: { embedded?: boolean }) {
         />
       )}
       {confirmDelete && (
-        <dialog open className="fixed inset-0 z-50 m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl border border-border bg-card p-6 text-foreground shadow-2xl">
+        <dialog open className="fixed inset-0 z-50 m-auto w-[calc(100%-2rem)] max-w-sm rounded-3xl border border-border bg-card p-6 text-foreground shadow-[var(--shadow-pop)]">
           <h2 className="text-lg font-medium">Delete “{confirmDelete.name}”?</h2>
-          <p className="mt-2 text-sm text-muted-foreground">This removes the saved run from this browser. Payments already sent are not affected.</p>
+          <p className="mt-2 text-sm text-muted-foreground">This removes the saved schedule from this browser. Payments already sent are not affected.</p>
           <div className="mt-6 flex justify-end gap-2">
             <button type="button" className={button("secondary")} onClick={() => setConfirmDelete(null)}>
               Cancel
@@ -252,7 +252,7 @@ export function RunsView() {
   if (!ready)
     return (
       <Page>
-        <div className="h-48 animate-pulse rounded-2xl bg-card" role="status" aria-label="Loading" />
+        <div className="h-48 animate-pulse rounded-3xl bg-card" role="status" aria-label="Loading" />
       </Page>
     );
   return (
@@ -261,11 +261,11 @@ export function RunsView() {
         <RunsPanel />
       ) : (
         <>
-          <PageHeader title="Pay runs" note="Save a payroll once, then run it in a few taps." />
+          <PageHeader title="Auto-pay" note="Save a payment schedule once, then run it in a few taps." />
           <EmptyState
             icon={CalendarClock}
-            title="Connect to schedule payroll"
-            note="Pay runs use your onchain policies. Connect a wallet on BNB Chain Testnet to create one."
+            title="Connect to schedule payments"
+            note="Auto-pay uses your spending rules. Connect a wallet on BNB Chain Testnet to set one up."
           />
         </>
       )}

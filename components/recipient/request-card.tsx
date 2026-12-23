@@ -8,7 +8,7 @@ import { Card } from "@/components/ui/card";
 import { buildRequestLink } from "@/lib/share";
 import { notify } from "@/lib/toast";
 
-/** Ask to be paid: makes a link that opens the payer's Payouts screen with your address and amount filled in. */
+/** Ask to be paid: makes a link that opens the payer's Send screen with your address and amount filled in. */
 export function RequestCard({ address }: { address: Address }) {
   const [amount, setAmount] = useState("");
   const [memo, setMemo] = useState("");
@@ -26,7 +26,7 @@ export function RequestCard({ address }: { address: Address }) {
         <span className="grid size-10 place-items-center rounded-xl bg-primary/10 text-primary"><Link2 className="size-5" /></span>
         <div>
           <h2 className="font-medium">Request a payment</h2>
-          <p className="text-xs text-muted-foreground">Send this link to whoever pays you. It opens their payout screen, filled in.</p>
+          <p className="text-xs text-muted-foreground">Send this link to whoever pays you. It opens their Send screen, filled in.</p>
         </div>
       </div>
       <div className="mt-5 space-y-4">
@@ -42,7 +42,7 @@ export function RequestCard({ address }: { address: Address }) {
           <button type="button" className={button("primary", "flex-1")} onClick={copy}><Copy className="size-4" />Copy link</button>
           {canShare && <button type="button" className={button("secondary", "flex-1")} onClick={() => navigator.share({ title: "Payment request", text: memo || "Pay me with Veil", url: link }).catch(() => {})}><Share2 className="size-4" />Share</button>}
         </div>
-        <p className="text-xs text-muted-foreground">The link holds only your public address, the amount and the note. The payer can pay you only if you are on one of their policies.</p>
+        <p className="text-xs text-muted-foreground">The link holds only your public address, the amount and the note. Others can see who was paid, never the amount you receive.</p>
       </div>
     </Card>
   );

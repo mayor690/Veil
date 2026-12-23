@@ -18,10 +18,10 @@ export function friendlyError(e: unknown): string {
   }
   const msg = e instanceof Error ? e.message : String(e);
   if (/user rejected|denied/i.test(msg)) return "Request declined in your wallet.";
-  if (/InsufficientConfidentialBalance/i.test(msg)) return "Not enough confidential USDC for that amount.";
-  if (/UnshieldAlreadyFinalized/i.test(msg)) return "That unshield already completed. Refresh balances.";
+  if (/InsufficientConfidentialBalance/i.test(msg)) return "Not enough in your private balance for that amount.";
+  if (/UnshieldAlreadyFinalized/i.test(msg)) return "That withdrawal already completed. Refresh to see your balance.";
   if (/createWrappedToken|unshield is not a function|is not a function/i.test(msg)) {
-    return "Unshield is not available in this SDK build. Try again after updating @zama-fhe/sdk.";
+    return "Withdrawing is not available right now. Please try again later.";
   }
   return msg;
 }
@@ -74,12 +74,12 @@ export async function unshield(account: Address, amount: bigint): Promise<Tx> {
   const sdk = await getSdk(account);
   const create = (sdk as { createWrappedToken?: (addr: string) => { unshield: (n: bigint, opts?: object) => Promise<{ txHash?: string; hash?: string }> } }).createWrappedToken;
   if (typeof create !== "function") {
-    throw new Error("Unshield is not available in this SDK build. Try again after updating @zama-fhe/sdk.");
+    throw new Error("Withdrawing is not available right now. Please try again later.");
   }
 
   const wrapped = create.call(sdk, TOKENS.cusdc);
   if (typeof wrapped?.unshield !== "function") {
-    throw new Error("Unshield is not available on this token wrapper.");
+    throw new Error("Withdrawing is not available right now. Please try again later.");
   }
 
   setStage("unwrapping");
@@ -90,14 +90,43 @@ export async function unshield(account: Address, amount: bigint): Promise<Tx> {
       onFinalizeSubmitted: () => setStage("confirming"),
     });
     const hash = (result.txHash ?? result.hash) as `0x${string}` | undefined;
-    if (!hash?.startsWith("0x")) throw new Error("Unshield finished without a transaction hash.");
+    if (!hash?.startsWith("0x")) throw new Error("The withdrawal finished without a confirmation. Refresh to see your balance.");
     return { hash };
   } finally {
     setStage(null);
   }
 }
 
-/** Let VeilPayroll move confidential USDC from the owner's balance, for `days` days. */
+export type AddMoneyStep = "mint" | "move" | "allow";
+
+/**
+ * Put `amount` into the private balance in one flow: get test money if the public balance is short,
+ * move it to private, and let Veil send payments from it if that is not already allowed.
+ * Steps that are already done are skipped. Each transaction still asks the wallet to confirm.
+ */
+export async function addMoney(account: Address, amount: bigint, onStep?: (s: AddMoneyStep | "done") => void): Promise<Tx> {
+  if (amount <= 0n) throw new Error("Enter an amount above $0.");
+  const [balance, allowed] = await Promise.all([
+    publicClient.readContract({ address: TOKENS.usdc, abi: usdcAbi, functionName: "balanceOf", args: [account] }),
+    PAYROLL_ADDRESS
+      ? publicClient.readContract({ address: TOKENS.cusdc, abi: cusdcAbi, functionName: "isOperator", args: [account, PAYROLL_ADDRESS] })
+      : Promise.resolve(true),
+  ]);
+  if (balance < amount) {
+    onStep?.("mint");
+    await mintTestUsdc(account, amount - balance);
+  }
+  onStep?.("move");
+  let last = await shield(account, amount);
+  if (!allowed) {
+    onStep?.("allow");
+    last = await authorizePayroll(account, 30);
+  }
+  onStep?.("done");
+  return last;
+}
+
+/** Let Veil send payments from the private balance, for `days` days. */
 export function authorizePayroll(account: Address, days = 30): Promise<Tx> {
   const until = Math.floor(Date.now() / 1000) + days * 86_400;
   return send(account, { address: TOKENS.cusdc, abi: cusdcAbi, functionName: "setOperator", args: [payroll(), until] });
@@ -158,11 +187,11 @@ export const declinePayment = (account: Address, id: number) =>
 // --------------------------------------------------- selective disclosure
 
 export function grantPaymentAudit(account: Address, id: number, auditor: string): Promise<Tx> {
-  if (!isAddress(auditor)) throw new Error("Enter a valid auditor address.");
+  if (!isAddress(auditor)) throw new Error("Enter a valid wallet address to share with.");
   return send(account, { address: payroll(), abi: payrollAbi, functionName: "grantPaymentAudit", args: [BigInt(id), auditor] });
 }
 
 export function grantPolicyAudit(account: Address, id: number, auditor: string): Promise<Tx> {
-  if (!isAddress(auditor)) throw new Error("Enter a valid auditor address.");
+  if (!isAddress(auditor)) throw new Error("Enter a valid wallet address to share with.");
   return send(account, { address: payroll(), abi: payrollAbi, functionName: "grantPolicyAudit", args: [BigInt(id), auditor] });
 }

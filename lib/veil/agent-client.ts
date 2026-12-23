@@ -42,10 +42,10 @@ export function useAgentStatus(owner?: Address) {
 
   const { status, registered, loading } = state;
   const ready = !!status?.configured && registered === true && !status.lowGas;
-  const reason = loading ? "Checking your agent…"
-    : !status?.configured ? "The agent isn’t set up on this server yet."
-      : registered === false ? "Approve your agent wallet in Payouts, under Agent access."
-        : status.lowGas ? "The agent wallet needs test BNB for gas." : "";
+  const reason = loading ? "Checking auto-pay…"
+    : !status?.configured ? "Auto-pay isn’t set up on this server yet."
+      : registered === false ? "Allow your auto-pay wallet in Auto-pay, under Auto-pay wallet."
+        : status.lowGas ? "The auto-pay wallet needs test BNB for network fees." : "";
   return { loading, status, registered, ready, reason };
 }
 
@@ -67,6 +67,6 @@ export async function requestAgentRun(owner: Address, policyId: number, lines: {
 
   const res = await fetch("/api/agent/pay", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...request, signature }) });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(typeof data.error === "string" ? data.error : "The agent could not run this payout.");
+  if (!res.ok) throw new Error(typeof data.error === "string" ? data.error : "Auto-pay could not send this payment.");
   return data as AgentRunResponse;
 }

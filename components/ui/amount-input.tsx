@@ -13,7 +13,7 @@ export function AmountInput({ label, value, onChange, chips, error, hint, size =
     <div>
       {label && <label htmlFor={id} className="text-sm">{label}</label>}
       <div className={cn(
-        "flex items-center gap-2 rounded-2xl border bg-background transition focus-within:border-primary focus-within:shadow-[0_0_0_3px_rgb(141_124_240/0.2)]",
+        "flex items-center gap-2 rounded-2xl border bg-card transition focus-within:border-primary focus-within:shadow-[0_0_0_3px_color-mix(in_oklab,var(--color-primary)_22%,transparent)]",
         error ? "border-warning/60" : "border-border hover:border-border-strong", label && "mt-2",
         size === "lg" ? "px-5 py-4" : "px-4 py-2.5",
       )}>

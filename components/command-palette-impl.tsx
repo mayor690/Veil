@@ -47,13 +47,13 @@ export function CommandPaletteImpl() {
 
   const go = (href: string) => () => router.push(href);
   const commands = useMemo<Cmd[]>(() => [
-    { id: "pay", label: "Send a payout", hint: "Payouts", icon: Send, run: go("/payouts") },
-    { id: "run", label: "Run payroll", hint: "Pay runs", icon: CalendarClock, run: go("/payouts?tab=runs") },
-    { id: "new-policy", label: "New policy", hint: "Policies", icon: Plus, run: go("/policies?new=1") },
-    { id: "new-run", label: "New pay run", hint: "Pay runs", icon: Plus, run: go("/payouts?tab=runs&new=1") },
+    { id: "pay", label: "Send a payment", hint: "Send", icon: Send, run: go("/payouts") },
+    { id: "run", label: "Run auto-pay", hint: "Auto-pay", icon: CalendarClock, run: go("/runs") },
+    { id: "new-policy", label: "New spending rule", hint: "Spending rules", icon: Plus, run: go("/policies?new=1") },
+    { id: "new-run", label: "New schedule", hint: "Auto-pay", icon: Plus, run: go("/runs?new=1") },
     { id: "new-payee", label: "Add payee", hint: "Payees", icon: Plus, run: go("/payees?new=1") },
     { id: "dash", label: "Dashboard", icon: LayoutGrid, run: go("/dashboard") },
-    { id: "policies", label: "Policies", icon: ShieldCheck, run: go("/policies") },
+    { id: "policies", label: "Spending rules", icon: ShieldCheck, run: go("/policies") },
     { id: "payees", label: "Payees", icon: Users, run: go("/payees") },
     { id: "activity", label: "Activity", icon: Activity, run: go("/activity") },
     { id: "settings", label: "Settings", icon: Settings, run: go("/settings") },
@@ -74,7 +74,7 @@ export function CommandPaletteImpl() {
       onClose={() => set(false)}
       onClick={(e) => { if (e.target === ref.current) set(false); }}
       aria-label="Command palette"
-      className="fixed inset-x-0 top-[12vh] m-auto w-[calc(100%-1.5rem)] max-w-lg overflow-hidden rounded-3xl border border-border-strong bg-card p-0 text-foreground shadow-2xl backdrop:bg-black/65 backdrop:backdrop-blur-sm"
+      className="fixed inset-x-0 top-[12vh] m-auto w-[calc(100%-1.5rem)] max-w-lg overflow-hidden rounded-3xl border border-border-strong bg-card p-0 text-foreground shadow-2xl backdrop:bg-[var(--scrim)] backdrop:backdrop-blur-sm"
     >
       <div className="flex items-center gap-3 border-b border-border px-5">
         <Search className="size-4 text-muted-foreground" />

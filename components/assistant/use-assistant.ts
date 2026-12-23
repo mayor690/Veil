@@ -35,7 +35,7 @@ export function useAssistantCtx({ go, say, ask }: Handlers): { ctx?: AssistantCt
 
 /** Do what a confirmed intent means: open the right screen, or save a payee. Sending a payout is handled in its own card. */
 export function confirmIntent(i: AssistantIntent, o: { go: (href: string) => void; save: ReturnType<typeof usePayees>["save"]; done: () => void }): void {
-  if (i.kind === "run" && i.resolved) { o.go(`/payouts?tab=runs&run=${encodeURIComponent(i.resolved.id)}`); return; }
+  if (i.kind === "run" && i.resolved) { o.go(`/runs?run=${encodeURIComponent(i.resolved.id)}`); return; }
   if (i.kind === "add_payee" && !i.error && i.address) {
     o.save({ name: i.name.trim() || "Payee", handle: i.handle, address: i.address as Address, role: "Other" });
     notify({ tone: "success", title: "Payee saved", body: i.handle ? `${i.name} · @${i.handle}` : i.name });

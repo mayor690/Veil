@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Check, ChevronDown, Download, Loader2, ReceiptText, Search, ShieldQuestion, X } from "lucide-react";
 import { formatUnits, isAddress, type Address } from "viem";
 import { usePrivacy } from "@/components/privacy";
+import { COPY } from "@/lib/copy";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { button } from "@/components/ui/button";
@@ -42,32 +43,63 @@ const dayLabel = (t: number) => {
 };
 const PAGE = 20;
 
+/** One place to share proof of a single payment. Only that payment is shared. Nothing else. */
+function ShareProof({ p, me, name, run, busy, slips }: { p: LivePayment; me: Address; name: string; run: Run; busy: string; slips: ReturnType<typeof usePayslips> }) {
+  const [open, setOpen] = useState(false);
+  const [other, setOther] = useState("");
+  const toPayee = p.recipient.toLowerCase() !== me.toLowerCase() && !slips.has(p.id);
+  if (!open) {
+    return <button className={button("ghost", "px-3 py-2")} onClick={() => setOpen(true)}><ShieldQuestion className="size-3.5" />{COPY.shareProof}</button>;
+  }
+  return (
+    <div className="w-full space-y-3 rounded-2xl bg-muted p-4">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-sm font-medium">{COPY.shareProof}</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">{COPY.shareProofNote} They can see the amount of this payment, and it can&apos;t be undone.</p>
+        </div>
+        <button type="button" className="grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-card" aria-label="Close" onClick={() => setOpen(false)}><X className="size-4" /></button>
+      </div>
+      {toPayee && (
+        <button className={button("secondary", "w-full justify-start px-3")} disabled={!!busy}
+          onClick={async () => { if (await run(`slip-${p.id}`, () => act.grantPaymentAudit(me, p.id, p.recipient), `Proof shared with ${name}`)) { slips.mark(p.id); setOpen(false); } }}>
+          {busy === `slip-${p.id}` ? <Loader2 className="size-3.5 animate-spin" /> : <ReceiptText className="size-3.5" />}Share with {name}
+        </button>
+      )}
+      {!toPayee && p.recipient.toLowerCase() !== me.toLowerCase() && <Badge tone="success">Already shared with {name}</Badge>}
+      <form className="flex w-full gap-2" onSubmit={async (e) => { e.preventDefault(); if (await run(`audit-${p.id}`, () => act.grantPaymentAudit(me, p.id, other), "Proof shared")) { setOther(""); setOpen(false); } }}>
+        <input className="field font-mono text-xs" placeholder="Someone else: wallet address 0x…" value={other} onChange={(e) => setOther(e.target.value)} aria-label="Wallet address to share with" />
+        <button className={button("primary", "px-3")} disabled={!isAddress(other) || !!busy}>Share</button>
+      </form>
+    </div>
+  );
+}
+
 type RowProps = { p: LivePayment; policy?: LivePolicy; me: Address; name: string; named?: string; busy: string; run: Run; onError: (m: string) => void; open: boolean; onToggle: () => void; muted?: boolean; savedHeld: Set<number> };
 
-/** One payout on one line. Tap to see its details and actions. */
+/** One payment on one line. Tap to see its details and actions. */
 function Item({ p, policy, me, name, named, busy, run, onError, open, onToggle, muted, savedHeld }: RowProps) {
   const clear = useRevealed();
   const { revealed } = usePrivacy();
   const slips = usePayslips(me);
-  const [auditor, setAuditor] = useState<string>();
-  const outcome = outcomeOf(p, clear, savedHeld);
+    const outcome = outcomeOf(p, clear, savedHeld);
   const decrypted = p.sent in clear && p.pending in clear;
   const known = outcome !== "private" && decrypted && revealed;
   const canDecide = outcome === "held";
   const byAgent = p.submitter.toLowerCase() !== me.toLowerCase();
 
   return (
-    <li className={cn("transition-colors", open && "bg-muted/30")}>
+    <li className={cn("transition-colors", open && "bg-muted/50")}>
       <button type="button" onClick={onToggle} aria-expanded={open} className="flex min-h-[4.25rem] w-full items-center gap-3.5 px-4 py-3 text-left md:px-5">
         <Avatar name={named} address={p.recipient} className={cn("size-10 text-xs", muted && "opacity-60")} />
         <span className="min-w-0 flex-1">
           <span className={cn("block truncate text-sm", muted ? "text-muted-foreground" : "font-medium")}>{name}</span>
-          <span className="mt-0.5 block truncate text-xs text-muted-foreground">{policy?.label ?? `Policy ${p.policyId}`} · {timeOf(p.submittedAt)}{byAgent && " · agent"}</span>
+          <span className="mt-0.5 block truncate text-xs text-muted-foreground">{policy?.label ?? `Spending rule ${p.policyId}`} · {timeOf(p.submittedAt)}{byAgent && " · auto-pay"}</span>
         </span>
         <span className="shrink-0 text-right">
           {known && outcome === "paid" && <span className="block text-sm font-medium tabular-nums">{usd(clear[p.sent])}</span>}
-          {outcome === "held" && <><span className="block text-sm font-medium tabular-nums">{known ? usd(clear[p.pending]) : <Secret handle={p.pending} width="5ch" />}</span><span className="mt-0.5 block text-[11px] text-warning">Needs approval</span></>}
-          {known && (outcome === "not-paid" || outcome === "declined") && <span className="block text-xs text-muted-foreground">{outcome === "declined" ? "Declined" : "Not paid"}</span>}
+          {outcome === "held" && <><span className="block text-sm font-medium tabular-nums">{known ? usd(clear[p.pending]) : <Secret handle={p.pending} width="5ch" />}</span><span className="mt-0.5 block text-[11px] text-warning">{COPY.needsOk}</span></>}
+          {known && (outcome === "not-paid" || outcome === "declined") && <span className="block text-xs text-muted-foreground">{outcome === "declined" ? "Declined" : COPY.notSent}</span>}
           {!known && outcome !== "held" && <><span className="block"><Secret handle={p.sent} width="5ch" /></span><span className="mt-0.5 block text-[11px] text-muted-foreground">Private</span></>}
         </span>
         <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} aria-hidden />
@@ -75,9 +107,9 @@ function Item({ p, policy, me, name, named, busy, run, onError, open, onToggle, 
 
       {open && (
         <div className="space-y-4 px-4 pb-4 md:px-5">
-          <dl className="grid grid-cols-2 gap-3 rounded-2xl bg-background/50 p-4 text-sm sm:grid-cols-4">
-            <div><dt className="text-xs text-muted-foreground">Paid</dt><dd className="mt-1"><Secret handle={p.sent} /></dd></div>
-            <div><dt className="text-xs text-muted-foreground">Held</dt><dd className="mt-1"><Secret handle={p.pending} /></dd></div>
+          <dl className="grid grid-cols-2 gap-3 rounded-2xl bg-muted p-4 text-sm sm:grid-cols-4">
+            <div><dt className="text-xs text-muted-foreground">Sent</dt><dd className="mt-1"><Secret handle={p.sent} /></dd></div>
+            <div><dt className="text-xs text-muted-foreground">{COPY.waiting}</dt><dd className="mt-1"><Secret handle={p.pending} /></dd></div>
             <div><dt className="text-xs text-muted-foreground">Payment</dt><dd className="mt-1 tabular-nums">#{p.id}</dd></div>
             <div><dt className="text-xs text-muted-foreground">Wallet</dt><dd className="mt-1 font-mono text-xs">{shortAddress(p.recipient)}</dd></div>
           </dl>
@@ -92,22 +124,8 @@ function Item({ p, policy, me, name, named, busy, run, onError, open, onToggle, 
                 </button>
               </>
             )}
-            {outcome === "private" && <RevealButton user={me} contract={PAYROLL_ADDRESS!} handles={[p.sent, p.pending]} label="Decrypt this payout" onError={onError} />}
-            {p.recipient.toLowerCase() === me.toLowerCase() ? null : slips.has(p.id)
-              ? <Badge tone="success">Payslip sent</Badge>
-              : <button className={button("ghost", "px-3 py-2")} disabled={!!busy} title="Lets the payee decrypt this payment's amount. This can't be undone."
-                  onClick={async () => { if (await run(`slip-${p.id}`, () => act.grantPaymentAudit(me, p.id, p.recipient), `Payslip sent to ${name}`)) slips.mark(p.id); }}>
-                  {busy === `slip-${p.id}` ? <Loader2 className="size-3.5 animate-spin" /> : <ReceiptText className="size-3.5" />}Send payslip
-                </button>}
-            {auditor === undefined ? (
-              <button className={button("ghost", "px-3 py-2")} onClick={() => setAuditor("")}><ShieldQuestion className="size-3.5" />Share with auditor</button>
-            ) : (
-              <form className="flex w-full gap-2" onSubmit={async (e) => { e.preventDefault(); if (await run(`audit-${p.id}`, () => act.grantPaymentAudit(me, p.id, auditor), "Auditor can now decrypt this payment")) setAuditor(undefined); }}>
-                <input className="field font-mono text-xs" placeholder="Auditor address 0x…" value={auditor} onChange={(e) => setAuditor(e.target.value)} aria-label="Auditor address" />
-                <button className={button("primary", "px-3")} disabled={!isAddress(auditor) || !!busy}>Share</button>
-                <button type="button" className={button("ghost", "px-3")} aria-label="Cancel" onClick={() => setAuditor(undefined)}><X className="size-4" /></button>
-              </form>
-            )}
+            {outcome === "private" && <RevealButton user={me} contract={PAYROLL_ADDRESS!} handles={[p.sent, p.pending]} label={COPY.showAmount} onError={onError} />}
+            <ShareProof p={p} me={me} name={name} run={run} busy={busy} slips={slips} />
           </div>
         </div>
       )}
@@ -118,7 +136,7 @@ function Item({ p, policy, me, name, named, busy, run, onError, open, onToggle, 
 function Tile({ label, value, note, active, onClick, tone }: { label: string; value: React.ReactNode; note: string; active?: boolean; onClick: () => void; tone?: "warning" }) {
   return (
     <button type="button" onClick={onClick} aria-pressed={active}
-      className={cn("rounded-2xl border p-4 text-left transition", active ? "border-primary/60 bg-primary/10" : "border-border bg-card/40 hover:border-border-strong hover:bg-card/70")}>
+      className={cn("rounded-3xl border p-4 text-left transition", active ? "border-primary/60 bg-primary/10" : "border-border bg-card hover:border-border-strong")}>
       <span className="block text-xs text-muted-foreground">{label}</span>
       <span className={cn("mt-1.5 block text-xl font-medium tabular-nums", tone === "warning" && "text-warning")}>{value}</span>
       <span className="mt-0.5 block text-[11px] text-muted-foreground">{note}</span>
@@ -183,10 +201,10 @@ export function LiveActivity() {
   const showHeld = heldList.length > 0 && (filter === "all" || filter === "held");
 
   const exportCsv = () => {
-    const amt = (h: string) => (h in clear ? formatUnits(clear[h], TOKENS.decimals) : "encrypted");
+    const amt = (h: string) => (h in clear ? formatUnits(clear[h], TOKENS.decimals) : "private");
     downloadCsv(`veil-payments-${new Date().toISOString().slice(0, 10)}.csv`, [
-      ["Payment", "Date", "Policy", "Payee", "Address", "Paid (USDC)", "Held (USDC)", "Status", "Submitted by"],
-      ...payments.map((p) => [p.id, new Date(p.submittedAt * 1000).toISOString(), policyOf(p.policyId)?.label ?? `Policy ${p.policyId}`, find(p.recipient)?.name ?? "", p.recipient, amt(p.sent), amt(p.pending), outcomeOf(p, clear), p.submitter]),
+      ["Payment", "Date", "Spending rule", "Payee", "Address", "Sent (USDC)", "Waiting (USDC)", "Status", "Submitted by"],
+      ...payments.map((p) => [p.id, new Date(p.submittedAt * 1000).toISOString(), policyOf(p.policyId)?.label ?? `Spending rule ${p.policyId}`, find(p.recipient)?.name ?? "", p.recipient, amt(p.sent), amt(p.pending), outcomeOf(p, clear), p.submitter]),
     ]);
   };
 
@@ -194,16 +212,16 @@ export function LiveActivity() {
     <Item key={p.id} p={p} policy={policyOf(p.policyId)} me={address} name={nameOf(p.recipient)} named={find(p.recipient)?.name} busy={busy} run={run} onError={setError}
       open={openId === p.id} onToggle={() => setOpenId((c) => (c === p.id ? undefined : p.id))} muted={muted} savedHeld={savedHeld} />
   );
-  const card = "divide-y divide-border overflow-hidden rounded-3xl border border-border bg-card/40";
+  const card = "divide-y divide-border overflow-hidden rounded-3xl border border-border bg-card shadow-[var(--shadow-soft)]";
 
   return (
     <>
-      <PageHeader title="Activity" note="Every payout, encrypted onchain. Decrypt to see the details.">
+      <PageHeader title="Activity" note="Every payment you have sent. Only you can see the amounts.">
         {payments.length > 0 && (
           <div className="flex gap-2 max-sm:w-full">
             <button className={button("secondary", "px-3 max-sm:flex-1")} onClick={() => setStatement(true)}><ReceiptText className="size-4" />Statement</button>
             <button className={button("secondary", "px-3 max-sm:flex-1")} onClick={exportCsv} aria-label="Export CSV"><Download className="size-4" /><span className="max-sm:hidden">Export</span><span className="sm:hidden">CSV</span></button>
-            <RevealButton user={address} contract={PAYROLL_ADDRESS!} handles={payments.flatMap((p) => [p.sent, p.pending])} label="Decrypt all" className={button("primary", "max-sm:flex-1")} onError={setError} />
+            <RevealButton user={address} contract={PAYROLL_ADDRESS!} handles={payments.flatMap((p) => [p.sent, p.pending])} label="Show all amounts" className={button("primary", "max-sm:flex-1")} onError={setError} />
           </div>
         )}
       </PageHeader>
@@ -212,18 +230,18 @@ export function LiveActivity() {
         {loading && !snap ? (
           <div className="h-40 animate-pulse rounded-3xl bg-card" role="status" aria-label="Loading activity" />
         ) : payments.length === 0 ? (
-          <EmptyState icon={ReceiptText} title="No payouts yet" note="Run a payout from the Payouts tab. Its amount is encrypted before it is sent." />
+          <EmptyState icon={ReceiptText} title="No payments yet" note="Send your first payment from the Send tab. Its amount stays private." />
         ) : (
           <>
             {known ? (
               <div className="grid grid-cols-3 gap-3">
-                <Tile label="Paid out" value={usd(sumPaid)} note={`${buckets.paid.length} payout${buckets.paid.length === 1 ? "" : "s"}`} active={filter === "paid"} onClick={() => setFilter(filter === "paid" ? "all" : "paid")} />
-                <Tile label="Waiting" value={buckets.held.length} note="need approval" tone={buckets.held.length ? "warning" : undefined} active={filter === "held"} onClick={() => setFilter(filter === "held" ? "all" : "held")} />
-                <Tile label="Not paid" value={failed.length} note="over a limit" active={filter === "not-paid"} onClick={() => setFilter(filter === "not-paid" ? "all" : "not-paid")} />
+                <Tile label="Paid" value={usd(sumPaid)} note={`${buckets.paid.length} payment${buckets.paid.length === 1 ? "" : "s"}`} active={filter === "paid"} onClick={() => setFilter(filter === "paid" ? "all" : "paid")} />
+                <Tile label="Needs your OK" value={buckets.held.length} note="need your OK" tone={buckets.held.length ? "warning" : undefined} active={filter === "held"} onClick={() => setFilter(filter === "held" ? "all" : "held")} />
+                <Tile label="Not sent" value={failed.length} note="over a limit" active={filter === "not-paid"} onClick={() => setFilter(filter === "not-paid" ? "all" : "not-paid")} />
               </div>
             ) : (
-              <p className="rounded-2xl border border-border bg-card/30 px-4 py-3.5 text-sm text-muted-foreground">
-                {payments.length} payout{payments.length === 1 ? "" : "s"}. Amounts and outcomes are encrypted until you decrypt them.
+              <p className="rounded-2xl bg-muted px-4 py-3.5 text-sm text-muted-foreground">
+                {payments.length} payment{payments.length === 1 ? "" : "s"}. Amounts are private until you show them.
               </p>
             )}
 
@@ -231,14 +249,14 @@ export function LiveActivity() {
               <label className="relative mt-4 block">
                 <span className="sr-only">Search activity</span>
                 <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                <input className="field pl-11" placeholder="Search by payee, policy or number" value={q} onChange={(e) => { setQ(e.target.value); setLimit(PAGE); }} />
+                <input className="field pl-11" placeholder="Search by name, spending rule or number" value={q} onChange={(e) => { setQ(e.target.value); setLimit(PAGE); }} />
               </label>
             )}
 
             {showHeld && (
-              <section className="mt-6" aria-label="Waiting for your approval">
-                <h2 className="mb-2 px-1 text-xs font-medium uppercase tracking-wide text-warning">Waiting for you · {heldList.length}</h2>
-                <ul className={cn(card, "border-warning/25 bg-warning/[0.04]")}>{heldList.map((p) => item(p))}</ul>
+              <section className="mt-6" aria-label="Needs your OK">
+                <h2 className="mb-2 px-1 text-xs font-medium uppercase tracking-wide text-warning">Needs your OK · {heldList.length}</h2>
+                <ul className={cn(card, "border-warning/30 bg-warning/5")}>{heldList.map((p) => item(p))}</ul>
               </section>
             )}
 
@@ -253,16 +271,16 @@ export function LiveActivity() {
                 {main.length > mainShown.length && (
                   <button type="button" className={button("secondary", "w-full")} onClick={() => setLimit((n) => n + PAGE)}>Show {Math.min(PAGE, main.length - mainShown.length)} more</button>
                 )}
-                {main.length === 0 && !showHeld && !failed.length && <p className="rounded-2xl border border-dashed border-border-strong p-8 text-center text-sm text-muted-foreground">Nothing matches that search.</p>}
+                {main.length === 0 && !showHeld && !failed.length && <p className="rounded-3xl border border-dashed border-border-strong p-8 text-center text-sm text-muted-foreground">Nothing matches that search.</p>}
               </div>
             )}
 
             {known && failed.length > 0 && filter !== "held" && filter !== "paid" && (
-              <section className="mt-6" aria-label="Not paid">
+              <section className="mt-6" aria-label="Not sent">
                 {filter !== "not-paid" && (
                   <button type="button" onClick={() => setShowNotPaid((v) => !v)} aria-expanded={showNotPaid}
-                    className="flex min-h-12 w-full items-center justify-between rounded-2xl border border-border bg-card/30 px-4 text-sm text-muted-foreground transition hover:bg-card/60">
-                    <span>{failed.length} not paid · stopped by a limit or declined</span>
+                    className="flex min-h-12 w-full items-center justify-between rounded-2xl bg-muted px-4 text-sm text-muted-foreground transition hover:bg-muted/70">
+                    <span>{failed.length} not sent · stopped by a limit or declined</span>
                     <ChevronDown className={cn("size-4 transition-transform", showNotPaid && "rotate-180")} />
                   </button>
                 )}

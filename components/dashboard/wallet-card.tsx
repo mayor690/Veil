@@ -22,7 +22,7 @@ export function WalletCard() {
           <p className="mt-4 text-3xl font-medium tracking-tight tabular-nums">
             {w.balance ?? "n/a"} <span className="text-base font-normal text-muted-foreground">{net.currency.symbol}</span>
           </p>
-          <p className="mt-1 text-xs text-muted-foreground">Test balance for gas on {net.name}. Not treasury funds.</p>
+          <p className="mt-1 text-xs text-muted-foreground">Test balance for network fees on {net.name}. Not your payment balance.</p>
           <div className="mt-5 flex flex-wrap items-center gap-2">
             <a href={explorerAddress(w.address)} target="_blank" rel="noopener noreferrer" className={button("secondary", "font-mono text-xs")}>
               {shortAddress(w.address)}<ExternalLink className="size-3.5" />

@@ -1,39 +1,69 @@
 @import "tailwindcss";
 
-/* Design tokens. Names follow shadcn/ui so added components inherit the theme. */
+/* Design tokens. Names follow shadcn/ui so added components inherit the theme.
+   Light is the base; the dark values below follow the device setting. */
 @theme {
-  --color-background: #0b0b0d;
-  --color-card: #131215;
-  --color-elevated: #19181c;
-  --color-muted: #1c1b1f;
-  --color-border: rgb(240 232 220 / 0.08);
-  --color-border-strong: rgb(240 232 220 / 0.16);
-  --color-foreground: #f2f0ec;
-  --color-muted-foreground: #a09b96;
-  --color-primary: #8d7cf0;
-  --color-primary-foreground: #0f0c1f;
-  --color-ring: #a99cf6;
-  --color-success: #6db597;
-  --color-warning: #cfa36b;
+  --color-background: #f6f5f3;
+  --color-card: #ffffff;
+  --color-elevated: #ffffff;
+  --color-muted: #efedf3;
+  --color-border: rgb(30 24 50 / 0.08);
+  --color-border-strong: rgb(30 24 50 / 0.16);
+  --color-foreground: #1c1a22;
+  --color-muted-foreground: #6b6676;
+  --color-primary: #6a55e0;
+  --color-primary-foreground: #ffffff;
+  --color-ring: #7d6ae8;
+  --color-success: #26805e;
+  --color-warning: #a56a12;
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
-:root { color-scheme: dark; }
+:root {
+  color-scheme: light dark;
+  --shadow-soft: 0 1px 2px rgb(30 24 50 / 0.04), 0 12px 32px -18px rgb(30 24 50 / 0.18);
+  --shadow-pop: 0 24px 60px -24px rgb(30 24 50 / 0.32);
+  --scrim: rgb(24 20 40 / 0.45);
+  --glow: rgb(106 85 224 / 0.1);
+  --hero-from: #7a66ea;
+  --hero-to: #5a46cf;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-background: #0e0d11;
+    --color-card: #17161b;
+    --color-elevated: #1d1c22;
+    --color-muted: #232228;
+    --color-border: rgb(240 232 220 / 0.07);
+    --color-border-strong: rgb(240 232 220 / 0.15);
+    --color-foreground: #f2f0ec;
+    --color-muted-foreground: #a39ea0;
+    --color-primary: #9a8bf3;
+    --color-primary-foreground: #14102b;
+    --color-ring: #a99cf6;
+    --color-success: #6db597;
+    --color-warning: #d4a96f;
+    --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.3), 0 14px 36px -20px rgb(0 0 0 / 0.7);
+    --shadow-pop: 0 24px 60px -24px rgb(0 0 0 / 0.8);
+    --scrim: rgb(0 0 0 / 0.6);
+    --glow: rgb(154 139 243 / 0.1);
+    --hero-from: #2a2542;
+    --hero-to: #1a1727;
+  }
+}
 html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; overflow-x: clip; }
 /* iOS Safari zooms into any focused field under 16px; keep fields at 16px or larger on phones. */
 @media (max-width: 767px) { input:not([inputmode="decimal"]), select, textarea { font-size: max(16px, 1em); } }
 body {
   @apply bg-background text-foreground font-sans antialiased;
-  background-image:
-    radial-gradient(60rem 28rem at 50% -12rem, rgb(141 124 240 / 0.12), transparent 70%),
-    radial-gradient(36rem 20rem at 100% 0, rgb(141 124 240 / 0.05), transparent 70%);
+  background-image: radial-gradient(60rem 26rem at 50% -14rem, var(--glow), transparent 70%);
   background-repeat: no-repeat;
   -webkit-tap-highlight-color: transparent;
   overflow-x: clip;
 }
 h1, h2 { letter-spacing: -0.025em; text-wrap: balance; }
 p { text-wrap: pretty; }
-::selection { background: rgb(141 124 240 / 0.35); }
+::selection { background: color-mix(in oklab, var(--color-primary) 30%, transparent); }
 :focus-visible { outline: 2px solid var(--color-ring); outline-offset: 2px; }
 [tabindex="-1"]:focus-visible { outline: none; }
 
@@ -46,10 +76,10 @@ p { text-wrap: pretty; }
 }
 @keyframes sheet-up { from { transform: translateY(32px); opacity: 0; } }
 
-.field { width: 100%; min-height: 2.75rem; border-radius: 0.75rem; border: 1px solid var(--color-border); background: var(--color-background); padding: 0.625rem 0.875rem; font-size: 1rem; transition: border-color .15s, box-shadow .15s; }
+.field { width: 100%; min-height: 2.75rem; border-radius: 0.875rem; border: 1px solid var(--color-border); background: var(--color-card); padding: 0.625rem 0.875rem; font-size: 1rem; transition: border-color .15s, box-shadow .15s; }
 @media (min-width: 768px) { .field { font-size: 0.875rem; min-height: 2.5rem; } }
 .field:hover { border-color: var(--color-border-strong); }
-.field:focus { outline: none; border-color: var(--color-primary); box-shadow: 0 0 0 3px rgb(141 124 240 / 0.2); }
+.field:focus { outline: none; border-color: var(--color-primary); box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-primary) 22%, transparent); }
 
 .veil-in { animation: veil-in .35s ease-out; }
 @keyframes veil-in { from { opacity: 0; filter: blur(6px); } }
@@ -58,8 +88,8 @@ p { text-wrap: pretty; }
 .veil-bar { background-size: 200% 100%; animation: veil-shimmer 6s ease-in-out infinite; }
 @keyframes veil-shimmer { 0%, 100% { background-position: 0% 0; } 50% { background-position: 100% 0; } }
 
-.surface-glow { background-image: radial-gradient(28rem 14rem at 0% 0, rgb(141 124 240 / 0.14), transparent 70%); }
-.hairline { background-image: linear-gradient(90deg, transparent, rgb(141 124 240 / 0.45), transparent); }
+.surface-glow { background-image: radial-gradient(28rem 14rem at 0% 0, var(--glow), transparent 70%); }
+.hairline { background-image: linear-gradient(90deg, transparent, color-mix(in oklab, var(--color-primary) 45%, transparent), transparent); }
 .pb-safe { padding-bottom: max(0.5rem, env(safe-area-inset-bottom)); }
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }

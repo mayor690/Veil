@@ -12,6 +12,7 @@ import { PAYROLL_ADDRESS } from "@/lib/veil/config";
 import type { LivePolicy } from "@/lib/veil/reads";
 import { useRevealed } from "@/lib/veil/revealed";
 import { usePayroll } from "@/lib/veil/use-live";
+import { COPY } from "@/lib/copy";
 import { cn } from "@/lib/utils";
 import { usePayees } from "@/lib/veil/book";
 import { CATEGORIES, LivePolicySheet } from "./live-policy-sheet";
@@ -26,10 +27,10 @@ function Manage({ policy, ctx }: { policy: LivePolicy; ctx: Ctx }) {
   const { payees, nameOf } = usePayees(ctx.address);
   const suggestions = payees.filter((p) => !policy.recipients.some((r) => r.toLowerCase() === p.address.toLowerCase()));
   return (
-    <div className="mt-4 space-y-4 rounded-2xl bg-muted/40 p-4">
-      <div className="flex gap-1 rounded-xl bg-background/60 p-1 text-xs">
+    <div className="mt-4 space-y-4 rounded-2xl bg-muted p-4">
+      <div className="flex gap-1 rounded-xl bg-card p-1 text-xs">
         {(["recipients", "audit"] as const).map((m) => (
-          <button key={m} onClick={() => setMode(m)} aria-pressed={mode === m} className={cn("min-h-9 flex-1 rounded-lg transition", mode === m ? "bg-muted text-foreground" : "text-muted-foreground")}>{m === "recipients" ? "Recipients" : "Share with auditor"}</button>
+          <button key={m} onClick={() => setMode(m)} aria-pressed={mode === m} className={cn("min-h-9 flex-1 rounded-lg transition", mode === m ? "bg-muted text-foreground" : "text-muted-foreground")}>{m === "recipients" ? "People" : COPY.shareProof}</button>
         ))}
       </div>
       {mode === "recipients" ? (
@@ -38,14 +39,14 @@ function Manage({ policy, ctx }: { policy: LivePolicy; ctx: Ctx }) {
             {policy.recipients.map((r) => (
               <li key={r} className="inline-flex items-center gap-1.5 rounded-full bg-background py-1 pl-3 pr-1.5 text-xs" title={r}>
                 {nameOf(r)}
-                <button aria-label={`Remove ${r}`} className="grid size-6 place-items-center rounded-full hover:bg-muted" disabled={!!ctx.busy} onClick={() => ctx.run(`rec-${policy.id}`, () => act.setRecipient(ctx.address, policy.id, r, false), "Recipient removed")}><X className="size-3" /></button>
+                <button aria-label={`Remove ${r}`} className="grid size-6 place-items-center rounded-full hover:bg-muted" disabled={!!ctx.busy} onClick={() => ctx.run(`rec-${policy.id}`, () => act.setRecipient(ctx.address, policy.id, r, false), "Person removed")}><X className="size-3" /></button>
               </li>
             ))}
-            {!policy.recipients.length && <li className="text-xs text-warning">No recipients. Nobody can be paid.</li>}
+            {!policy.recipients.length && <li className="text-xs text-warning">No one added yet. Nobody can be paid from this rule.</li>}
           </ul>
           {suggestions.length > 0 && (
             <div>
-              <p className="mb-2 text-xs text-muted-foreground">Add a saved payee</p>
+              <p className="mb-2 text-xs text-muted-foreground">Add someone from Payees</p>
               <div className="flex flex-wrap gap-2">
                 {suggestions.slice(0, 6).map((p) => (
                   <button key={p.id} disabled={!!ctx.busy} className="min-h-9 rounded-full border border-border px-3 text-xs transition hover:border-border-strong hover:bg-muted"
@@ -54,18 +55,18 @@ function Manage({ policy, ctx }: { policy: LivePolicy; ctx: Ctx }) {
               </div>
             </div>
           )}
-          <form className="flex gap-2" onSubmit={async (e) => { e.preventDefault(); if (isAddress(value) && (await ctx.run(`rec-${policy.id}`, () => act.setRecipient(ctx.address, policy.id, value, true), "Recipient added"))) setValue(""); }}>
-            <input className="field font-mono text-xs" placeholder="Add recipient 0x…" value={value} onChange={(e) => setValue(e.target.value.trim())} aria-label="Recipient address" />
-            <button className={button("secondary", "px-3")} disabled={!isAddress(value) || !!ctx.busy} aria-label="Add recipient">
+          <form className="flex gap-2" onSubmit={async (e) => { e.preventDefault(); if (isAddress(value) && (await ctx.run(`rec-${policy.id}`, () => act.setRecipient(ctx.address, policy.id, value, true), "Person added"))) setValue(""); }}>
+            <input className="field font-mono text-xs" placeholder="Add a wallet address 0x…" value={value} onChange={(e) => setValue(e.target.value.trim())} aria-label="Wallet address" />
+            <button className={button("secondary", "px-3")} disabled={!isAddress(value) || !!ctx.busy} aria-label="Add person">
               {ctx.busy === `rec-${policy.id}` ? <Loader2 className="size-4 animate-spin" /> : <UserPlus className="size-4" />}
             </button>
           </form>
         </>
       ) : (
-        <form className="space-y-3" onSubmit={async (e) => { e.preventDefault(); if (await ctx.run(`audit-${policy.id}`, () => act.grantPolicyAudit(ctx.address, policy.id, audit), "Auditor can now decrypt this policy")) setAudit(""); }}>
-          <p className="text-xs leading-relaxed text-muted-foreground">This address will be able to decrypt this policy’s current limits and spend. You can’t take that access back.</p>
+        <form className="space-y-3" onSubmit={async (e) => { e.preventDefault(); if (await ctx.run(`audit-${policy.id}`, () => act.grantPolicyAudit(ctx.address, policy.id, audit), "Proof shared")) setAudit(""); }}>
+          <p className="text-xs leading-relaxed text-muted-foreground">This wallet will be able to see this rule’s current limits and spending. You can’t take that back.</p>
           <div className="flex gap-2">
-            <input className="field font-mono text-xs" placeholder="Auditor address 0x…" value={audit} onChange={(e) => setAudit(e.target.value.trim())} aria-label="Auditor address" />
+            <input className="field font-mono text-xs" placeholder="Wallet address 0x…" value={audit} onChange={(e) => setAudit(e.target.value.trim())} aria-label="Wallet address to share with" />
             <button className={button("primary", "px-4")} disabled={!isAddress(audit) || !!ctx.busy}>Share</button>
           </div>
         </form>
@@ -89,14 +90,14 @@ function PolicyCard({ p, ctx, onEdit }: { p: LivePolicy; ctx: Ctx; onEdit: () =>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className="truncate text-base font-medium">{p.label}</h2>
-          <p className="mt-1 text-xs text-muted-foreground">{CATEGORIES[p.category] ?? "Other"} · {p.recipients.length} recipient{p.recipients.length === 1 ? "" : "s"}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{CATEGORIES[p.category] ?? "Other"} · {p.recipients.length} {p.recipients.length === 1 ? "person" : "people"}</p>
         </div>
         <Badge tone={p.active ? "success" : "neutral"}>{p.active ? "Active" : "Paused"}</Badge>
       </div>
 
       <dl className="mt-5 grid grid-cols-3 gap-2 text-sm">
-        {([["Per day", h.daily], ["Per week", h.weekly], ["Approval", h.threshold]] as const).map(([k, handle]) => (
-          <div key={k} className="rounded-xl bg-muted/40 p-3">
+        {([["Per day", h.daily], ["Per week", h.weekly], ["Needs your OK above", h.threshold]] as const).map(([k, handle]) => (
+          <div key={k} className="rounded-2xl bg-muted p-3">
             <dt className="text-[11px] text-muted-foreground">{k}</dt>
             <dd className="mt-1.5 truncate tabular-nums"><Secret handle={handle} width="4ch" maxIsOff /></dd>
           </div>
@@ -112,8 +113,8 @@ function PolicyCard({ p, ctx, onEdit }: { p: LivePolicy; ctx: Ctx; onEdit: () =>
       )}
 
       <div className="mt-5 flex flex-wrap items-center gap-2">
-        <Link href={`/payouts?policy=${p.id}`} className={button("primary", "px-3.5 py-1.5")} aria-disabled={!p.active}><Send className="size-3.5" />Pay</Link>
-        <RevealButton user={ctx.address} contract={PAYROLL_ADDRESS!} handles={Object.values(h)} label="Decrypt" onError={ctx.onError} />
+        <Link href={`/payouts?policy=${p.id}`} className={button("primary", "px-3.5 py-1.5")} aria-disabled={!p.active}><Send className="size-3.5" />Send</Link>
+        <RevealButton user={ctx.address} contract={PAYROLL_ADDRESS!} handles={Object.values(h)} label={COPY.showAmounts} onError={ctx.onError} />
         <button className={button("ghost", "ml-auto px-2.5 py-1.5")} aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Done" : "Manage"}</button>
       </div>
 
@@ -122,7 +123,7 @@ function PolicyCard({ p, ctx, onEdit }: { p: LivePolicy; ctx: Ctx; onEdit: () =>
           <Manage policy={p} ctx={ctx} />
           <div className="mt-3 flex gap-2">
             <button className={button("secondary", "flex-1 px-3 py-1.5")} onClick={onEdit}><Pencil className="size-3.5" />Update limits</button>
-            <button className={button("secondary", "flex-1 px-3 py-1.5")} disabled={!!ctx.busy} onClick={() => ctx.run(`active-${p.id}`, () => act.setPolicyActive(ctx.address, p.id, !p.active), p.active ? "Policy paused" : "Policy resumed")}>
+            <button className={button("secondary", "flex-1 px-3 py-1.5")} disabled={!!ctx.busy} onClick={() => ctx.run(`active-${p.id}`, () => act.setPolicyActive(ctx.address, p.id, !p.active), p.active ? "Rule paused" : "Rule resumed")}>
               {ctx.busy === `active-${p.id}` ? <Loader2 className="size-3.5 animate-spin" /> : p.active ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}{p.active ? "Pause" : "Resume"}
             </button>
           </div>
@@ -138,26 +139,26 @@ export function LivePolicies() {
   useEffect(() => { if (new URLSearchParams(window.location.search).has("new")) setEditing("new"); }, []);
   if (!address) return null;
   const ctx: Ctx = { address, run, busy, window: snap?.window ?? { day: 0, week: 0 }, onError: setError };
-  const create = <button className={button("primary", "max-sm:w-full")} onClick={() => setEditing("new")}><Plus className="size-4" />New policy</button>;
+  const create = <button className={button("primary", "max-sm:w-full")} onClick={() => setEditing("new")}><Plus className="size-4" />New spending rule</button>;
   const items = snap?.policies ?? [];
 
   async function save(input: act.PolicyInput) {
     const isNew = editing === "new" || !editing;
-    const ok = await run("save", () => (isNew ? act.createPolicy(address!, input) : act.updatePolicy(address!, (editing as LivePolicy).id, input)), isNew ? "Policy created" : "Limits updated");
+    const ok = await run("save", () => (isNew ? act.createPolicy(address!, input) : act.updatePolicy(address!, (editing as LivePolicy).id, input)), isNew ? "Spending rule created" : "Limits updated");
     if (ok) setEditing(null);
   }
 
   return (
     <>
-      <PageHeader title="Policies" note="Encrypted limits your agent has to stay within. Only your wallet can read them.">{items.length > 0 && create}</PageHeader>
+      <PageHeader title="Spending rules" note="Set how much can go out each day and week, and when it needs your OK. Only you can see the limits.">{items.length > 0 && create}</PageHeader>
       {loading && !snap ? (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">{[0, 1].map((i) => <div key={i} className="h-56 animate-pulse rounded-2xl bg-card" role="status" aria-label="Loading policies" />)}</div>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">{[0, 1].map((i) => <div key={i} className="h-56 animate-pulse rounded-3xl bg-card" role="status" aria-label="Loading spending rules" />)}</div>
       ) : items.length ? (
         <div className="grid items-start gap-4 md:grid-cols-2 md:gap-6 xl:grid-cols-3">
           {items.map((p) => <PolicyCard key={p.id} p={p} ctx={ctx} onEdit={() => setEditing(p)} />)}
         </div>
       ) : (
-        <EmptyState icon={ShieldCheck} title="Create your first policy" note="Pick a template, set encrypted limits and add who can be paid. It takes under a minute.">{create}</EmptyState>
+        <EmptyState icon={ShieldCheck} title="Create your first spending rule" note="Pick a starting point, set limits and add who can be paid. It takes under a minute. Sending to someone new also sets one up for you.">{create}</EmptyState>
       )}
       {editing && <LivePolicySheet policy={editing === "new" ? undefined : editing} me={address} busy={busy === "save"} onClose={() => setEditing(null)} onSave={save} />}
     </>

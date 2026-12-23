@@ -18,7 +18,7 @@ import { invalidateTokens, useTokenState } from "@/lib/veil/token-state";
 type Status = { state: "queued" | "active" | "done" | "failed"; hash?: `0x${string}`; error?: string };
 const usd = (n: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(n);
 
-/** Sends each line of a pay run in turn. Every payment is its own encrypted transaction. */
+/** Sends each payment of a schedule in turn. Every payment is its own private transaction. */
 export function RunExecutor({ owner, run, policies, refresh, onClose, onComplete }: {
   owner: Address; run: PayRun; policies: LivePolicy[]; refresh: () => Promise<void>; onClose: () => void; onComplete: (r: PayRun) => void;
 }) {
@@ -36,15 +36,15 @@ export function RunExecutor({ owner, run, policies, refresh, onClose, onComplete
 
   const problems = useMemo(() => {
     const out: string[] = [];
-    if (!policy) out.push("The policy for this run no longer exists.");
+    if (!policy) out.push("The spending rule for this schedule no longer exists.");
     else {
-      if (!policy.active) out.push(`“${policy.label}” is paused. Resume it in Policies.`);
+      if (!policy.active) out.push(`“${policy.label}” is paused. Resume it in Spending rules.`);
       for (const l of run.lines) {
-        if (!policy.recipients.some((r) => r.toLowerCase() === l.to.toLowerCase())) out.push(`${nameOf(l.to)} isn’t on “${policy.label}”. Add them in Policies.`);
+        if (!policy.recipients.some((r) => r.toLowerCase() === l.to.toLowerCase())) out.push(`${nameOf(l.to)} isn’t on “${policy.label}”. Add them in Spending rules.`);
       }
     }
-    if (token && !token.operator) out.push("Veil isn’t authorized to pay from your balance. Open Payouts, then Add funds.");
-    if (token && !shielded) out.push("You have no confidential balance yet. Open Payouts, then Add funds.");
+    if (token && !token.operator) out.push("Veil can’t send from your balance yet. Open Send, then Add money.");
+    if (token && !shielded) out.push("Your private balance is empty. Open Home, then Add money.");
     return out;
   }, [policy, run.lines, token, shielded, nameOf]);
 
@@ -80,7 +80,7 @@ export function RunExecutor({ owner, run, policies, refresh, onClose, onComplete
   function finish() {
     const today = toISODate(new Date());
     onComplete({ ...run, lastRun: today, ...(run.cadence === "once" ? { done: true } : { nextDue: advance(run.nextDue, run.cadence) }) });
-    notify({ tone: "success", title: `${run.name} sent`, body: `${run.lines.length} encrypted payment${run.lines.length === 1 ? "" : "s"}. Decrypt them in Activity.` });
+    notify({ tone: "success", title: `${run.name} sent`, body: `${run.lines.length} private payment${run.lines.length === 1 ? "" : "s"}. See them in Activity.` });
   }
 
   /** One signature from the owner. The agent wallet sends the payments that are not done yet. */
@@ -97,12 +97,12 @@ export function RunExecutor({ owner, run, policies, refresh, onClose, onComplete
       if (res.skipped && res.reason) setAgentError(res.reason);
       for (const { l, i } of todo) {
         const r = res.lines.find((x) => x.recipient.toLowerCase() === l.to.toLowerCase());
-        next[i] = r?.status === "paid" ? { state: "done", hash: r.hash } : { state: "failed", error: r?.error ?? res.reason ?? "The agent skipped this payment." };
+        next[i] = r?.status === "paid" ? { state: "done", hash: r.hash } : { state: "failed", error: r?.error ?? res.reason ?? "Auto-pay skipped this payment." };
       }
       ok = next.every((x) => x.state === "done");
     } catch (e) {
       todo.forEach(({ i }) => { next[i] = { state: "queued" }; });
-      setAgentError(e instanceof Error ? e.message : "The agent could not run this payout.");
+      setAgentError(e instanceof Error ? e.message : "Auto-pay could not send this payment.");
     }
     setStatus([...next]);
     setRunning(false);
@@ -112,20 +112,20 @@ export function RunExecutor({ owner, run, policies, refresh, onClose, onComplete
   }
 
   return (
-    <Sheet title={run.name} subtitle={`${run.lines.length} payment${run.lines.length === 1 ? "" : "s"} · ${usd(total)} · each one is encrypted`} onClose={() => !running && onClose()}
+    <Sheet title={run.name} subtitle={`${run.lines.length} payment${run.lines.length === 1 ? "" : "s"} · ${usd(total)} · each one is private`} onClose={() => !running && onClose()}
       footer={
         <div className="pb-1">
           {finished ? <button className={button("primary", "w-full py-3")} onClick={onClose}>Done</button> : (
             <button className={button("primary", "w-full py-3")} disabled={running || problems.length > 0 || (via === "agent" && !agent.ready)} onClick={via === "agent" ? startAgent : start}>
-              {running ? <><Loader2 className="size-4 animate-spin" />{via === "agent" ? "Your agent is sending" : `Sending ${doneCount + 1} of ${run.lines.length}`}</> : failedAt >= 0 || status.some((x) => x.state === "failed") ? "Retry the rest" : via === "agent" ? `Sign once and send · ${usd(total)}` : `Send · ${usd(total)}`}
+              {running ? <><Loader2 className="size-4 animate-spin" />{via === "agent" ? "Auto-pay is sending" : `Sending ${doneCount + 1} of ${run.lines.length}`}</> : failedAt >= 0 || status.some((x) => x.state === "failed") ? "Retry the rest" : via === "agent" ? `Sign once and send · ${usd(total)}` : `Send · ${usd(total)}`}
             </button>
           )}
-          {!finished && <p className="mt-2 text-center text-xs text-muted-foreground">{via === "agent" ? "One free signature. Your agent wallet sends the payments and pays the gas." : "You’ll confirm each payment in your wallet."}</p>}
+          {!finished && <p className="mt-2 text-center text-xs text-muted-foreground">{via === "agent" ? "One free signature. Your auto-pay wallet sends the payments and pays the gas." : "You’ll confirm each payment in your wallet."}</p>}
         </div>
       }>
       {!finished && (
         <div className="mt-2 grid grid-cols-2 gap-2" role="group" aria-label="How to send">
-          {([["wallet", "Confirm each", `${run.lines.length} wallet confirmation${run.lines.length === 1 ? "" : "s"}`, Wallet], ["agent", "Sign once", agent.ready ? "Your agent sends them" : "Agent not ready", Bot]] as const).map(([id, label, note, Icon]) => (
+          {([["wallet", "Confirm each", `${run.lines.length} wallet confirmation${run.lines.length === 1 ? "" : "s"}`, Wallet], ["agent", "Sign once", agent.ready ? "Auto-pay sends them" : "Auto-pay not ready", Bot]] as const).map(([id, label, note, Icon]) => (
             <button key={id} type="button" disabled={running} aria-pressed={via === id} onClick={() => { setVia(id); setChose(true); }}
               className={cn("rounded-2xl border p-3.5 text-left transition", via === id ? "border-primary bg-primary/10" : "border-border hover:bg-muted", running && "opacity-60")}>
               <Icon className={cn("size-4", via === id ? "text-primary" : "text-muted-foreground")} />
@@ -135,10 +135,10 @@ export function RunExecutor({ owner, run, policies, refresh, onClose, onComplete
           ))}
         </div>
       )}
-      {via === "agent" && !finished && !agent.ready && !agent.loading && <p role="status" className="mt-3 rounded-2xl bg-muted/50 p-3.5 text-xs text-muted-foreground">{agent.reason}</p>}
-      {agentError && <p role="alert" className="mt-3 rounded-2xl border border-warning/30 bg-warning/[0.06] p-3.5 text-xs text-warning">{agentError}</p>}
+      {via === "agent" && !finished && !agent.ready && !agent.loading && <p role="status" className="mt-3 rounded-2xl bg-muted p-3.5 text-xs text-muted-foreground">{agent.reason}</p>}
+      {agentError && <p role="alert" className="mt-3 rounded-2xl bg-warning/10 p-3.5 text-xs text-warning">{agentError}</p>}
       {problems.length > 0 && (
-        <div role="alert" className="mt-2 space-y-1.5 rounded-2xl border border-warning/30 bg-warning/[0.06] p-4 text-sm text-warning">
+        <div role="alert" className="mt-2 space-y-1.5 rounded-2xl bg-warning/10 p-4 text-sm text-warning">
           <p className="flex items-center gap-2 font-medium"><AlertTriangle className="size-4" />Fix this before running</p>
           <ul className="list-disc space-y-1 pl-5 text-xs">{problems.map((p) => <li key={p}>{p}</li>)}</ul>
         </div>

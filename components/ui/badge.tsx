@@ -2,7 +2,7 @@ import { cn } from "@/lib/utils";
 
 const tones = {
   neutral: "bg-muted text-muted-foreground",
-  primary: "bg-primary/12 text-ring",
+  primary: "bg-primary/12 text-primary",
   success: "bg-success/10 text-success",
   warning: "bg-warning/10 text-warning",
 };

@@ -2,6 +2,22 @@
 
 This page explains what Veil keeps private, who can decrypt it, and where it stops protecting you. Veil runs on BNB Smart Chain Testnet with Zama's confidential protocol (fully homomorphic encryption, FHE).
 
+## Words in the app and in this document
+
+The app uses plain words. This document uses the protocol terms.
+
+| In the app | Here |
+| --- | --- |
+| Private balance | Confidential balance (cUSDC) |
+| Add money / Withdraw | Shield / unshield |
+| Spending rule | Policy |
+| Needs your OK above | Approval threshold |
+| Show amount | Decrypt |
+| Auto-pay | Agent |
+| Share proof | Selective disclosure (an audit grant for one payment or one policy) |
+
+After you connect and sign once, the app decrypts your own balance, recent amounts and limits so they show without extra taps. This uses the same permit as a manual decrypt. The values stay in memory for the browser session and are cleared when you disconnect or switch wallet.
+
 ## Roles
 
 | Role | Who | Power |

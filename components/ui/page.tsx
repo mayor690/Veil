@@ -17,7 +17,7 @@ export function PageHeader({ title, note, children }: { title: string; note: str
 }
 export function EmptyState({ icon: Icon, title, note, children }: { icon: LucideIcon; title: string; note: string; children?: React.ReactNode }) {
   return (
-    <div className="flex flex-col items-center rounded-2xl border border-dashed border-border-strong px-6 py-16 text-center md:py-20">
+    <div className="flex flex-col items-center rounded-3xl border border-dashed border-border-strong px-6 py-16 text-center md:py-20">
       <span className="grid size-14 place-items-center rounded-2xl bg-primary/10"><Icon className="size-6 text-primary" strokeWidth={1.5} /></span>
       <h2 className="mt-5 text-lg font-medium">{title}</h2>
       <p className="mt-2 max-w-sm text-sm text-muted-foreground">{note}</p>

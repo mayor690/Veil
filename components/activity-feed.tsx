@@ -21,7 +21,7 @@ function Row({ e }: { e: Event }) {
           <span className="block truncate text-sm">{e.policy}</span>
           <span className="block truncate text-xs text-muted-foreground">
             {show ? <span className="veil-in">Paid to {recipient}</span> : `${e.day}, ${e.time}`}
-            {e.pending && <span className="text-warning">, needs approval</span>}
+            {e.pending && <span className="text-warning">, needs your OK</span>}
             {e.decision === "declined" && <span className="text-warning">, declined</span>}
             {e.decision === "approved" && <span className="text-success">, approved</span>}
           </span>

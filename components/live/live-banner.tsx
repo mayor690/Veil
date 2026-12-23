@@ -10,7 +10,7 @@ import { shortAddress } from "@/lib/wallet";
 
 const COPY = {
   "no-contract": "Showing sample data. The VeilPayroll contract address isn't configured, so nothing is read from or written to the chain.",
-  "no-wallet": "Showing sample data. Connect a wallet to use your own encrypted policies and payouts on BNB Chain Testnet.",
+  "no-wallet": "Showing sample data. Connect a wallet to use your own private balance and payments on BNB Chain Testnet.",
   "wrong-network": `Showing sample data. Switch your wallet to ${ACTIVE_NETWORK.name} to go live.`,
 } as const;
 
@@ -22,7 +22,7 @@ export function ModeBanner() {
     return (
       <div className="mb-6 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-success/20 bg-success/[0.05] px-4 py-3 text-sm">
         <Badge tone="success"><Radio className="size-3" />Live</Badge>
-        <span className="text-muted-foreground">Encrypted on {ACTIVE_NETWORK.short} Testnet by Zama.</span>
+        <span className="text-muted-foreground">Private on {ACTIVE_NETWORK.short} Testnet.</span>
         <a href={explorerAddress(PAYROLL_ADDRESS)} target="_blank" rel="noopener noreferrer" className="ml-auto inline-flex items-center gap-1.5 font-mono text-xs text-ring hover:underline">
           {shortAddress(PAYROLL_ADDRESS)}<ExternalLink className="size-3" />
         </a>

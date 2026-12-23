@@ -9,7 +9,7 @@ export function Avatar({ name, address, className }: { name?: string; address: s
   return (
     <span
       aria-hidden
-      className={cn("grid size-10 shrink-0 place-items-center rounded-full text-sm font-medium text-white/95 ring-1 ring-white/10", className)}
+      className={cn("grid size-10 shrink-0 place-items-center rounded-full text-sm font-medium text-white/95 ring-1 ring-border", className)}
       style={{ background: `linear-gradient(135deg, hsl(${h} 55% 52%), hsl(${(h + 40) % 360} 50% 36%))` }}
     >
       {letters}

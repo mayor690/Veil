@@ -24,7 +24,7 @@ export function PolicyForm({ policy, onSave, onCancel, submitLabel, cancelLabel 
   const specific = f.recipient === "Specific addresses";
   const list = f.addresses.split(/[\s,]+/).filter(Boolean);
   const errors = {
-    name: f.name.trim() ? "" : "Give this policy a name.",
+    name: f.name.trim() ? "" : "Give this rule a name.",
     daily: daily > 0 ? "" : "Enter a daily limit above $0.",
     weekly: weekly > 0 && weekly >= daily ? "" : "Weekly limit must be at least the daily limit.",
     threshold: !f.threshold || (threshold > 0 && threshold < daily) ? "" : "Set this above $0 and below the daily limit.",
@@ -52,17 +52,17 @@ export function PolicyForm({ policy, onSave, onCancel, submitLabel, cancelLabel 
         <div className="flex-1 space-y-5 overflow-y-auto p-6">
           <Field label="Name" error={err("name")}><input className={input} value={f.name} onChange={set("name")} placeholder="Design contractors" /></Field>
           <fieldset>
-            <legend className="text-sm">Who can the agent pay?</legend>
+            <legend className="text-sm">Who can be paid?</legend>
             <div className="mt-2 grid grid-cols-2 gap-2">
               {RECIPIENTS.map((r) => (
                 <button type="button" key={r} aria-pressed={f.recipient === r} onClick={() => setF({ ...f, recipient: r })}
-                  className={cn("rounded-xl border px-3 py-2.5 text-sm transition", f.recipient === r ? "border-primary bg-primary/10" : "border-border text-muted-foreground hover:bg-muted")}>{r}</button>
+                  className={cn("rounded-2xl border px-3 py-2.5 text-sm transition", f.recipient === r ? "border-primary bg-primary/10" : "border-border text-muted-foreground hover:bg-muted")}>{r}</button>
               ))}
             </div>
           </fieldset>
           {specific && <Field label="Addresses, one per line" error={err("addresses")}><textarea rows={3} className={cn(input, "font-mono")} value={f.addresses} onChange={set("addresses")} /></Field>}
           <div className="grid grid-cols-2 gap-3">{money("daily", "Daily limit (USD)")}{money("weekly", "Weekly limit (USD)")}</div>
-          {money("threshold", "Ask me to approve above (optional)")}
+          {money("threshold", "Needs your OK above (optional)")}
         </div>
         <footer className="flex justify-end gap-3 border-t border-border p-4">
           <button type="button" onClick={onCancel} className={button("ghost")}>{cancelLabel}</button>

@@ -1,5 +1,5 @@
 "use client";
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { useStore } from "@/lib/store";
 
 /**
@@ -14,7 +14,7 @@ type PrivacyCtx = {
 };
 
 const Ctx = createContext<PrivacyCtx>({
-  revealed: false,
+  revealed: true,
   toggle: () => {},
   setRevealed: () => {},
   hide: () => {},
@@ -23,15 +23,10 @@ const Ctx = createContext<PrivacyCtx>({
 export const usePrivacy = () => useContext(Ctx);
 
 export function PrivacyProvider({ children }: { children: React.ReactNode }) {
-  const [revealed, setRevealedState] = useState(false);
+  // Amounts show as soon as they are decrypted; the eye hides them any time.
+  const [revealed, setRevealedState] = useState(true);
   const [state] = useStore();
-  const autoHide = state?.privacy.autoHide ?? true;
-  const hideByDefault = state?.privacy.hideByDefault ?? true;
-  const applied = useRef(false);
-  useEffect(() => {
-    // Honour "Hide amounts by default" once, when saved settings first load.
-    if (state && !applied.current) { applied.current = true; if (!hideByDefault) setRevealedState(true); }
-  }, [state, hideByDefault]);
+  const hideWhenAway = state?.privacy.hideWhenAway ?? false;
 
   const setRevealed = useCallback((on: boolean) => setRevealedState(on), []);
   const hide = useCallback(() => setRevealedState(false), []);
@@ -39,11 +34,11 @@ export function PrivacyProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const onVis = () => {
-      if (document.hidden && autoHide) setRevealedState(false);
+      if (document.hidden && hideWhenAway) setRevealedState(false);
     };
     document.addEventListener("visibilitychange", onVis);
     return () => document.removeEventListener("visibilitychange", onVis);
-  }, [autoHide]);
+  }, [hideWhenAway]);
 
   const value = useMemo(
     () => ({ revealed, toggle, setRevealed, hide }),
@@ -53,7 +48,7 @@ export function PrivacyProvider({ children }: { children: React.ReactNode }) {
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
-/** Hidden values sit behind a violet veil bar until the header eye (or local reveal) turns display on. */
+/** Hidden values sit behind a soft bar until they are decrypted and the eye is on. */
 export function Veiled({
   children,
   show,
@@ -70,7 +65,7 @@ export function Veiled({
       role="img"
       aria-label="Hidden"
       style={{ width }}
-      className="veil-bar inline-block h-[0.7em] max-w-full rounded-full bg-gradient-to-r from-primary/45 via-primary/15 to-primary/45 align-baseline"
+      className="veil-bar inline-block h-[0.7em] max-w-full rounded-full bg-gradient-to-r from-primary/30 via-primary/10 to-primary/30 align-baseline"
     />
   );
 }

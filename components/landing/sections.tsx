@@ -7,14 +7,14 @@ const heading = "text-2xl font-medium md:text-3xl";
 
 export function HowItWorks() {
   const steps = [
-    [ScrollText, "Set the rules", "Choose who can be paid, daily and weekly limits, and the amount above which your agent must ask you first."],
-    [Sparkles, "Your agent pays", "Salaries, contractor invoices and agent services are paid inside your policy. Anything above your threshold waits for you."],
-    [FileCheck2, "Reveal or prove", "Look at any figure when you need to. Or share a proof that a payment followed policy, without the amount."],
+    [ScrollText, "Add money", "Move money into your private balance in one tap. Only you can see it."],
+    [Sparkles, "Send and schedule", "Pay anyone, or set up auto-pay for salaries and invoices. Spending rules keep it inside your limits, and big payments wait for your OK."],
+    [FileCheck2, "Share proof", "Show one payment to someone you choose, like an accountant. They see that payment and nothing else."],
   ] as const;
   return (
     <section id="how" className="scroll-mt-24 border-t border-border py-16 md:py-24">
       <p className="text-xs uppercase tracking-[0.1em] text-primary">How it works</p>
-      <h2 className={`mt-3 max-w-xl ${heading}`}>Three steps from rules to private payroll.</h2>
+      <h2 className={`mt-3 max-w-xl ${heading}`}>Three steps to private payments.</h2>
       <ol className="mt-10 grid gap-4 md:grid-cols-3">
         {steps.map(([Icon, title, body], i) => (
           <li key={title}>
@@ -35,15 +35,15 @@ export function HowItWorks() {
 
 export function Principles() {
   const items = [
-    [ShieldCheck, "You set the limits", "Per-day and per-week caps, allowed recipients, and an approval threshold. The agent can’t go past them."],
+    [ShieldCheck, "You set the limits", "Daily and weekly limits, who can be paid, and an amount above which a payment needs your OK."],
     [Wallet, "Your wallet, your keys", "Connect your own wallet on BNB Chain. Funds stay in your wallet, and Veil never asks for a seed phrase or a private key."],
-    [EyeOff, "Encrypted, not just hidden", "Limits, spend and every amount are encrypted onchain with Zama’s fully homomorphic encryption. The contract checks limits on ciphertext, so nobody learns a figure, not even the chain."],
-    [FileCheck2, "Disclose only what’s needed", "Give an auditor permission to decrypt one payment or one policy. They see exactly that, and nothing else."],
+    [EyeOff, "Private by default", "Your balance, limits and every amount are encrypted onchain (Zama FHE). The rules are checked without anyone seeing the numbers, not even the network."],
+    [FileCheck2, "Share only what’s needed", "Share proof of one payment. They see exactly that, and nothing else."],
   ] as const;
   return (
     <section id="privacy" className="scroll-mt-24 border-t border-border py-16 md:py-24">
       <p className="text-xs uppercase tracking-[0.1em] text-primary">Built around control</p>
-      <h2 className={`mt-3 max-w-xl ${heading}`}>Payroll that keeps its figures to itself.</h2>
+      <h2 className={`mt-3 max-w-xl ${heading}`}>Only you know your balance.</h2>
       <div className="mt-10 grid gap-x-10 gap-y-8 sm:grid-cols-2">
         {items.map(([Icon, title, body]) => (
           <div key={title} className="flex gap-4">
@@ -57,8 +57,8 @@ export function Principles() {
 }
 
 export function Roadmap() {
-  const now = ["Encrypted daily, weekly and approval limits, enforced on ciphertext in a smart contract", "Encrypted payouts in confidential USDC, straight from your wallet to the recipient", "Hold, approve or decline payments above your threshold", "Agent access that can pay but can’t read limits, plus selective disclosure to auditors"];
-  const next = ["Hide recipient addresses with stealth addresses", "Independent security audit before any mainnet use", "Recurring payroll schedules run by the agent", "More networks"];
+  const now = ["Private daily, weekly and approval limits, enforced by a smart contract", "Private payments in USDC, straight from your wallet to the recipient", "Hold, approve or decline payments above your limit", "Auto-pay that can send but can’t see your limits, plus Share proof for single payments"];
+  const next = ["Hide recipient addresses with stealth addresses", "Independent security audit before any mainnet use", "Fully hands-off recurring payments", "More networks"];
   const List = ({ items, done }: { items: string[]; done?: boolean }) => (
     <ul className="mt-5 space-y-3">
       {items.map((t) => (

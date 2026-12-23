@@ -1,14 +1,16 @@
 "use client";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Page, PageHeader } from "@/components/ui/page";
 import { button } from "@/components/ui/button";
 import { ActivityFeed } from "@/components/activity-feed";
 import { useStore } from "@/lib/store";
 import { LiveActivity } from "@/components/live/live-activity";
+import { ReceivedPanel } from "@/components/recipient/received-view";
 import { useLive } from "@/lib/veil/use-live";
 import { events, resolve } from "@/lib/activity";
-import { Download, KeyRound } from "lucide-react";
+import { Download, Eye, EyeOff } from "lucide-react";
 import { usePrivacy } from "@/components/privacy";
+import { cn } from "@/lib/utils";
 
 function DemoActivity() {
   const [state] = useStore();
@@ -20,7 +22,7 @@ function DemoActivity() {
   const list = resolve(events, state.decisions);
 
   function exportCsv() {
-    const rows = [["id", "title", "kind", "pending", "amount"].join(",")];
+    const rows = [["id", "title", "kind", "waiting", "amount"].join(",")];
     for (const e of list) {
       rows.push([e.id, JSON.stringify(e.title ?? ""), e.kind, e.pending ? "1" : "0", ""].join(","));
     }
@@ -33,15 +35,15 @@ function DemoActivity() {
 
   return (
     <>
-      <PageHeader title="Activity" note="Every payout is onchain, with its amount and outcome encrypted. Decrypt to see what happened.">
+      <PageHeader title="Activity" note="Sample payments. Connect a wallet to see your own. Only you can see the amounts.">
         <div className="flex gap-2 max-sm:w-full">
           <button type="button" className={button("secondary", "max-sm:flex-1")} onClick={exportCsv}>
             <Download className="size-4" />
             Export CSV
           </button>
           <button type="button" className={button("primary", "max-sm:flex-1")} onClick={() => setRevealed(!revealed)}>
-            <KeyRound className="size-4" />
-            {revealed ? "Hide values" : "Show values"}
+            {revealed ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+            {revealed ? "Hide amounts" : "Show amounts"}
           </button>
         </div>
       </PageHeader>
@@ -50,13 +52,35 @@ function DemoActivity() {
   );
 }
 
-export function ActivityView() {
-  const { ready, live } = useLive();
+type View = "sent" | "received";
+
+export function ActivityView({ initial = "sent" }: { initial?: View }) {
+  const { ready, live, address } = useLive();
+  const [view, setView] = useState<View>(initial);
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("view") === "received") setView("received");
+  }, []);
   if (!ready)
     return (
       <Page>
-        <div className="h-48 animate-pulse rounded-2xl bg-card" role="status" aria-label="Loading" />
+        <div className="h-48 animate-pulse rounded-3xl bg-card" role="status" aria-label="Loading" />
       </Page>
     );
-  return <Page>{live ? <LiveActivity /> : <DemoActivity />}</Page>;
+  if (!live || !address) return <Page><DemoActivity /></Page>;
+  return (
+    <Page>
+      <div className="mb-6 grid max-w-xs grid-cols-2 gap-1 rounded-2xl bg-muted p-1" role="tablist" aria-label="Activity">
+        {([["sent", "Sent"], ["received", "Received"]] as const).map(([id, label]) => (
+          <button key={id} type="button" role="tab" aria-selected={view === id} onClick={() => setView(id)}
+            className={cn("min-h-11 rounded-xl text-sm transition", view === id ? "bg-card font-medium text-foreground shadow-[var(--shadow-soft)]" : "text-muted-foreground hover:text-foreground")}>{label}</button>
+        ))}
+      </div>
+      {view === "sent" ? <LiveActivity /> : (
+        <>
+          <PageHeader title="Received" note="Payments sent to this wallet, and a link to ask someone to pay you." />
+          <ReceivedPanel address={address} />
+        </>
+      )}
+    </Page>
+  );
 }

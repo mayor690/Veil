@@ -9,7 +9,7 @@ const defaults = {
   policies: [] as Policy[], onboarded: false, wallet: "",
   decisions: {} as Record<string, Decision>,
   agent: { name: "Veil agent", description: "Pays salaries and invoices within policy.", paused: false },
-  privacy: { autoHide: true, hideByDefault: true, proofAmount: false },
+  privacy: { hideWhenAway: false, proofAmount: false },
 };
 type State = typeof defaults;
 let cache: State | undefined; // also the fallback when storage is blocked

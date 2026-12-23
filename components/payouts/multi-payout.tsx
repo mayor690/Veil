@@ -22,7 +22,7 @@ function units(v: string): bigint | null {
   try { const n = parseUnits(v || "0", TOKENS.decimals); return n > 0n && n <= MAX_AMOUNT ? n : null; } catch { return null; }
 }
 
-/** Pay several people from one policy in one go: the same amount each, a total split equally, or custom amounts. */
+/** Pay several people from one spending rule in one go: the same amount each, a total split equally, or custom amounts. */
 export function MultiPayout({ owner, policy, ready, onAddFunds, refresh }: {
   owner: Address; policy: LivePolicy; ready: boolean; onAddFunds: () => void; refresh: () => Promise<void>;
 }) {
@@ -56,15 +56,15 @@ export function MultiPayout({ owner, policy, ready, onAddFunds, refresh }: {
 
   const toggle = (a: Address) => setSelected((s) => (s.some((x) => x.toLowerCase() === a.toLowerCase()) ? s.filter((x) => x.toLowerCase() !== a.toLowerCase()) : [...s, a]));
   const editLine = (to: Address, v: string) => setCustom({ ...Object.fromEntries(lines.map((l) => [l.to.toLowerCase(), l.amount])), [to.toLowerCase()]: v });
-  const adhoc: PayRun = { id: "adhoc", name: `Payout to ${lines.length} people`, cadence: "once", nextDue: toISODate(new Date()), policyId: policy.id, lines };
+  const adhoc: PayRun = { id: "adhoc", name: `Payment to ${lines.length} people`, cadence: "once", nextDue: toISODate(new Date()), policyId: policy.id, lines };
 
   return (
     <div className="space-y-7">
       <fieldset>
         <div className="flex items-center justify-between">
-          <legend className="text-sm">Who gets paid</legend>
+          <legend className="text-sm">Who to pay</legend>
           <div className="flex gap-3 text-xs">
-            <button type="button" className="text-ring hover:underline" onClick={() => setSelected(policy.recipients.slice(0, MAX_PEOPLE))}>Select all</button>
+            <button type="button" className="text-primary hover:underline" onClick={() => setSelected(policy.recipients.slice(0, MAX_PEOPLE))}>Select all</button>
             {sel.length > 0 && <button type="button" className="text-muted-foreground hover:underline" onClick={() => { setSelected([]); setCustom(null); }}>Clear</button>}
           </div>
         </div>
@@ -87,9 +87,9 @@ export function MultiPayout({ owner, policy, ready, onAddFunds, refresh }: {
         <>
           <section>
             {custom ? (
-              <div className="flex items-center justify-between rounded-2xl bg-muted/50 px-4 py-3 text-sm">
+              <div className="flex items-center justify-between rounded-2xl bg-muted px-4 py-3 text-sm">
                 <span className="text-muted-foreground">Custom amounts</span>
-                <button type="button" className="text-ring hover:underline" onClick={() => setCustom(null)}>Use one amount instead</button>
+                <button type="button" className="text-primary hover:underline" onClick={() => setCustom(null)}>Use one amount instead</button>
               </div>
             ) : (
               <>
@@ -109,7 +109,7 @@ export function MultiPayout({ owner, policy, ready, onAddFunds, refresh }: {
               <li key={l.to} className="flex items-center gap-3 p-3">
                 <Avatar name={find(l.to)?.name} address={l.to} className="size-9 text-xs" />
                 <span className="min-w-0 flex-1 truncate text-sm">{nameOf(l.to)}</span>
-                <div className="flex w-28 items-center gap-1 rounded-xl border border-border bg-background px-2.5">
+                <div className="flex w-28 items-center gap-1 rounded-xl bg-muted px-2.5">
                   <span className="text-sm text-muted-foreground">$</span>
                   <input inputMode="decimal" aria-label={`Amount for ${nameOf(l.to)}`} className="h-10 w-full min-w-0 bg-transparent text-sm tabular-nums outline-none" value={l.amount}
                     onChange={(e) => editLine(l.to, e.target.value.replace(/[^0-9.]/g, ""))} />
@@ -121,21 +121,21 @@ export function MultiPayout({ owner, policy, ready, onAddFunds, refresh }: {
         </>
       )}
 
-      {!ready && <p className="rounded-2xl border border-warning/25 bg-warning/[0.06] p-3.5 text-sm text-warning">You need funds and authorization first. <button type="button" onClick={onAddFunds} className="underline">Add funds</button></p>}
+      {!ready && <p className="rounded-2xl bg-warning/10 p-3.5 text-sm text-warning">Add money first so you can send. <button type="button" onClick={onAddFunds} className="font-medium underline">Add money</button></p>}
 
       <div>
         <button type="button" className={button("primary", "w-full py-3.5 text-base")} disabled={!valid || !ready} onClick={() => setRunning(true)}>
           <Lock className="size-4" />
           {valid ? `Review and send to ${lines.length} ${lines.length === 1 ? "person" : "people"} · ${usd(total)}` : sel.length ? "Enter an amount for everyone" : "Choose who to pay"}
         </button>
-        {valid && <button type="button" className={button("ghost", "mt-2 w-full")} onClick={() => setSaving(true)}><Save className="size-4" />Save as a pay run to repeat it</button>}
-        <p className="mt-3 text-center text-xs text-muted-foreground">Each payment is encrypted separately. Observers see who was paid and when, not the amounts.</p>
+        {valid && <button type="button" className={button("ghost", "mt-2 w-full")} onClick={() => setSaving(true)}><Save className="size-4" />Save as a schedule to repeat it</button>}
+        <p className="mt-3 text-center text-xs text-muted-foreground">Each payment is private. Others can see who was paid and when, never the amounts.</p>
       </div>
 
       {importing && <CsvImport owner={owner} allowed={policy.recipients} onClose={() => setImporting(false)}
         onAdd={(rows) => { setSelected(rows.map((r) => r.to)); setCustom(Object.fromEntries(rows.map((r) => [r.to.toLowerCase(), r.amount]))); }} />}
       {saving && <RunEditor owner={owner} policies={[policy]} prefill={{ policyId: policy.id, lines }} onClose={() => setSaving(false)}
-        onSave={(r) => { save(r); setSaving(false); notify({ tone: "success", title: "Pay run saved", body: "Find it under Pay runs." }); }} />}
+        onSave={(r) => { save(r); setSaving(false); notify({ tone: "success", title: "Schedule saved", body: "Find it under Auto-pay." }); }} />}
       {running && <RunExecutor owner={owner} run={adhoc} policies={[policy]} refresh={refresh} onClose={() => setRunning(false)} onComplete={() => {}} />}
     </div>
   );

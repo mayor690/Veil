@@ -14,10 +14,8 @@ export const money = (v: bigint) =>
   );
 
 /**
- * Shows a decrypted amount only when:
- * 1) this session has decrypted the handle, and
- * 2) the global privacy eye is on (revealed).
- * Otherwise shows the veil bar.
+ * Shows an amount only when it has been unlocked this session and the eye is on.
+ * Otherwise shows a soft placeholder bar.
  */
 export function Secret({ handle, width = "6ch", maxIsOff }: { handle: string; width?: string; maxIsOff?: boolean }) {
   const clear = useRevealed();
@@ -42,8 +40,8 @@ type Props = {
   onError?: (m: string) => void;
 };
 
-/** Decrypts handles (wallet signs a permit). Turns the global eye on so amounts become visible. */
-export function RevealButton({ user, contract, handles, label = "Reveal", className, onError }: Props) {
+/** Fallback "Show amount" button for values that were not shown automatically. Turns the eye on so amounts become visible. */
+export function RevealButton({ user, contract, handles, label = "Show amount", className, onError }: Props) {
   const clear = useRevealed();
   const { revealed, setRevealed, hide } = usePrivacy();
   const [busy, setBusy] = useState(false);
@@ -73,7 +71,7 @@ export function RevealButton({ user, contract, handles, label = "Reveal", classN
         onClick={() => setRevealed(true)}
       >
         <KeyRound className="size-3.5" />
-        Show values
+        Show amounts
       </button>
     );
   }
@@ -99,12 +97,12 @@ export function RevealButton({ user, contract, handles, label = "Reveal", classN
       }}
     >
       {busy ? <Loader2 className="size-3.5 animate-spin" /> : <KeyRound className="size-3.5" />}
-      {busy ? "Decrypting" : label}
+      {busy ? "Checking" : label}
     </button>
   );
 }
 
-/** Clear session plaintext and mask the UI (used by a hard “forget decrypted values” action if needed). */
+/** Clear session amounts and mask the UI. */
 export function hardHideAll() {
   hideAll();
 }

@@ -47,9 +47,9 @@ export function Sheet({
       aria-labelledby="sheet-heading"
       className={cn(
         // Mobile: bottom sheet, content height capped around three-quarters of the viewport
-        "sheet fixed inset-x-0 bottom-0 top-auto z-50 m-0 flex w-full max-w-none flex-col overflow-hidden rounded-t-[28px] border-t border-border-strong bg-card text-foreground",
+        "sheet fixed inset-x-0 bottom-0 top-auto z-50 m-0 flex w-full max-w-none flex-col overflow-hidden rounded-t-[32px] border-t border-border shadow-[var(--shadow-pop)] bg-card text-foreground",
         "h-auto max-h-[74dvh]",
-        "backdrop:bg-black/65 backdrop:backdrop-blur-sm",
+        "backdrop:bg-[var(--scrim)] backdrop:backdrop-blur-sm",
         // Desktop: right-side panel
         "md:inset-y-0 md:left-auto md:right-0 md:h-dvh md:max-h-none md:max-w-[460px] md:rounded-none md:border-l md:border-t-0",
         className,

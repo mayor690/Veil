@@ -5,12 +5,12 @@ import { useSyncExternalStore } from "react";
 export type Stage = { kind: keyof typeof LABELS; label: string } | null;
 
 const LABELS = {
-  encrypting: "Encrypting in your browser",
+  encrypting: "Making your amount private",
   signing: "Confirm in your wallet",
   confirming: "Waiting for BNB Chain",
-  decrypting: "Sign to decrypt in your wallet",
-  unwrapping: "Submitting unwrap",
-  finalizing: "Waiting for public decryption",
+  decrypting: "Approve in your wallet to show amounts",
+  unwrapping: "Starting your withdrawal",
+  finalizing: "Finishing your withdrawal",
 } as const;
 
 let current: Stage = null;

@@ -36,15 +36,15 @@ function SentResult({ ctx, to }: { ctx: AssistantCtx; to: string }) {
   const sent = p ? clear[p.sent] : undefined, pending = p ? clear[p.pending] : undefined;
   const known = sent !== undefined && pending !== undefined;
   return (
-    <Panel icon={<Check className="size-4 text-success" />} title="Payout submitted" note={`To ${to}. The amount and outcome are encrypted onchain.`}>
+    <Panel icon={<Check className="size-4 text-success" />} title="Payment sent" note={`To ${to}. Only you can see the amount.`}>
       <p className="rounded-2xl bg-muted/50 p-3 text-sm text-muted-foreground">
-        {!known && "Decrypt to see whether it was paid, held for approval, or stopped by a limit."}
-        {known && sent! > 0n && <span className="text-foreground">Paid. The recipient’s confidential balance went up.</span>}
-        {known && sent! === 0n && pending! > 0n && <span className="text-foreground">Held for your approval, because it is above your threshold.</span>}
+        {!known && "Show the result to see whether it was paid, waiting for your OK, or stopped by a limit."}
+        {known && sent! > 0n && <span className="text-foreground">Paid. Their private balance went up.</span>}
+        {known && sent! === 0n && pending! > 0n && <span className="text-foreground">Waiting for your OK, because it is above your limit.</span>}
         {known && sent! === 0n && pending! === 0n && <span className="text-foreground">Not paid. It went over a limit, or your balance was too low.</span>}
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
-        {p && !known && PAYROLL_ADDRESS && <RevealButton user={ctx.owner} contract={PAYROLL_ADDRESS} handles={[p.sent, p.pending]} label="Decrypt result" className={button("primary", "px-3 py-1.5")} />}
+        {p && !known && PAYROLL_ADDRESS && <RevealButton user={ctx.owner} contract={PAYROLL_ADDRESS} handles={[p.sent, p.pending]} label="Show result" className={button("primary", "px-3 py-1.5")} />}
         {known && sent === 0n && pending! > 0n && p && !p.resolved && (
           <>
             <button type="button" className={button("primary", "px-3 py-1.5")} disabled={!!ctx.busy} onClick={() => ctx.run("ok", () => act.approvePayment(ctx.owner, p.id), "Payment approved")}><Check className="size-3.5" />Approve</button>
@@ -67,10 +67,10 @@ function PayConfirm({ intent, ctx, sent, onSent, onDismiss }: { intent: Extract<
   const amountOk = !!units && units > 0n && units <= MAX_AMOUNT;
   const before = r ? (ctx.snap?.payments ?? []).filter((p) => p.recipient.toLowerCase() === r.address.toLowerCase()) : [];
   const checks = [
-    { ok: !!policy?.active, text: policy ? `Policy “${policy.label}” is ${policy.active ? "active" : "paused"}` : "A policy covers this payee" },
-    { ok: ctx.shielded, text: ctx.shielded ? "Confidential balance is funded" : "No confidential balance yet. Add funds first." },
-    { ok: !!ctx.token?.operator, text: ctx.token?.operator ? "Veil can pay from your balance" : "Authorize Veil to pay from your balance first." },
-    { ok: !ctx.snap?.paused, text: ctx.snap?.paused ? "All payouts are paused" : "Payouts are running" },
+    { ok: !!policy?.active, text: policy ? `Spending rule “${policy.label}” is ${policy.active ? "active" : "paused"}` : "A spending rule covers this payee" },
+    { ok: ctx.shielded, text: ctx.shielded ? "Private balance has money" : "Your private balance is empty. Add money first." },
+    { ok: !!ctx.token?.operator, text: ctx.token?.operator ? "Veil can send from your balance" : "Add money first so Veil can send for you." },
+    { ok: !ctx.snap?.paused, text: ctx.snap?.paused ? "All payments are paused" : "Payments are running" },
     { ok: amountOk, text: amountOk ? "Amount is valid" : "Enter an amount above $0" },
   ];
   const blocked = !!intent.error || !r || !policy;
@@ -78,7 +78,7 @@ function PayConfirm({ intent, ctx, sent, onSent, onDismiss }: { intent: Extract<
   const qs = r ? new URLSearchParams({ to: r.address, amount: intent.amount, ...(policy ? { policy: String(policy.id) } : {}) }).toString() : "";
 
   return (
-    <Panel icon={<Send className="size-4" />} title={blocked ? "Can’t pay yet" : "Confirm payout"} note={blocked ? undefined : "Nothing is sent until you confirm and sign in your wallet."}>
+    <Panel icon={<Send className="size-4" />} title={blocked ? "Can’t send yet" : "Confirm payment"} note={blocked ? undefined : "Nothing is sent until you confirm and sign in your wallet."}>
       {intent.error && <p role="alert" className="mb-3 rounded-2xl border border-warning/30 bg-warning/[0.06] p-3 text-sm text-warning">{intent.error}</p>}
       {r && (
         <>
@@ -91,9 +91,9 @@ function PayConfirm({ intent, ctx, sent, onSent, onDismiss }: { intent: Extract<
             <p className="text-xl font-medium tabular-nums">{intent.amount ? usd(Number(intent.amount)) : "—"}</p>
           </div>
           <dl className="mt-2 divide-y divide-border">
-            <Row k="Policy">{policy ? <>{policy.label}<span className="text-muted-foreground"> · #{policy.id}</span></> : "—"}</Row>
-            <Row k="Paid before">{before.length ? <>{before.length} time{before.length === 1 ? "" : "s"}<span className="text-muted-foreground"> · last {day(before[0].submittedAt)}</span></> : "First payout"}</Row>
-            <Row k="Privacy"><span className="inline-flex items-center gap-1.5"><Lock className="size-3.5 text-primary" />Amount encrypted</span></Row>
+            <Row k="Spending rule">{policy ? <>{policy.label}<span className="text-muted-foreground"> · #{policy.id}</span></> : "—"}</Row>
+            <Row k="Paid before">{before.length ? <>{before.length} time{before.length === 1 ? "" : "s"}<span className="text-muted-foreground"> · last {day(before[0].submittedAt)}</span></> : "First payment"}</Row>
+            <Row k="Privacy"><span className="inline-flex items-center gap-1.5"><Lock className="size-3.5 text-primary" />Amount stays private</span></Row>
           </dl>
           <ul className="mt-2 space-y-1.5 rounded-2xl bg-muted/40 p-3">{checks.map((c) => <Check1 key={c.text} {...c} />)}</ul>
         </>
@@ -101,11 +101,11 @@ function PayConfirm({ intent, ctx, sent, onSent, onDismiss }: { intent: Extract<
       <div className="mt-4 flex flex-wrap gap-2">
         {intent.needPayee && <button type="button" className={button("secondary", "flex-1")} onClick={() => ctx.say(`add payee ${intent.needPayee!.query} 0x…`)}>Add payee</button>}
         <button type="button" className={button("ghost", "flex-1")} onClick={onDismiss}>Cancel</button>
-        {r && !blocked && <button type="button" className={button("secondary", "flex-1")} onClick={() => ctx.go(`/payouts?${qs}`)}>Edit in Payouts</button>}
+        {r && !blocked && <button type="button" className={button("secondary", "flex-1")} onClick={() => ctx.go(`/payouts?${qs}`)}>Edit in Send</button>}
         <button type="button" className={button("primary", "min-w-full flex-1 py-3")} disabled={!ready || !!ctx.busy}
-          onClick={async () => { if (r && policy && units && (await ctx.run("assistant-pay", () => act.pay(ctx.owner, ctx.owner, policy.id, r.address, units!), "Payout submitted"))) onSent(); }}>
+          onClick={async () => { if (r && policy && units && (await ctx.run("assistant-pay", () => act.pay(ctx.owner, ctx.owner, policy.id, r.address, units!), "Payment sent"))) onSent(); }}>
           {ctx.busy === "assistant-pay" ? <Loader2 className="size-4 animate-spin" /> : <Lock className="size-4" />}
-          {ctx.busy === "assistant-pay" ? "Sending" : ready ? `Encrypt and send ${usd(Number(intent.amount))}` : "Fix the items above to send"}
+          {ctx.busy === "assistant-pay" ? "Sending" : ready ? `Send ${usd(Number(intent.amount))}` : "Fix the items above to send"}
         </button>
       </div>
     </Panel>
@@ -117,7 +117,7 @@ function RunConfirm({ intent, ctx, onConfirm, onDismiss }: { intent: Extract<Ass
   if (!r) {
     return (
       <Panel icon={<CalendarClock className="size-4" />} title="Can’t run payroll" note={intent.error}>
-        <div className="flex gap-2"><button type="button" className={button("ghost", "flex-1")} onClick={onDismiss}>Dismiss</button><button type="button" className={button("secondary", "flex-1")} onClick={() => ctx.ask("runs")}>See pay runs</button></div>
+        <div className="flex gap-2"><button type="button" className={button("ghost", "flex-1")} onClick={onDismiss}>Dismiss</button><button type="button" className={button("secondary", "flex-1")} onClick={() => ctx.ask("runs")}>See auto-pay</button></div>
       </Panel>
     );
   }
@@ -125,12 +125,12 @@ function RunConfirm({ intent, ctx, onConfirm, onDismiss }: { intent: Extract<Ass
   const total = r.lines.reduce((n, l) => n + (Number(l.amount) || 0), 0);
   const offPolicy = r.lines.filter((l) => !policy?.recipients.some((x) => x.toLowerCase() === l.to.toLowerCase()));
   const checks = [
-    { ok: !!policy?.active, text: policy ? `Policy “${policy.label}” is ${policy.active ? "active" : "paused"}` : "The policy for this run no longer exists" },
-    { ok: offPolicy.length === 0, text: offPolicy.length ? `${offPolicy.map((l) => ctx.nameOf(l.to)).join(", ")} ${offPolicy.length === 1 ? "isn’t" : "aren’t"} on the policy` : "Everyone is on the policy" },
-    { ok: ctx.shielded && !!ctx.token?.operator, text: ctx.shielded && ctx.token?.operator ? "Funded and authorized" : "Add funds and authorize Veil first" },
+    { ok: !!policy?.active, text: policy ? `Policy “${policy.label}” is ${policy.active ? "active" : "paused"}` : "The spending rule for this schedule no longer exists" },
+    { ok: offPolicy.length === 0, text: offPolicy.length ? `${offPolicy.map((l) => ctx.nameOf(l.to)).join(", ")} ${offPolicy.length === 1 ? "isn’t" : "aren’t"} on the rule` : "Everyone is on the rule" },
+    { ok: ctx.shielded && !!ctx.token?.operator, text: ctx.shielded && ctx.token?.operator ? "Money is ready" : "Add money first" },
   ];
   return (
-    <Panel icon={<CalendarClock className="size-4" />} title={`Run “${r.name}”`} note={`${r.lines.length} payment${r.lines.length === 1 ? "" : "s"} · ${usd(total)} · ${ctx.agent.ready ? "sign once with your agent, or confirm each" : "you confirm each in your wallet"}`}>
+    <Panel icon={<CalendarClock className="size-4" />} title={`Run “${r.name}”`} note={`${r.lines.length} payment${r.lines.length === 1 ? "" : "s"} · ${usd(total)} · ${ctx.agent.ready ? "sign once with auto-pay, or confirm each" : "you confirm each in your wallet"}`}>
       <ul className="divide-y divide-border rounded-2xl border border-border bg-card/50">
         {r.lines.slice(0, 6).map((l) => (
           <li key={l.to} className="flex items-center gap-3 px-3 py-2.5">
@@ -144,7 +144,7 @@ function RunConfirm({ intent, ctx, onConfirm, onDismiss }: { intent: Extract<Ass
       <ul className="mt-3 space-y-1.5 rounded-2xl bg-muted/40 p-3">{checks.map((c) => <Check1 key={c.text} {...c} />)}</ul>
       <div className="mt-4 flex gap-2">
         <button type="button" className={button("ghost", "flex-1")} onClick={onDismiss}>Cancel</button>
-        <button type="button" className={button("primary", "flex-1")} onClick={onConfirm}>Open pay run</button>
+        <button type="button" className={button("primary", "flex-1")} onClick={onConfirm}>Open schedule</button>
       </div>
     </Panel>
   );

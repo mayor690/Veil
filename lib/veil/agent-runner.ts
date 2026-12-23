@@ -200,7 +200,7 @@ export async function runAgentPayroll(opts: RunOptions = {}): Promise<RunResult>
       ...base,
       ok: false,
       skipped: true,
-      reason: `Agent ${agent} is not approved. Owner must call setAgent(${agent}, true) from Payouts.`,
+      reason: `The auto-pay wallet ${agent} is not allowed yet. The owner must allow it under Auto-pay first.`,
     };
   }
 

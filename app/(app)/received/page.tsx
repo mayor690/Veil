@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { ReceivedView } from "@/components/recipient/received-view";
+import { ActivityView } from "@/components/activity/activity-view";
 
 export const metadata: Metadata = { title: "Received" };
 
 export default function Page() {
-  return <ReceivedView />;
+  return <ActivityView initial="received" />;
 }

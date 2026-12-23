@@ -13,8 +13,7 @@ const SpendArea = dynamic(() => import("./spend-area"), { ssr: false, loading: (
 const DAYS = 14;
 
 /**
- * Daily spend from the owner's own recent payouts. The amounts are encrypted, so the chart appears after
- * one decryption signature. Nothing is read from anywhere but your wallet's permit.
+ * Spending by day from your own recent payments. Only your wallet can read the amounts.
  */
 export function LiveSpend({ owner, payments, onError }: { owner: Address; payments: LivePayment[]; onError: (m: string) => void }) {
   const clear = useRevealed();
@@ -45,21 +44,21 @@ export function LiveSpend({ owner, payments, onError }: { owner: Address; paymen
     <Card className="min-w-0 p-5 md:p-6">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="font-medium">Daily spend</h2>
+          <h2 className="font-medium">Spending by day</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            {known && revealed ? `$${total.toLocaleString(undefined, { maximumFractionDigits: 2 })} sent in the last ${DAYS} days` : `Last ${DAYS} days, from your recent payouts`}
+            {known && revealed ? `$${total.toLocaleString(undefined, { maximumFractionDigits: 2 })} sent in the last ${DAYS} days` : `Last ${DAYS} days, from your recent payments`}
           </p>
         </div>
-        {inWindow.length > 0 && <RevealButton user={owner} contract={PAYROLL_ADDRESS!} handles={handles} label="Decrypt chart" onError={onError} />}
+        {inWindow.length > 0 && <RevealButton user={owner} contract={PAYROLL_ADDRESS!} handles={handles} label="Show chart" onError={onError} />}
       </div>
       <div className="mt-5">
         {inWindow.length === 0 ? (
-          <p className="grid h-52 place-items-center rounded-xl border border-dashed border-border text-center text-sm text-muted-foreground">No payouts in the last {DAYS} days.</p>
+          <p className="grid h-52 place-items-center rounded-2xl border border-dashed border-border text-center text-sm text-muted-foreground">No payments in the last {DAYS} days.</p>
         ) : known && revealed ? (
           <SpendArea data={data} />
         ) : (
-          <div role="img" aria-label="Daily spend hidden" className="flex h-52 items-end gap-1.5">
-            {days.map((d, i) => <span key={d.key} style={{ height: `${28 + ((i * 37) % 60)}%` }} className="flex-1 rounded-full bg-gradient-to-b from-primary/35 to-primary/5" />)}
+          <div role="img" aria-label="Spending hidden" className="flex h-52 items-end gap-1.5">
+            {days.map((d, i) => <span key={d.key} style={{ height: `${28 + ((i * 37) % 60)}%` }} className="flex-1 rounded-full bg-gradient-to-b from-primary/30 to-primary/5" />)}
           </div>
         )}
       </div>

@@ -45,16 +45,16 @@ export function LimitsHealth({ snap, user, onError }: { snap?: LiveSnapshot; use
   return (
     <Card className="h-fit min-w-0 p-5 md:p-6">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="flex items-center gap-2 font-medium"><Activity className="size-4 text-primary" />Limits health</h2>
-        {policies.length > 0 && <RevealButton user={user} contract={PAYROLL_ADDRESS!} handles={handles} label="Decrypt" onError={onError} />}
+        <h2 className="flex items-center gap-2 font-medium"><Activity className="size-4 text-primary" />Spending limits</h2>
+        {policies.length > 0 && <RevealButton user={user} contract={PAYROLL_ADDRESS!} handles={handles} label="Show amounts" onError={onError} />}
       </div>
       {policies.length === 0 ? (
-        <p className="mt-4 text-sm text-muted-foreground">Create a policy to see how much of each limit your agent has used. <Link href="/policies?new=1" className="text-ring hover:underline">New policy</Link></p>
+        <p className="mt-4 text-sm text-muted-foreground">Create a spending rule to see how much of each limit you have used. <Link href="/policies?new=1" className="text-primary hover:underline">New spending rule</Link></p>
       ) : !open ? (
-        <p className="mt-4 text-sm text-muted-foreground">Limits and spend are encrypted. Decrypt once to see how close each policy is to its daily and weekly cap.</p>
+        <p className="mt-4 text-sm text-muted-foreground">Show amounts to see how close each spending rule is to its daily and weekly limit.</p>
       ) : (
         <>
-          <p className="mt-3 text-sm">{nearCount > 0 ? <span className="text-warning">{nearCount} polic{nearCount === 1 ? "y is" : "ies are"} close to a limit.</span> : <span className="text-success">All policies are well inside their limits.</span>}</p>
+          <p className="mt-3 text-sm">{nearCount > 0 ? <span className="text-warning">{nearCount} rule{nearCount === 1 ? " is" : "s are"} close to a limit.</span> : <span className="text-success">All your rules are well inside their limits.</span>}</p>
           <ul className="mt-4 space-y-5">
             {rows.map((r) => (
               <li key={r.p.id}>

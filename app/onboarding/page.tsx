@@ -13,10 +13,10 @@ import { ChainBadge } from "@/components/chain-badge";
 import { Logo } from "@/components/logo";
 import { shortAddress } from "@/lib/wallet";
 
-const STEPS = ["Connect wallet", "Create policy", "Activate agent"];
-const TITLES = ["Connect your wallet", "Set your first limit", "Ready to activate"];
+const STEPS = ["Connect wallet", "Set a limit", "All set"];
+const TITLES = ["Connect your wallet", "Set a spending limit", "You’re all set"];
 const NOTES = ["Veil only asks for your address and will help you switch to BNB Chain Testnet. Nothing is signed or moved.",
-  "Your agent has to stay inside this. You can change it any time.", "Check the details. This demo sends nothing onchain."];
+  "Payments stay inside this. You can change it any time.", "Check the details. This demo sends nothing onchain."];
 const primary = button("primary", "w-full py-3");
 const quiet = button("ghost", "w-full");
 const slide = { enter: (d: number) => ({ opacity: 0, x: 24 * d }), center: { opacity: 1, x: 0 }, exit: (d: number) => ({ opacity: 0, x: -24 * d }) };
@@ -71,7 +71,7 @@ export default function Onboarding() {
 
             {step === 1 && (
               <div className="mt-8">
-                <div className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card">
+                <div className="flex flex-col overflow-hidden rounded-3xl border border-border bg-card shadow-[var(--shadow-soft)]">
                   <PolicyForm policy={policy} submitLabel="Continue" cancelLabel="Back" onCancel={() => setStep(0)} onSave={(p) => { setPolicy(p); setStep(2); }} />
                 </div>
                 <button className={cn(quiet, "mt-3")} onClick={() => finish([])}>Skip for now</button>
@@ -81,14 +81,14 @@ export default function Onboarding() {
             {step === 2 && policy && (
               <div className="mt-10 space-y-3">
                 <span className="mx-auto mb-8 grid size-16 place-items-center rounded-2xl bg-primary/10"><ShieldCheck className="size-8 text-primary" strokeWidth={1.25} /></span>
-                <dl className="mb-6 space-y-3 rounded-2xl border border-border bg-card p-5 text-sm">
-                  {[["Wallet", shortAddress(wallet)], ["Policy", policy.name],
+                <dl className="mb-6 space-y-3 rounded-3xl border border-border bg-card p-5 text-sm shadow-[var(--shadow-soft)]">
+                  {[["Wallet", shortAddress(wallet)], ["Spending rule", policy.name],
                     ["Can pay", policy.recipient], ["Daily limit", usd(policy.daily)], ["Weekly limit", usd(policy.weekly)],
-                    ["Approval above", policy.threshold ? usd(policy.threshold) : "Not set"]].map(([k, v]) => (
+                    ["Needs your OK above", policy.threshold ? usd(policy.threshold) : "Not set"]].map(([k, v]) => (
                     <div key={k} className="flex justify-between gap-4"><dt className="text-muted-foreground">{k}</dt><dd className="truncate">{v}</dd></div>
                   ))}
                 </dl>
-                <button className={primary} onClick={() => finish([policy])}><Check className="mr-2 inline size-4" />Activate agent</button>
+                <button className={primary} onClick={() => finish([policy])}><Check className="mr-2 inline size-4" />Finish</button>
                 <button className={quiet} onClick={() => setStep(1)}>Back</button>
               </div>
             )}

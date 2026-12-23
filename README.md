@@ -2,7 +2,7 @@
 
 # Veil
 
-**Confidential payroll and agent payouts on BNB Chain.**
+**Private payroll and payments on BNB Chain.**
 
 Every limit and every amount is encrypted onchain. Your agent pays inside your rules and never sees the numbers.
 
@@ -61,8 +61,8 @@ Owner wallet ──encrypts limits──▶ VeilPayroll ◀──encrypted amoun
                               Recipient wallet
 ```
 
-1. **Fund.** Mint test USDC, **shield** it into confidential cUSDC, and authorize Veil as an operator on your balance. Veil never holds your funds: each payout moves cUSDC straight from you to the recipient. You can **unshield** cUSDC back to public Mock USDC when you need it.
-2. **Set policies.** Choose public recipients, then encrypt daily and weekly limits and an approval threshold in the browser before they leave the device.
+1. **Add money.** The app gets test USDC, **shields** it into confidential cUSDC (your private balance), and authorizes Veil as an operator on your balance. Veil never holds your funds: each payment moves cUSDC straight from you to the recipient. **Withdraw** unshields it back to public Mock USDC.
+2. **Spending rules (policies).** Choose public recipients, then encrypt daily and weekly limits and an approval threshold in the browser before they leave the device.
 3. **Pay.** The owner or an approved agent submits an encrypted amount, from the UI, a pay run, or the scheduled agent API.
 4. **Settle on ciphertext.**
    - Within limits and under the threshold: paid immediately.
@@ -88,39 +88,41 @@ Full threat model: [docs/PRIVACY_MODEL.md](docs/PRIVACY_MODEL.md).
 
 ## Product tour
 
+Veil is built to feel like a simple banking app. The app uses plain words: your **private balance**, **spending rules**, **auto-pay**, and **Share proof**. It follows your device's light or dark setting.
+
 | Area | What you can do |
 | --- | --- |
-| **Home** | Portfolio card, pending approvals, setup checklist, due pay runs, treasury health (runway and a monthly budget), limits health, a daily spend chart (decrypt once to draw it), recent payouts |
-| **Payouts** | A switcher at the top toggles **Payout** and **Pay runs**. Pay one person or several. Pick a policy and payees, or paste and import a CSV. Add funds (mint, shield, unshield, authorize) and approve a payout agent |
-| **Pay runs** (tab inside Payouts) | Save a payroll once with a weekly, monthly, or one-time schedule. Run it in a tap, with preflight checks and retry |
-| **Policies** | Create and update encrypted limits, manage recipients, pause a policy, share a policy with an auditor |
-| **Payees** | A local address book with names, roles, and optional `@handles`, shown everywhere an address would be |
-| **Activity** | Payouts grouped by day with a summary of paid, waiting and not paid. Decrypt, approve or decline held payments, send a payslip to the payee, share one payment with an auditor, print a monthly statement, export CSV |
-| **Received** | Recipient view: your confidential balance, inbound Veil payments, payslips the sender has shared with you, and a payment request link to send to whoever pays you |
-| **Assistant** | A sparkle button opens "Ask Veil". Type or tap: summary, balance, pending approvals, policies and limits, payees, pay runs, recent payouts, or a payment request link. "Pay @ada 2k" shows a confirmation with readiness checks, then sends in one step after you sign. It answers from your own data and never sends anything without your signature |
-| **Settings** | Wallet and network, agent defaults, local privacy defaults, disconnect |
+| **Home** | One private balance with **Add money**, **Send** and **Withdraw**. A "Needs your OK" strip when a payment is waiting, and your recent activity |
+| **Send** | Pick a person (a saved name, `@handle`, or wallet address) and an amount. Your first payment sets up an "Everyday spending" rule for you. Switch to **Several people** to pay a group, import a spreadsheet, or save a schedule |
+| **Activity** | Payments grouped by day with **Paid**, **Needs your OK** and **Not sent** status. Approve or decline held payments, **Share proof** of one payment, print a monthly statement, export CSV. A **Received** tab shows payments to you and a link to ask someone to pay you |
+| **More → Spending rules** | Daily and weekly limits and the amount above which a payment needs your OK. Pause a rule, add or remove people |
+| **More → Payees** | A local address book with names, roles and optional `@handles` |
+| **More → Auto-pay** | Save a payment schedule (weekly, monthly or one-time) and run it in a tap, or let an auto-pay wallet send it. Preflight checks and retry included |
+| **More → Insights** | Spending by day, how long your money lasts, and how close each rule is to its limits |
+| **More → Settings** | Wallet and network, privacy options, and a short "How privacy works" |
+| **Ask Veil** | A small assistant (from More, or the sparkle button on desktop). Ask for a summary, your balance, what needs your OK, your rules, payees, schedules, or a payment request link. "Pay @ada 2k" shows a confirmation, then sends after you sign. It never sends anything without your signature |
 
-Also: a command palette (Ctrl+K or Cmd+K), a hide/reveal toggle for all decrypted values, and phone-friendly bottom sheets.
+Also: a command palette (Ctrl+K or Cmd+K) and an eye icon in the header that hides or shows every amount.
 
-Payee names, `@handles`, and saved pay runs are stored **in your browser only**, per wallet. They never go onchain and are lost if you clear site data.
+After you connect your wallet and sign once, your private balance and recent amounts appear on their own. They stay visible for the browser session and are hidden again when you disconnect or switch wallet.
+
+Payee names, `@handles` and saved schedules are stored **in your browser only**, per wallet. They never go onchain and are lost if you clear site data.
 
 ### Connecting a wallet
 
 One picker lists every wallet installed in your browser. **WalletConnect** is available for phones when `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` is set, and on a phone with no wallet the picker offers links that open Veil inside MetaMask, Trust Wallet, or Coinbase Wallet. Veil reconnects the wallet you last used and forgets it when you disconnect. There is deliberately no email or social login: see the [privacy model](docs/PRIVACY_MODEL.md).
 
-### Funding flow (Payouts → Add funds)
+### Adding and withdrawing money
 
-1. **Mint** free Mock USDC on testnet.
-2. **Shield** public USDC into cUSDC (`wrap` on the Zama confidential wrapper).
-3. **Authorize** Veil as operator for about 30 days so `pay` can move cUSDC from you.
-4. **Unshield** (optional): convert cUSDC back to public Mock USDC with the Zama SDK (`unwrap`, public decryption, `finalizeUnwrap`). Your confidential balance is only decrypted when you ask.
+- **Add money** is one flow. If you hold less public test USDC than the amount, it first gets free test USDC. It then moves the amount to your private balance (`wrap` on the Zama confidential wrapper) and, if needed, lets Veil send payments from your balance for about 30 days. Your wallet asks you to confirm each step.
+- **Withdraw** moves money from your private balance back to public Mock USDC (`unwrap`, public decryption, `finalizeUnwrap`) with the Zama SDK.
 
 ### Paying people
 
-- **One person.** The amount is encrypted in the browser, then `pay(owner, policyId, recipient, handle, proof)` is sent.
-- **Several people.** Choose payees, then give everyone the same amount, split a total equally, or set custom amounts. Import rows from a spreadsheet (`@handle, amount` or `0x…, amount`) and save the list as a pay run to repeat it.
-- **How it is sent.** Every payment is its own encrypted transaction. Choose **Confirm each** (one wallet confirmation per payment) or **Sign once**: you sign one free message and the agent wallet sends them all and pays the gas. Retrying only resends payments that have not gone through.
-- **Held payments.** Under-threshold payments settle at once. Over-threshold payments wait for you in Activity.
+- **One person.** The amount is encrypted in the browser, then `pay(owner, policyId, recipient, handle, proof)` is sent. If the person is not on your spending rule yet, they are added first. If you have no rule, an "Everyday spending" rule is created on your first payment (up to $10,000 a day, $25,000 a week, your OK above $5,000). You can change it any time.
+- **Several people.** Choose people on a spending rule, then give everyone the same amount, split a total equally, or set custom amounts. Import rows from a spreadsheet (`@handle, amount` or `0x…, amount`) and save the list as a schedule.
+- **How it is sent.** Every payment is its own private transaction. Choose **Confirm each** (one wallet confirmation per payment) or **Sign once**: you sign one free message and the auto-pay wallet sends them all and pays the network fee.
+- **Needs your OK.** Payments above your limit wait for you in Activity.
 
 ---
 

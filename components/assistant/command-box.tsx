@@ -11,7 +11,7 @@ import { AssistantPreview } from "./preview";
 import { confirmIntent, useAssistantCtx } from "./use-assistant";
 
 type Entry = { id: number; from: "you" | "veil"; text?: string; intent?: AssistantIntent; sent?: boolean };
-const CHIPS = ["summary", "balance", "pending", "runs", "payees", "policies", "request"];
+const CHIPS = ["summary", "balance", "needs OK", "runs", "payees", "rules", "request"];
 let nextId = 1;
 
 /**
@@ -69,7 +69,7 @@ export function AssistantCommandBox({ autoFocus, onDone }: { autoFocus?: boolean
         <div>
           <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-primary/10 text-primary"><Sparkles className="size-6" /></span>
           <h3 className="mt-4 font-medium">Connect a wallet to ask Veil</h3>
-          <p className="mx-auto mt-1.5 max-w-xs text-sm text-muted-foreground">Veil answers from your own policies, payees and payouts, so it needs your wallet first.</p>
+          <p className="mx-auto mt-1.5 max-w-xs text-sm text-muted-foreground">Veil answers from your own spending rules, payees and payments, so it needs your wallet first.</p>
           <button type="button" className={button("primary", "mt-5")} onClick={() => { wallet.connect(); onDone?.(); }}><Wallet className="size-4" />Connect wallet</button>
         </div>
       </div>
@@ -84,7 +84,7 @@ export function AssistantCommandBox({ autoFocus, onDone }: { autoFocus?: boolean
             <div key={en.id} className="flex justify-end"><p className="max-w-[85%] rounded-2xl rounded-br-md bg-primary/20 px-3.5 py-2 text-sm">{en.text}</p></div>
           ) : (
             <div key={en.id} className="flex gap-2.5">
-              <span className="mt-1 grid size-7 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#c4b5fd] via-[#7c8cf8] to-[#5eead4] text-white"><Sparkles className="size-3.5" /></span>
+              <span className="mt-1 grid size-7 shrink-0 place-items-center rounded-full bg-primary/12 text-primary"><Sparkles className="size-3.5" /></span>
               <div className="min-w-0 flex-1">
                 {en.intent && (
                   <AssistantPreview intent={en.intent} ctx={ctx} sent={!!en.sent}
