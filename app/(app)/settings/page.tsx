@@ -13,6 +13,7 @@ import { LogOut } from "lucide-react";
 import { PermissionCard } from "@/components/payouts/permission-card";
 import { Avatar } from "@/components/ui/avatar";
 import { ThemeSwitch } from "@/components/theme-switch";
+import { RecoveryCard } from "@/components/recovery-card";
 import { useProfile } from "@/lib/veil/profile";
 import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
@@ -76,6 +77,8 @@ export default function Settings() {
           <p className="mt-3 text-xs text-muted-foreground">Your avatar is made from your name and wallet. The name stays in this browser. It is never shared or put onchain.</p>
         </Card>
       )}
+
+      <RecoveryCard />
 
       <Card className="p-5 md:p-6">
         <h2 className="mb-1 font-medium">Appearance</h2>

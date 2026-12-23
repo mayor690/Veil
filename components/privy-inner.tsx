@@ -1,10 +1,10 @@
 "use client";
 import { useEffect, useRef } from "react";
-import { PrivyProvider, useLogin, usePrivy, useWallets } from "@privy-io/react-auth";
+import { PrivyProvider, useExportWallet, useLogin, usePrivy, useWallets } from "@privy-io/react-auth";
 import { bscTestnet } from "viem/chains";
 import { notify } from "@/lib/toast";
 import { useStore } from "@/lib/store";
-import { PRIVY_APP_ID, clearPrivyRequest, usePrivyRequested } from "@/lib/privy-ui";
+import { PRIVY_APP_ID, clearPrivyRequest, setPrivySession, usePrivyRequested } from "@/lib/privy-ui";
 import { attachWalletListeners, refreshWallet } from "@/lib/use-wallet";
 import { disconnectWallet, rememberedWalletId, setActiveProvider, setSignOutHook, type Eth } from "@/lib/wallet";
 import { invalidateTokens } from "@/lib/veil/token-state";
@@ -17,9 +17,10 @@ function Bridge() {
   const [, update] = useStore();
   const done = useRef("");
   const { login } = useLogin({ onError: () => clearPrivyRequest() });
+  const { exportWallet } = useExportWallet();
 
   useEffect(() => {
-    setSignOutHook(() => { void logout(); done.current = ""; });
+    setSignOutHook(() => { void logout(); done.current = ""; setPrivySession(false); });
     return () => setSignOutHook(undefined);
   }, [logout]);
 
@@ -42,6 +43,7 @@ function Bridge() {
         const provider = (await embedded.getEthereumProvider()) as unknown as Eth;
         setActiveProvider(provider, "privy");
         update({ wallet: embedded.address });
+        setPrivySession(true, async () => { await exportWallet({ address: embedded.address }); });
         attachWalletListeners(update);
         void refreshWallet();
         invalidateTokens();
@@ -53,12 +55,13 @@ function Bridge() {
         clearPrivyRequest();
       }
     })();
-  }, [ready, walletsReady, authenticated, embedded, wanted, update]);
+  }, [ready, walletsReady, authenticated, embedded, wanted, update, exportWallet]);
 
   // The saved sign-in ended (for example it expired): clear it instead of showing a stale account.
   useEffect(() => {
     if (ready && !authenticated && !wanted && rememberedWalletId() === "privy") {
       void disconnectWallet();
+      setPrivySession(false);
       update({ wallet: "" });
     }
   }, [ready, authenticated, wanted, update]);

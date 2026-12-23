@@ -14,3 +14,18 @@ export const requestPrivyLogin = () => { wanted = true; emit(); };
 export const clearPrivyRequest = () => { if (wanted) { wanted = false; emit(); } };
 export const usePrivyRequested = () =>
   useSyncExternalStore((l) => { listeners.add(l); return () => { listeners.delete(l); }; }, () => wanted, () => false);
+
+// ------------------------------------------------ signed-in session (for Settings)
+let session = false;
+let exporter: (() => Promise<void>) | undefined;
+
+/** Set by the sign-in bridge when the Privy wallet is the active account. */
+export function setPrivySession(on: boolean, exportKey?: () => Promise<void>) {
+  const changed = session !== on;
+  session = on;
+  exporter = on ? exportKey ?? exporter : undefined;
+  if (changed) emit();
+}
+export const usePrivySession = () =>
+  useSyncExternalStore((l) => { listeners.add(l); return () => { listeners.delete(l); }; }, () => session, () => false);
+export const exportPrivyKey = () => exporter?.();
