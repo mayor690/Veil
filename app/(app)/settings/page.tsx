@@ -11,6 +11,9 @@ import { explorerAddress, shortAddress } from "@/lib/wallet";
 import { Badge } from "@/components/ui/badge";
 import { LogOut } from "lucide-react";
 import { PermissionCard } from "@/components/payouts/permission-card";
+import { Avatar } from "@/components/ui/avatar";
+import { ThemeSwitch } from "@/components/theme-switch";
+import { useProfile } from "@/lib/veil/profile";
 import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
@@ -40,6 +43,7 @@ export default function Settings() {
   const [draft, setDraft] = useState<{ name: string; description: string }>();
   const [note, setNote] = useState("");
   const w = useWallet();
+  const [profile, updateProfile] = useProfile(w.address || undefined);
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => { document.title = "Settings · Veil"; }, []);
   if (!state) return null;
@@ -59,6 +63,26 @@ export default function Settings() {
       <PageHeader title="Settings" note="Your wallet, your privacy, and how auto-pay behaves." />
 
       <div className="mx-auto max-w-2xl space-y-6">
+      {w.address && (
+        <Card id="profile" className="p-5 md:p-6">
+          <h2 className="mb-4 font-medium">Profile</h2>
+          <div className="flex items-center gap-4">
+            <Avatar name={w.demo ? "Demo" : profile.name} address={w.address} className="size-16 text-xl" />
+            <div className="min-w-0 flex-1">
+              <label className="text-sm" htmlFor="profile-name">Display name</label>
+              <input id="profile-name" className={input} maxLength={40} placeholder="Your name" disabled={w.demo} value={w.demo ? "Demo" : profile.name} onChange={(e) => updateProfile(() => ({ name: e.target.value }))} />
+            </div>
+          </div>
+          <p className="mt-3 text-xs text-muted-foreground">Your avatar is made from your name and wallet. The name stays in this browser. It is never shared or put onchain.</p>
+        </Card>
+      )}
+
+      <Card className="p-5 md:p-6">
+        <h2 className="mb-1 font-medium">Appearance</h2>
+        <p className="mb-4 text-xs text-muted-foreground">Auto follows your device. Your choice is saved on this device.</p>
+        <ThemeSwitch />
+      </Card>
+
       <Card className="p-5 md:p-6">
         <h2 className="mb-4 font-medium">Privacy</h2>
         <div className="divide-y divide-border">

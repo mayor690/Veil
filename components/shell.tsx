@@ -9,6 +9,8 @@ import { Sheet } from "./ui/sheet";
 import { CommandPalette, openPalette } from "./command-palette";
 import { AssistantFab } from "./assistant/fab";
 import { AutoReveal } from "./auto-reveal";
+import { AccountAvatar } from "./account-avatar";
+import { ThemeSwitch } from "./theme-switch";
 import { openAssistant } from "@/lib/assistant-ui";
 import { COPY, NAV } from "@/lib/copy";
 import { useStore } from "@/lib/store";
@@ -20,7 +22,7 @@ import { usePendingApprovals, usePendingWatcher } from "@/lib/veil/pending";
 import { useWallet } from "@/lib/use-wallet";
 import { shortAddress } from "@/lib/wallet";
 import { cn } from "@/lib/utils";
-import { Logo, Mark } from "./logo";
+import { Logo } from "./logo";
 import { Notifications } from "./ui/notifications";
 import { NotificationsBell } from "./notifications-bell";
 import { PrivacyProvider, usePrivacy } from "./privacy";
@@ -87,7 +89,7 @@ function Header() {
   return (
     <header className="sticky top-0 z-20 flex h-[calc(4rem+env(safe-area-inset-top))] items-center justify-between gap-3 bg-background/80 px-4 pt-[env(safe-area-inset-top)] backdrop-blur-xl md:h-16 md:px-10 md:pt-0">
       <div className="flex min-w-0 items-center gap-3">
-        <Link href="/" aria-label="Veil home" className="md:hidden"><Mark className="size-8" /></Link>
+        <AccountAvatar className="md:hidden" />
       </div>
       <div className="flex items-center gap-2">
         <button type="button" onClick={openPalette} aria-label="Search" className={button("ghost", "hidden px-3 md:inline-flex")}>
@@ -167,6 +169,8 @@ function BottomNav({ path }: { path: string }) {
             <span className="grid size-9 place-items-center rounded-xl bg-primary/10 text-primary"><Search className="size-4" /></span><span className="flex-1">Search</span><ChevronRight className="size-4 text-muted-foreground" />
           </button></li>
         </ul>
+        <p className="mb-2 mt-6 px-1 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">Appearance</p>
+        <ThemeSwitch />
       </Sheet>
     )}
     </>

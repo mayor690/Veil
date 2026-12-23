@@ -9,6 +9,8 @@ import { ACTIVE_NETWORK } from "@/lib/chains";
 import { useWallet } from "@/lib/use-wallet";
 import { explorerAddress, shortAddress } from "@/lib/wallet";
 import { cn } from "@/lib/utils";
+import { ThemeSwitch } from "@/components/theme-switch";
+import { useProfile } from "@/lib/veil/profile";
 
 function MenuItem({ children, onClick, href, danger }: { children: React.ReactNode; onClick?: () => void; href?: string; danger?: boolean }) {
   const cls = cn(
@@ -22,6 +24,7 @@ function MenuItem({ children, onClick, href, danger }: { children: React.ReactNo
 
 export function WalletButton() {
   const w = useWallet();
+  const [profile] = useProfile(w.address || undefined);
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
 
@@ -62,20 +65,22 @@ export function WalletButton() {
         aria-label={`Wallet ${w.address}. Open wallet menu.`}
         className={button("secondary", "gap-2.5 pl-3 pr-2.5")}
       >
-        <span className="relative flex size-2" aria-hidden>
+        <span className="relative flex size-2 md:hidden" aria-hidden>
           <span className={cn("absolute inline-flex size-full rounded-full opacity-60", ok ? "animate-ping bg-success" : "bg-warning")} />
           <span className={cn("relative inline-flex size-2 rounded-full", ok ? "bg-success" : "bg-warning")} />
         </span>
+        <Avatar name={w.demo ? "Demo" : profile.name} address={w.address} className={cn("-ml-1 hidden size-6 text-[10px] md:grid", !ok && "ring-2 ring-warning")} />
         <span className="tabular-nums">{w.demo ? "Demo wallet" : shortAddress(w.address)}</span>
         {w.balance && <span className="hidden text-muted-foreground tabular-nums lg:inline">{w.balance} {ACTIVE_NETWORK.currency.symbol}</span>}
         <ChevronDown className={cn("size-4 text-muted-foreground transition-transform", open && "rotate-180")} />
       </button>
 
       {open && (
-        <div role="menu" className="absolute right-0 top-[calc(100%+0.5rem)] z-50 w-[min(20rem,calc(100vw-2rem))] origin-top-right rounded-2xl border border-border-strong bg-card p-2 shadow-[0_24px_60px_-12px_rgb(0_0_0/0.85)]">
-          <div className="flex items-center gap-3 rounded-xl bg-background/60 p-3">
-            <Avatar name={w.demo ? "Demo" : ""} address={w.address} className="size-10" />
+        <div role="menu" className="absolute right-0 top-[calc(100%+0.5rem)] z-50 w-[min(20rem,calc(100vw-2rem))] origin-top-right rounded-2xl border border-border-strong bg-card p-2 shadow-[var(--shadow-pop)]">
+          <div className="flex items-center gap-3 rounded-2xl bg-muted p-3">
+            <Avatar name={w.demo ? "Demo" : profile.name} address={w.address} className="size-10" />
             <div className="min-w-0 flex-1">
+              {profile.name && !w.demo && <p className="truncate text-sm font-medium">{profile.name}</p>}
               <p className="truncate font-mono text-xs">{w.demo ? "Demo wallet" : shortAddress(w.address)}</p>
               <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
                 <span className={cn("size-1.5 rounded-full", ok ? "bg-success" : "bg-warning")} aria-hidden />
@@ -89,6 +94,7 @@ export function WalletButton() {
               <span>Gas balance</span><span className="tabular-nums text-foreground">{w.balance} {ACTIVE_NETWORK.currency.symbol}</span>
             </div>
           )}
+          <div className="mt-2 px-1"><p className="mb-1.5 px-2 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">Appearance</p><ThemeSwitch /></div>
           <div className="mt-1 space-y-0.5">
             {wrong && <MenuItem onClick={() => { void w.switchNetwork(); setOpen(false); }}><RefreshCw className="size-4 text-warning" />Switch to {ACTIVE_NETWORK.short} Testnet</MenuItem>}
             <MenuItem href="/settings#wallet" onClick={() => setOpen(false)}><Settings className="size-4 text-muted-foreground" />Wallet settings</MenuItem>

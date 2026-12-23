@@ -28,8 +28,11 @@
   --hero-from: #7a66ea;
   --hero-to: #5a46cf;
 }
+/* Theme: follows the device unless a choice is saved (data-theme on <html>). */
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --color-background: #0e0d11;
     --color-card: #17161b;
     --color-elevated: #1d1c22;
@@ -50,6 +53,27 @@
     --hero-from: #2a2542;
     --hero-to: #1a1727;
   }
+}
+:root[data-theme="dark"] {
+  --color-background: #0e0d11;
+  --color-card: #17161b;
+  --color-elevated: #1d1c22;
+  --color-muted: #232228;
+  --color-border: rgb(240 232 220 / 0.07);
+  --color-border-strong: rgb(240 232 220 / 0.15);
+  --color-foreground: #f2f0ec;
+  --color-muted-foreground: #a39ea0;
+  --color-primary: #9a8bf3;
+  --color-primary-foreground: #14102b;
+  --color-ring: #a99cf6;
+  --color-success: #6db597;
+  --color-warning: #d4a96f;
+  --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.3), 0 14px 36px -20px rgb(0 0 0 / 0.7);
+  --shadow-pop: 0 24px 60px -24px rgb(0 0 0 / 0.8);
+  --scrim: rgb(0 0 0 / 0.6);
+  --glow: rgb(154 139 243 / 0.1);
+  --hero-from: #2a2542;
+  --hero-to: #1a1727;
 }
 html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; overflow-x: clip; }
 /* iOS Safari zooms into any focused field under 16px; keep fields at 16px or larger on phones. */
