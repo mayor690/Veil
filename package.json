@@ -11,8 +11,10 @@
     "build:contracts": "forge build"
   },
   "dependencies": {
+    "@farcaster/mini-app-solana": "^1.1.3",
     "@fhevm/forge": "^0.14.1",
     "@fhevm/solidity": "^0.14.9",
+    "@privy-io/react-auth": "^3.54.0",
     "@walletconnect/ethereum-provider": "^2.26.2",
     "@zama-fhe/sdk": "^3.9.2",
     "clsx": "^2",

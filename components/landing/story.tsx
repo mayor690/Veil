@@ -7,7 +7,7 @@ const heading = "text-2xl font-medium md:text-3xl";
 export function TrustStrip() {
   const items: [LucideIcon, string, string][] = [
     [EyeOff, "Only you see your balance", "Amounts are private by default, even on a public network."],
-    [KeyRound, "No account, no email", "Sign in with your own wallet. Veil never holds your money."],
+    [KeyRound, "No account needed", "Use your own wallet, with no email. Veil never holds your money."],
     [FileCheck2, "Share proof when you choose", "Show one payment to someone you trust. Nothing else."],
   ];
   return (

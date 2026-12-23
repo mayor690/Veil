@@ -3,6 +3,7 @@ import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 import "./globals.css";
 import { ConnectHost } from "@/components/connect-host";
+import { PrivyHost } from "@/components/privy-host";
 
 const description =
   "Private payroll and payments on BNB Chain. Only you see your balance and amounts. Set spending rules, schedule auto-pay, and share proof of a single payment when you choose.";
@@ -43,6 +44,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         {children}
         <ConnectHost />
+        <PrivyHost />
       </body>
     </html>
   );

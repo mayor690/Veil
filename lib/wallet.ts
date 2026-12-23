@@ -160,6 +160,17 @@ const remember = (id: string) => { try { localStorage.setItem(LAST_KEY, id); } c
 const forget = () => { try { localStorage.removeItem(LAST_KEY); } catch { /* storage blocked */ } };
 const lastWallet = () => { try { return localStorage.getItem(LAST_KEY) ?? ""; } catch { return ""; } };
 export const hasRememberedWallet = () => lastWallet() !== "";
+export const rememberedWalletId = lastWallet;
+
+/** Use a provider that is not a browser extension, such as the email or Google sign-in wallet. */
+export function setActiveProvider(eth: Eth, id: string) {
+  activeProvider = eth;
+  remember(id);
+}
+
+let signOutHook: (() => void) | undefined;
+/** Called when the person disconnects, so a hosted sign-in session can end too. */
+export const setSignOutHook = (fn?: () => void) => { signOutHook = fn; };
 
 /** Connect with the wallet the user picked. Returns the account. */
 export async function connectWith(source: WalletSource): Promise<string> {
@@ -213,10 +224,12 @@ export async function restoreWallet(): Promise<string | undefined> {
 
 /** Sign out of this browser: end any WalletConnect session and forget the wallet. */
 export async function disconnectWallet() {
+  const wasHosted = lastWallet() === "privy";
   const p = activeProvider as Partial<WcProvider> | undefined;
   clearActiveProvider();
   forget();
   try { if (p && typeof p.disconnect === "function") await p.disconnect(); } catch { /* already closed */ }
+  if (wasHosted) signOutHook?.();
 }
 
 export const openInWalletLinks = (href: string) => [

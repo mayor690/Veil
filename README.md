@@ -110,7 +110,7 @@ Payee names, `@handles` and saved schedules are stored **in your browser only**,
 
 ### Connecting a wallet
 
-One picker lists every wallet installed in your browser. **WalletConnect** is available for phones when `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` is set, and on a phone with no wallet the picker offers links that open Veil inside MetaMask, Trust Wallet, or Coinbase Wallet. Veil reconnects the wallet you last used and forgets it when you disconnect. There is deliberately no email or social login: see the [privacy model](docs/PRIVACY_MODEL.md).
+One picker lists every wallet installed in your browser. **WalletConnect** is available for phones when `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` is set, and on a phone with no wallet the picker offers links that open Veil inside MetaMask, Trust Wallet, or Coinbase Wallet. Veil reconnects the wallet you last used and forgets it when you disconnect. Email and Google sign-in is optional and off unless `NEXT_PUBLIC_PRIVY_APP_ID` is set. It creates an embedded wallet through Privy, so Privy links that email or Google account to the wallet. It is easier but less private, and the app says so. See the [privacy model](docs/PRIVACY_MODEL.md).
 
 ### Adding and withdrawing money
 
@@ -252,6 +252,7 @@ The runner encrypts each amount with the Zama SDK, calls `pay` as the agent, and
 | --- | --- | --- |
 | `NEXT_PUBLIC_VEIL_PAYROLL_ADDRESS` | Public | Deployed `VeilPayroll`. Empty means demo mode |
 | `NEXT_PUBLIC_SITE_URL` | Public | Canonical origin for absolute social-card URLs |
+| `NEXT_PUBLIC_PRIVY_APP_ID` | Public | [Privy](https://dashboard.privy.io) app ID that turns on "Continue with Google or email" (an embedded wallet). Empty hides the option |
 | `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` | Public | [Reown](https://dashboard.reown.com) project ID that enables WalletConnect. Empty hides the option |
 | `PRIVATE_KEY` | Shell only | Deployer key for `npm run deploy:bsc` |
 | `AGENT_PRIVATE_KEY` | Server | Bot key that signs automated and "Sign once" payments |

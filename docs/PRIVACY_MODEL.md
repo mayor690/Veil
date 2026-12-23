@@ -18,6 +18,17 @@ The app uses plain words. This document uses the protocol terms.
 
 After you connect and sign once, the app decrypts your own balance, recent amounts and limits so they show without extra taps. This uses the same permit as a manual decrypt. The values stay in memory for the browser session and are cleared when you disconnect or switch wallet.
 
+## Optional email and Google sign-in
+
+When `NEXT_PUBLIC_PRIVY_APP_ID` is set, the sign-in sheet also offers "Continue with Google or email". That creates an embedded wallet hosted by Privy. The trade-off:
+
+- Privy knows which email or Google account owns that wallet address, so the wallet is no longer anonymous to Privy.
+- Whoever can recover that email or Google account can recover the wallet.
+- Your balance and amounts are still private onchain. Nothing here changes what other people can see.
+- Embedded-wallet signing is silent (no extra confirmation window), because the app asks you first with its own buttons.
+
+Connecting your own wallet needs no account or email and is the default path.
+
 ## Roles
 
 | Role | Who | Power |

@@ -1,0 +1,85 @@
+"use client";
+import { useEffect, useRef } from "react";
+import { PrivyProvider, useLogin, usePrivy, useWallets } from "@privy-io/react-auth";
+import { bscTestnet } from "viem/chains";
+import { notify } from "@/lib/toast";
+import { useStore } from "@/lib/store";
+import { PRIVY_APP_ID, clearPrivyRequest, usePrivyRequested } from "@/lib/privy-ui";
+import { attachWalletListeners, refreshWallet } from "@/lib/use-wallet";
+import { disconnectWallet, rememberedWalletId, setActiveProvider, setSignOutHook, type Eth } from "@/lib/wallet";
+import { invalidateTokens } from "@/lib/veil/token-state";
+
+/** Connects the signed-in Privy wallet to the rest of the app, and brings it back after a reload. */
+function Bridge() {
+  const { ready, authenticated, logout } = usePrivy();
+  const { wallets, ready: walletsReady } = useWallets();
+  const wanted = usePrivyRequested();
+  const [, update] = useStore();
+  const done = useRef("");
+  const { login } = useLogin({ onError: () => clearPrivyRequest() });
+
+  useEffect(() => {
+    setSignOutHook(() => { void logout(); done.current = ""; });
+    return () => setSignOutHook(undefined);
+  }, [logout]);
+
+  // Open the sign-in window when the person asked for it.
+  useEffect(() => {
+    if (ready && wanted && !authenticated) login();
+  }, [ready, wanted, authenticated, login]);
+
+  // Use the embedded wallet once signed in (just now, or remembered from last time).
+  const embedded = wallets.find((w) => w.walletClientType === "privy");
+  useEffect(() => {
+    if (!ready || !walletsReady || !authenticated || !embedded) return;
+    const remembered = rememberedWalletId() === "privy";
+    if (!wanted && !remembered) return;
+    if (done.current === embedded.address) return;
+    done.current = embedded.address;
+    void (async () => {
+      try {
+        await embedded.switchChain(bscTestnet.id);
+        const provider = (await embedded.getEthereumProvider()) as unknown as Eth;
+        setActiveProvider(provider, "privy");
+        update({ wallet: embedded.address });
+        attachWalletListeners(update);
+        void refreshWallet();
+        invalidateTokens();
+        if (wanted) notify({ tone: "success", title: "Signed in" });
+      } catch (e) {
+        done.current = "";
+        notify({ tone: "error", title: "Couldn’t sign in", body: e instanceof Error ? e.message : "Try again." });
+      } finally {
+        clearPrivyRequest();
+      }
+    })();
+  }, [ready, walletsReady, authenticated, embedded, wanted, update]);
+
+  // The saved sign-in ended (for example it expired): clear it instead of showing a stale account.
+  useEffect(() => {
+    if (ready && !authenticated && !wanted && rememberedWalletId() === "privy") {
+      void disconnectWallet();
+      update({ wallet: "" });
+    }
+  }, [ready, authenticated, wanted, update]);
+
+  return null;
+}
+
+export default function PrivyInner() {
+  const dark = typeof document !== "undefined" && (document.documentElement.dataset.theme === "dark" || (!document.documentElement.dataset.theme && window.matchMedia("(prefers-color-scheme: dark)").matches));
+  return (
+    <PrivyProvider
+      appId={PRIVY_APP_ID}
+      config={{
+        loginMethods: ["email", "google"],
+        appearance: { theme: dark ? "dark" : "light", accentColor: "#6a55e0", logo: "/icon.svg" },
+        embeddedWallets: { ethereum: { createOnLogin: "all-users" }, showWalletUIs: false },
+        defaultChain: bscTestnet,
+        supportedChains: [bscTestnet],
+      }}
+    >
+      <Bridge />
+    </PrivyProvider>
+  );
+}

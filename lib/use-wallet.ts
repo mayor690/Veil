@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { ACTIVE_NETWORK } from "./chains";
 import { useStore } from "./store";
 import { openConnect } from "./connect-ui";
+import { privyEnabled } from "./privy-ui";
 import {
   clearActiveProvider,
   disconnectWallet,
@@ -11,6 +12,7 @@ import {
   getEth,
   getNativeBalance,
   hasRememberedWallet,
+  rememberedWalletId,
   restoreWallet,
   switchToActiveNetwork,
   walletConnectEnabled,
@@ -82,6 +84,10 @@ function listen(setWallet: (patch: { wallet: string }) => void) {
   };
 }
 
+/** Re-read the chain and balance, for example after a hosted sign-in provider is set. */
+export const refreshWallet = () => refreshInfo(currentAddr, true);
+export const attachWalletListeners = (setWallet: (patch: { wallet: string }) => void) => listen(setWallet);
+
 export function useWallet() {
   const [state, update] = useStore();
   const address = state?.wallet ?? "";
@@ -103,10 +109,13 @@ export function useWallet() {
     void (async () => {
       discoverWallets();
       const remembered = hasRememberedWallet();
-      const restored = remembered ? await restoreWallet() : undefined;
+      // A hosted sign-in (email or Google) is brought back by its own component once it has loaded.
+      const hosted = privyEnabled && rememberedWalletId() === "privy";
+      const restored = remembered && !hosted ? await restoreWallet() : undefined;
       const eth = getEth();
-      setHasProvider(!!eth || walletConnectEnabled);
+      setHasProvider(!!eth || walletConnectEnabled || privyEnabled);
       if (state.wallet?.startsWith("0x")) {
+        if (hosted) return;
         if (remembered && !restored) { update({ wallet: "" }); return; } // that session ended
         if (eth) { listen(update); void refreshInfo(restored ?? state.wallet, true); }
         return;

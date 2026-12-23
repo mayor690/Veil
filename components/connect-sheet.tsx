@@ -1,9 +1,10 @@
 "use client";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { ChevronRight, Loader2, QrCode, ShieldCheck, Smartphone, Wallet } from "lucide-react";
+import { ChevronRight, Loader2, Mail, QrCode, ShieldCheck, Smartphone, Wallet } from "lucide-react";
 import { Sheet } from "@/components/ui/sheet";
 import { closeConnect, openConnect, useConnectOpen } from "@/lib/connect-ui";
 import { notify } from "@/lib/toast";
+import { privyEnabled, requestPrivyLogin } from "@/lib/privy-ui";
 import { useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import {
@@ -55,8 +56,15 @@ export function ConnectSheet() {
   const none = wallets.length === 0;
 
   return (
-    <Sheet title="Connect a wallet" subtitle="Your wallet signs everything. Veil never sees your keys." onClose={closeConnect}
-      footer={<p className="flex items-center justify-center gap-2 pb-1 text-center text-xs text-muted-foreground"><ShieldCheck className="size-3.5" />No account or email needed.</p>}>
+    <Sheet title={privyEnabled ? "Sign in" : "Connect a wallet"} subtitle="Your wallet signs everything. Veil never sees your keys." onClose={closeConnect}
+      footer={<p className="flex items-center justify-center gap-2 pb-1 text-center text-xs text-muted-foreground"><ShieldCheck className="size-3.5" />Using your own wallet needs no account or email.</p>}>
+      {privyEnabled && (
+        <div className="pt-2">
+          <Row title="Continue with Google or email" note="Easier sign-in. Less private: your email or Google account is linked to this wallet." disabled={!!pending}
+            icon={<Mail className="size-5 text-primary" />} onClick={() => { closeConnect(); requestPrivyLogin(); }} />
+          <p className="mt-4 text-center text-xs text-muted-foreground">or use your own wallet</p>
+        </div>
+      )}
       <div className="space-y-2.5 pt-2">
         {wallets.map((w) => w.kind === "injected" && (
           <Row key={w.id} title={w.name} note="Installed in this browser" busy={pending === w.id} disabled={!!pending} onClick={() => pick(w)}
@@ -68,7 +76,7 @@ export function ConnectSheet() {
         )}
       </div>
 
-      {none && !walletConnectEnabled && (
+      {none && !walletConnectEnabled && !privyEnabled && (
         <div className="mt-4 rounded-2xl bg-muted/50 p-4 text-sm text-muted-foreground">
           {mobile ? "No wallet found in this browser. Open Veil inside your wallet app:" : "No wallet found. Install MetaMask, Rabby or Coinbase Wallet, then reopen this."}
         </div>
@@ -80,7 +88,7 @@ export function ConnectSheet() {
           ))}
         </ul>
       )}
-      {error && <p role="alert" className="mt-4 rounded-2xl border border-warning/30 bg-warning/[0.06] p-3.5 text-sm text-warning">{error}</p>}
+      {error && <p role="alert" className="mt-4 rounded-2xl bg-warning/10 p-3.5 text-sm text-warning">{error}</p>}
     </Sheet>
   );
 }
