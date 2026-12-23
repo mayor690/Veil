@@ -1,28 +1,39 @@
 "use client";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { ChevronRight, Loader2, Mail, QrCode, ShieldCheck, Smartphone, Wallet } from "lucide-react";
+import { ChevronRight, Loader2, Lock, Mail, QrCode, Smartphone, Wallet } from "lucide-react";
 import { Sheet } from "@/components/ui/sheet";
+import { button } from "@/components/ui/button";
+import { Mark } from "@/components/logo";
 import { closeConnect, openConnect, useConnectOpen } from "@/lib/connect-ui";
-import { notify } from "@/lib/toast";
 import { privyEnabled, requestPrivyLogin } from "@/lib/privy-ui";
+import { notify } from "@/lib/toast";
 import { useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import {
   connectWith, discoverWallets, getWalletsSnapshot, isMobile, openInWalletLinks, subscribeWallets, walletConnectEnabled, type WalletSource,
 } from "@/lib/wallet";
 
-function Row({ onClick, disabled, icon, title, note, busy }: { onClick: () => void; disabled?: boolean; icon: React.ReactNode; title: string; note?: string; busy?: boolean }) {
-  return (
-    <button type="button" onClick={onClick} disabled={disabled}
-      className={cn("flex min-h-16 w-full items-center gap-3.5 rounded-2xl border border-border bg-card/60 px-4 text-left transition hover:border-border-strong hover:bg-card active:scale-[0.99]", disabled && "opacity-60")}>
-      <span className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-xl bg-muted">{icon}</span>
-      <span className="min-w-0 flex-1"><span className="block text-sm">{title}</span>{note && <span className="block text-xs text-muted-foreground">{note}</span>}</span>
+/** One line in a grouped list: icon tile, name, optional note, chevron. */
+function ListRow({ onClick, href, disabled, icon, title, note, busy }: {
+  onClick?: () => void; href?: string; disabled?: boolean; icon: React.ReactNode; title: string; note?: string; busy?: boolean;
+}) {
+  const cls = cn("flex min-h-[3.75rem] w-full items-center gap-3.5 px-4 text-left transition hover:bg-muted active:bg-muted", disabled && "pointer-events-none opacity-60");
+  const body = (
+    <>
+      <span className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-xl bg-muted ring-1 ring-border">{icon}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15px] font-medium">{title}</span>
+        {note && <span className="block truncate text-xs text-muted-foreground">{note}</span>}
+      </span>
       {busy ? <Loader2 className="size-4 animate-spin text-muted-foreground" /> : <ChevronRight className="size-4 text-muted-foreground" />}
-    </button>
+    </>
   );
+  return href
+    ? <a href={href} className={cls}>{body}</a>
+    : <button type="button" onClick={onClick} disabled={disabled} className={cls}>{body}</button>;
 }
 
-/** One place to connect: any installed wallet, WalletConnect for phones, and links into wallet apps. */
+/** Sign in once, one way or another: Google or email, any installed wallet, WalletConnect, or a link into a wallet app. */
 export function ConnectSheet() {
   const open = useConnectOpen();
   const [, update] = useStore();
@@ -53,41 +64,68 @@ export function ConnectSheet() {
   }
 
   const mobile = isMobile();
-  const none = wallets.length === 0;
+  const injected = wallets.filter((w) => w.kind === "injected");
+  const none = injected.length === 0;
+  const links = none && mobile && href ? openInWalletLinks(href) : [];
+  const hasWalletRows = injected.length > 0 || walletConnectEnabled || links.length > 0;
 
   return (
-    <Sheet title={privyEnabled ? "Sign in" : "Connect a wallet"} subtitle="Your wallet signs everything. Veil never sees your keys." onClose={closeConnect}
-      footer={<p className="flex items-center justify-center gap-2 pb-1 text-center text-xs text-muted-foreground"><ShieldCheck className="size-3.5" />Using your own wallet needs no account or email.</p>}>
-      {privyEnabled && (
-        <div className="pt-2">
-          <Row title="Continue with Google or email" note="Easier sign-in. Less private: your email or Google account is linked to this wallet." disabled={!!pending}
-            icon={<Mail className="size-5 text-primary" />} onClick={() => { closeConnect(); requestPrivyLogin(); }} />
-          <p className="mt-4 text-center text-xs text-muted-foreground">or use your own wallet</p>
-        </div>
-      )}
-      <div className="space-y-2.5 pt-2">
-        {wallets.map((w) => w.kind === "injected" && (
-          <Row key={w.id} title={w.name} note="Installed in this browser" busy={pending === w.id} disabled={!!pending} onClick={() => pick(w)}
-            icon={w.icon ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={w.icon} alt="" className="size-10 object-cover" /> : <Wallet className="size-5 text-muted-foreground" />} />
-        ))}
-        {walletConnectEnabled && (
-          <Row title="WalletConnect" note={mobile ? "Choose a wallet app on this phone" : "Scan with a wallet on your phone"} busy={pending === "walletconnect"} disabled={!!pending}
-            icon={<QrCode className="size-5 text-primary" />} onClick={() => pick({ kind: "walletconnect", id: "walletconnect", name: "WalletConnect" })} />
-        )}
+    <Sheet title="Welcome to Veil" subtitle="Sign in to see your private balance." onClose={closeConnect}
+      footer={
+        <p className="flex items-center justify-center gap-2 pb-1 text-center text-xs text-muted-foreground">
+          <Lock className="size-3.5" />Veil never holds your keys or your money.
+        </p>
+      }>
+      <div className="flex flex-col items-center pb-5 pt-1">
+        <Mark className="size-14 shadow-[0_12px_30px_-12px_color-mix(in_oklab,var(--color-primary)_60%,transparent)]" />
       </div>
 
-      {none && !walletConnectEnabled && !privyEnabled && (
-        <div className="mt-4 rounded-2xl bg-muted/50 p-4 text-sm text-muted-foreground">
-          {mobile ? "No wallet found in this browser. Open Veil inside your wallet app:" : "No wallet found. Install MetaMask, Rabby or Coinbase Wallet, then reopen this."}
+      {privyEnabled && (
+        <div>
+          <button type="button" disabled={!!pending} onClick={() => { closeConnect(); requestPrivyLogin(); }}
+            className={button("primary", "min-h-14 w-full rounded-2xl text-base")}>
+            <Mail className="size-5" />Continue with Google or email
+          </button>
+          <p className="mt-2.5 text-center text-xs leading-relaxed text-muted-foreground">
+            The easiest start. Your email or Google account is linked to this wallet.
+          </p>
         </div>
       )}
-      {none && mobile && href && (
-        <ul className="mt-3 space-y-2.5">
-          {openInWalletLinks(href).map((l) => (
-            <li key={l.name}><a href={l.url} className="flex min-h-14 items-center gap-3.5 rounded-2xl border border-border px-4 text-sm transition hover:bg-muted"><Smartphone className="size-4 text-primary" />Open in {l.name}<ChevronRight className="ml-auto size-4 text-muted-foreground" /></a></li>
+
+      {privyEnabled && hasWalletRows && (
+        <div className="my-6 flex items-center gap-3" role="separator" aria-label="or">
+          <span className="h-px flex-1 bg-border" />
+          <span className="text-xs text-muted-foreground">or use your own wallet</span>
+          <span className="h-px flex-1 bg-border" />
+        </div>
+      )}
+
+      {hasWalletRows && (
+        <ul className={cn("divide-y divide-border overflow-hidden rounded-3xl border border-border bg-card shadow-[var(--shadow-soft)]", !privyEnabled && "mt-1")}>
+          {injected.map((w) => (
+            <li key={w.id}>
+              <ListRow title={w.name} note="Installed in this browser" busy={pending === w.id} disabled={!!pending} onClick={() => pick(w)}
+                icon={w.icon ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={w.icon} alt="" className="size-10 object-cover" /> : <Wallet className="size-5 text-muted-foreground" />} />
+            </li>
+          ))}
+          {walletConnectEnabled && (
+            <li>
+              <ListRow title="WalletConnect" note={mobile ? "Choose a wallet app on this phone" : "Scan with a wallet on your phone"} busy={pending === "walletconnect"} disabled={!!pending}
+                icon={<QrCode className="size-5 text-primary" />} onClick={() => pick({ kind: "walletconnect", id: "walletconnect", name: "WalletConnect" })} />
+            </li>
+          )}
+          {links.map((l) => (
+            <li key={l.name}><ListRow href={l.url} title={`Open in ${l.name}`} note="Opens Veil inside the app" icon={<Smartphone className="size-5 text-primary" />} /></li>
           ))}
         </ul>
       )}
+
+      {none && !walletConnectEnabled && !privyEnabled && !mobile && (
+        <div className="rounded-3xl bg-muted p-5 text-sm leading-relaxed text-muted-foreground">
+          No wallet found. Install MetaMask, Rabby or Coinbase Wallet, then reopen this.
+        </div>
+      )}
+
       {error && <p role="alert" className="mt-4 rounded-2xl bg-warning/10 p-3.5 text-sm text-warning">{error}</p>}
     </Sheet>
   );
