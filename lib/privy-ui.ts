@@ -5,15 +5,38 @@ import { useSyncExternalStore } from "react";
 export const PRIVY_APP_ID = process.env.NEXT_PUBLIC_PRIVY_APP_ID?.trim() ?? "";
 export const privyEnabled = PRIVY_APP_ID.length > 0;
 
-let wanted = false;
+// A Google sign-in leaves the page and comes back, so the intent is kept in sessionStorage.
+type Phase = "none" | "requested" | "launched";
+const PHASE_KEY = "veil:privy-phase";
+let phase: Phase | undefined;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
+function readPhase(): Phase {
+  if (phase) return phase;
+  let v: Phase = "none";
+  try {
+    const [raw, at] = (sessionStorage.getItem(PHASE_KEY) ?? "").split(":");
+    // An old unfinished attempt (closed tab, abandoned window) is ignored.
+    if ((raw === "requested" || raw === "launched") && Date.now() - Number(at) < 10 * 60_000) v = raw;
+  } catch { /* storage blocked */ }
+  phase = v;
+  return v;
+}
+function setPhase(next: Phase) {
+  phase = next;
+  try { if (next === "none") sessionStorage.removeItem(PHASE_KEY); else sessionStorage.setItem(PHASE_KEY, `${next}:${Date.now()}`); } catch { /* storage blocked */ }
+  emit();
+}
+
 /** The person tapped "Continue with Google or email". */
-export const requestPrivyLogin = () => { wanted = true; emit(); };
-export const clearPrivyRequest = () => { if (wanted) { wanted = false; emit(); } };
+export const requestPrivyLogin = () => setPhase("requested");
+/** The sign-in window was opened. If the page reloads from here, we are coming back from Google. */
+export const markPrivyLaunched = () => setPhase("launched");
+export const clearPrivyRequest = () => { if (readPhase() !== "none") setPhase("none"); };
+export const getPrivyPhase = readPhase;
 export const usePrivyRequested = () =>
-  useSyncExternalStore((l) => { listeners.add(l); return () => { listeners.delete(l); }; }, () => wanted, () => false);
+  useSyncExternalStore((l) => { listeners.add(l); return () => { listeners.delete(l); }; }, () => readPhase() !== "none", () => false);
 
 // ------------------------------------------------ signed-in session (for Settings)
 let session = false;

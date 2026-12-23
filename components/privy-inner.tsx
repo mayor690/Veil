@@ -4,7 +4,7 @@ import { PrivyProvider, useExportWallet, useLogin, usePrivy, useWallets } from "
 import { bscTestnet } from "viem/chains";
 import { notify } from "@/lib/toast";
 import { useStore } from "@/lib/store";
-import { PRIVY_APP_ID, clearPrivyRequest, setPrivySession, usePrivyRequested } from "@/lib/privy-ui";
+import { PRIVY_APP_ID, clearPrivyRequest, getPrivyPhase, markPrivyLaunched, setPrivySession, usePrivyRequested } from "@/lib/privy-ui";
 import { attachWalletListeners, refreshWallet } from "@/lib/use-wallet";
 import { disconnectWallet, rememberedWalletId, setActiveProvider, setSignOutHook, type Eth } from "@/lib/wallet";
 import { invalidateTokens } from "@/lib/veil/token-state";
@@ -16,7 +16,12 @@ function Bridge() {
   const wanted = usePrivyRequested();
   const [, update] = useStore();
   const done = useRef("");
-  const { login } = useLogin({ onError: () => clearPrivyRequest() });
+  const { login } = useLogin({
+    onError: (error) => {
+      clearPrivyRequest();
+      if (String(error) !== "exited_auth_flow") notify({ tone: "error", title: "Sign-in failed", body: `Privy said: ${String(error)}` });
+    },
+  });
   const { exportWallet } = useExportWallet();
 
   useEffect(() => {
@@ -24,10 +29,26 @@ function Bridge() {
     return () => setSignOutHook(undefined);
   }, [logout]);
 
-  // Open the sign-in window when the person asked for it.
+  // Open the sign-in window when the person asked for it. After Google sends them back the phase is
+  // "launched", so we wait for Privy to finish instead of opening it a second time.
   useEffect(() => {
-    if (ready && wanted && !authenticated) login();
+    if (ready && wanted && !authenticated && getPrivyPhase() === "requested") {
+      markPrivyLaunched();
+      login();
+    }
   }, [ready, wanted, authenticated, login]);
+
+  // Coming back from Google but never signed in: stop waiting and say so.
+  useEffect(() => {
+    if (!wanted || authenticated) return;
+    const t = window.setTimeout(() => {
+      if (getPrivyPhase() === "launched" && window.location.search.includes("privy_oauth")) {
+        clearPrivyRequest();
+        notify({ tone: "error", title: "Sign-in didn’t finish", body: "Please try again, or use email or your own wallet." });
+      }
+    }, 20_000);
+    return () => window.clearTimeout(t);
+  }, [wanted, authenticated]);
 
   // Use the embedded wallet once signed in (just now, or remembered from last time).
   const embedded = wallets.find((w) => w.walletClientType === "privy");

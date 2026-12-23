@@ -16,7 +16,9 @@ export function PrivyHost() {
   const wanted = usePrivyRequested();
   const [mount, setMount] = useState(false);
   useEffect(() => {
-    if (privyEnabled && (open || wanted || rememberedWalletId() === "privy")) setMount(true);
+    // Also load when coming back from Google, so the sign-in can finish.
+    const returning = window.location.search.includes("privy_oauth");
+    if (privyEnabled && (open || wanted || returning || rememberedWalletId() === "privy")) setMount(true);
   }, [open, wanted]);
   return mount ? <Inner /> : null;
 }
