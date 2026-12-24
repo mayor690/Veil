@@ -4,10 +4,12 @@ import { cn } from "@/lib/utils";
 type Props = {
   label?: string; value: string; onChange: (v: string) => void; chips?: string[]; error?: string; hint?: string;
   size?: "md" | "lg"; autoFocus?: boolean; id?: string; disabled?: boolean;
+  /** Shown before and after the number. Default to "$" and "USDC". */
+  symbol?: string; unit?: string;
 };
 
 /** Dollar amount field with optional quick-pick chips. Values are plain decimal strings. */
-export function AmountInput({ label, value, onChange, chips, error, hint, size = "md", autoFocus, id, disabled }: Props) {
+export function AmountInput({ label, value, onChange, chips, error, hint, size = "md", autoFocus, id, disabled, symbol = "$", unit = "USDC" }: Props) {
   const clean = (v: string) => v.replace(/[^0-9.]/g, "").replace(/^(\d*\.\d{0,6}).*$/, "$1").replace(/(\..*)\./g, "$1");
   return (
     <div>
@@ -17,13 +19,13 @@ export function AmountInput({ label, value, onChange, chips, error, hint, size =
         error ? "border-warning/60" : "border-border hover:border-border-strong", label && "mt-2",
         size === "lg" ? "px-5 py-4" : "px-4 py-2.5",
       )}>
-        <span className={cn("text-muted-foreground", size === "lg" ? "text-4xl" : "text-lg")}>$</span>
+        <span className={cn("text-muted-foreground", size === "lg" ? "text-4xl" : "text-lg")}>{symbol}</span>
         <input
           id={id} autoFocus={autoFocus} disabled={disabled} inputMode="decimal" placeholder="0" autoComplete="off" value={value}
           onChange={(e) => onChange(clean(e.target.value))}
           className={cn("w-0 min-w-0 flex-1 bg-transparent tabular-nums outline-none placeholder:text-muted-foreground/40", size === "lg" ? "text-5xl font-medium tracking-tight" : "text-lg")}
         />
-        <span className="text-xs text-muted-foreground">USDC</span>
+        <span className="text-xs text-muted-foreground">{unit}</span>
       </div>
       {chips && (
         <div className="mt-2.5 flex flex-wrap gap-2">

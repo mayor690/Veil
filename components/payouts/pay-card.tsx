@@ -1,9 +1,10 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Loader2, Lock, X } from "lucide-react";
 import { parseUnits, type Address } from "viem";
 import { RevealButton } from "@/components/live/secret";
-import { AmountInput } from "@/components/ui/amount-input";
+import { AmountEntry } from "./amount-entry";
+import { Avatar } from "@/components/ui/avatar";
 import { button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Receipt } from "@/components/ui/receipt";
@@ -15,7 +16,7 @@ import { useDirectSends } from "@/lib/veil/direct-sends";
 import { useTokenState } from "@/lib/veil/token-state";
 import { useRevealed } from "@/lib/veil/revealed";
 import type { usePayroll } from "@/lib/veil/use-live";
-import { usePayees } from "@/lib/veil/book";
+import { displayHandle, usePayees } from "@/lib/veil/book";
 import { COPY } from "@/lib/copy";
 import { cn } from "@/lib/utils";
 import Link from "next/link";
@@ -101,13 +102,13 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
   const [sent, setSent] = useState<{ amount: string; to: string; at: Date; direct?: { handle?: string }; hash?: string }>();
   const [useRule, setUseRule] = useState(false);
   const { state: t } = useTokenState(address);
-  const { add: addDirect } = useDirectSends(address);
+  const { sends: directs, add: addDirect } = useDirectSends(address);
   const clear = useRevealed();
   const [many, setMany] = useState(false);
   const [phase, setPhase] = useState("");
   const [request, setRequest] = useState<PayRequest>();
   const requestApplied = useRef(false);
-  const { nameOf } = usePayees(address);
+  const { nameOf, find } = usePayees(address);
 
   const prefilled = useRef(false);
   useEffect(() => {
@@ -134,6 +135,24 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
     if (r.amount) setAmount(r.amount);
     if (!requestApplied.current) { requestApplied.current = true; setRecipient(r.to); }
   }, []);
+
+  // The last few different people you paid, newest first, from both quick sends and spending-rule payments.
+  const recent = useMemo(() => {
+    const all = [
+      ...directs.map((d) => ({ to: d.to, at: d.at })),
+      ...payments.map((p) => ({ to: p.recipient, at: p.submittedAt * 1000 })),
+    ].sort((a, b) => b.at - a.at);
+    const seen = new Set<string>();
+    const out: Address[] = [];
+    for (const r of all) {
+      const k = r.to.toLowerCase();
+      if (seen.has(k) || k === address.toLowerCase()) continue;
+      seen.add(k);
+      out.push(r.to);
+      if (out.length === 6) break;
+    }
+    return out;
+  }, [directs, payments, address]);
 
   const policy = usable.find((p) => p.id === policyId) ?? usable[0];
   const to = recipient as Address | "";
@@ -235,11 +254,25 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
         )}
         <fieldset>
           <legend className="mb-2.5 text-sm">To</legend>
+          {recent.length > 0 && (
+            <div className="mb-3 -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1" role="group" aria-label="Recent recipients">
+              {recent.map((a) => {
+                const on = to.toLowerCase() === a.toLowerCase();
+                return (
+                  <button key={a} type="button" onClick={() => setRecipient(a)} aria-pressed={on}
+                    className={cn("flex min-w-[4.5rem] shrink-0 flex-col items-center gap-1.5 rounded-2xl border px-2 py-2.5 text-center transition active:scale-95", on ? "border-primary bg-primary/10" : "border-border hover:border-border-strong hover:bg-muted")}>
+                    <Avatar name={find(a)?.name} address={a} className="size-10 text-xs" />
+                    <span className="w-full max-w-[5.5rem] truncate text-xs">{find(a)?.handle ? displayHandle(find(a)!.handle!) : find(a)?.name?.split(" ")[0] || shortAddress(a)}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
           <RecipientPicker owner={address} allowed={useRule ? policy?.recipients ?? [] : []} value={to} onChange={(a) => setRecipient(a)} />
         </fieldset>
 
         <div className="mt-7">
-          <AmountInput size="lg" id="payout-amount" value={amount} onChange={setAmount} chips={["100", "500", "1000", "2500"]} />
+          <AmountEntry id="payout-amount" value={amount} onChange={setAmount} chips={["100", "500", "1000", "2500"]} />
         </div>
 
         <div className="mt-6 rounded-2xl bg-muted p-4">

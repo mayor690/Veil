@@ -38,6 +38,8 @@ function outcomeOf(p: LivePayment, clear: Record<string, bigint>, savedHeld?: Se
 }
 
 const usd = (v: bigint) => formatDisplay(Number(formatUnits(v, TOKENS.decimals)));
+/** Short form for tiles, so a large figure in a small currency never overflows ("NGN 1.04M"). */
+const usdShort = (v: bigint) => formatDisplay(Number(formatUnits(v, TOKENS.decimals)), { compact: true });
 const timeOf = (t: number) => new Date(t * 1000).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 const dayLabel = (t: number) => {
   const d = new Date(t * 1000), now = new Date();
@@ -139,9 +141,9 @@ function Item({ p, policy, me, name, named, busy, run, onError, open, onToggle, 
 function Tile({ label, value, note, active, onClick, tone }: { label: string; value: React.ReactNode; note: string; active?: boolean; onClick: () => void; tone?: "warning" }) {
   return (
     <button type="button" onClick={onClick} aria-pressed={active}
-      className={cn("rounded-3xl border p-4 text-left transition", active ? "border-primary/60 bg-primary/10" : "border-border bg-card hover:border-border-strong")}>
+      className={cn("min-w-0 overflow-hidden rounded-3xl border p-4 text-left transition", active ? "border-primary/60 bg-primary/10" : "border-border bg-card hover:border-border-strong")}>
       <span className="block text-xs text-muted-foreground">{label}</span>
-      <span className={cn("mt-1.5 block text-xl font-medium tabular-nums", tone === "warning" && "text-warning")}>{value}</span>
+      <span className={cn("mt-1.5 block truncate text-lg font-medium tabular-nums sm:text-xl", tone === "warning" && "text-warning")}>{value}</span>
       <span className="mt-0.5 block text-[11px] text-muted-foreground">{note}</span>
     </button>
   );
@@ -240,7 +242,7 @@ export function LiveActivity() {
           <>
             {known ? (
               <div className="grid grid-cols-3 gap-3">
-                <Tile label="Paid" value={usd(sumPaid)} note={`${buckets.paid.length} payment${buckets.paid.length === 1 ? "" : "s"}`} active={filter === "paid"} onClick={() => setFilter(filter === "paid" ? "all" : "paid")} />
+                <Tile label="Paid" value={usdShort(sumPaid)} note={`${buckets.paid.length} payment${buckets.paid.length === 1 ? "" : "s"}`} active={filter === "paid"} onClick={() => setFilter(filter === "paid" ? "all" : "paid")} />
                 <Tile label="Needs your OK" value={buckets.held.length} note="need your OK" tone={buckets.held.length ? "warning" : undefined} active={filter === "held"} onClick={() => setFilter(filter === "held" ? "all" : "held")} />
                 <Tile label="Not sent" value={failed.length} note="over a limit" active={filter === "not-paid"} onClick={() => setFilter(filter === "not-paid" ? "all" : "not-paid")} />
               </div>

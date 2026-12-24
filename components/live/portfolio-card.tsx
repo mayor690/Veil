@@ -11,7 +11,7 @@ import { TOKENS } from "@/lib/veil/config";
 import { requestReveal, useRevealed, useRevealStatus } from "@/lib/veil/revealed";
 import { useTokenState } from "@/lib/veil/token-state";
 import { isUnset } from "@/lib/veil/zama";
-import { Secret, money } from "./secret";
+import { Secret, money, usdMoney } from "./secret";
 
 function Action({ icon: Icon, label, onClick, href }: { icon: typeof Plus; label: string; onClick?: () => void; href?: string }) {
   const cls = "flex flex-1 flex-col items-center gap-2 text-xs font-medium text-white/90 transition active:scale-95";
@@ -41,7 +41,7 @@ export function PortfolioCard({
   onWithdraw: () => void;
 }) {
   const { state: t, shielded } = useTokenState(address);
-  const { currency, active, source } = useCurrency();
+  const { currency, active } = useCurrency();
   const [currencyOpen, setCurrencyOpen] = useState(false);
   const clear = useRevealed();
   const status = useRevealStatus();
@@ -49,6 +49,10 @@ export function PortfolioCard({
   const handle = t?.cusdcHandle;
   const known = !!handle && (isUnset(handle) || handle in clear);
   const publicBalance = t?.usdc ?? 0n;
+  // Long figures (big amounts in small currencies) get a smaller size so they always fit.
+  const bal = handle ? clear[handle] : undefined;
+  const len = bal !== undefined && revealed ? money(bal).length : 0;
+  const size = len > 16 ? "text-[1.8rem] sm:text-4xl" : len > 13 ? "text-[2.1rem] sm:text-5xl" : "text-[2.6rem] sm:text-6xl";
 
   return (
     <section className="relative isolate overflow-hidden rounded-[2rem] bg-gradient-to-b from-[var(--hero-from)] to-[var(--hero-to)] text-white shadow-[var(--shadow-pop)]">
@@ -61,7 +65,7 @@ export function PortfolioCard({
             <span aria-hidden className="text-base leading-none">{currency.flag}</span>{active}<ChevronDown className="size-3.5 opacity-80" />
           </button>
         </div>
-        <p className="mt-2 text-[2.6rem] font-medium leading-none tracking-tight tabular-nums sm:text-6xl">
+        <p className={`mt-2 font-medium leading-none tracking-tight tabular-nums ${size}`}>
           {!t ? (
             <span className="text-white/50">…</span>
           ) : !shielded ? (
@@ -74,7 +78,9 @@ export function PortfolioCard({
         </p>
         <div className="mt-3 flex min-h-6 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-white/75">
           <span className="inline-flex items-center gap-1.5"><Lock className="size-3.5" />{COPY.onlyYou}</span>
-          {active !== "USD" && source && <span className="text-white/60">≈ rate via {source}</span>}
+          {active !== "USD" && shielded && known && revealed && handle && handle in clear && (
+            <span className="font-medium tabular-nums text-white/85">≈ {usdMoney(clear[handle])}</span>
+          )}
           {t && shielded && !known && status !== "working" && (
             <button
               type="button"

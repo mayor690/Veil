@@ -55,12 +55,15 @@ function activeRate() {
 }
 
 /** Format a USD amount in the chosen display currency. Usable outside React (it reads the current choice). */
-export function formatDisplay(usd: number, opts: { digits?: number } = {}): string {
+export function formatDisplay(usd: number, opts: { digits?: number; compact?: boolean } = {}): string {
   load();
   const converting = code !== "USD" && !!rates?.rates[code];
   const shown = converting ? usd * activeRate() : usd;
   const c = converting ? code : "USD";
   const big = Math.abs(shown) >= 1000;
+  if (opts.compact && Math.abs(shown) >= 100_000) {
+    try { return new Intl.NumberFormat(c === "USD" ? "en-US" : undefined, { style: "currency", currency: c, notation: "compact", maximumFractionDigits: 2 }).format(shown); } catch { /* fall through */ }
+  }
   return formatter(c, opts.digits ?? (big ? 0 : 2)).format(shown);
 }
 
@@ -89,4 +92,11 @@ export function useCurrency() {
     refreshRates: fetchRates,
     format: formatDisplay,
   };
+}
+
+/** The symbol for a currency, for example "₦" for NGN. Falls back to the code. */
+export function currencySymbol(code: string): string {
+  try {
+    return new Intl.NumberFormat(undefined, { style: "currency", currency: code, currencyDisplay: "narrowSymbol" }).formatToParts(0).find((p) => p.type === "currency")?.value ?? code;
+  } catch { return code; }
 }
