@@ -9,7 +9,8 @@ import { Sheet } from "./ui/sheet";
 import { CommandPalette, openPalette } from "./command-palette";
 import { AssistantFab } from "./assistant/fab";
 import { AutoReveal } from "./auto-reveal";
-import { AccountAvatar } from "./account-avatar";
+import { NoticeWatcher } from "./notice-watcher";
+import { PwaPrompt } from "./pwa-prompt";
 import { ThemeSwitch } from "./theme-switch";
 import { openAssistant } from "@/lib/assistant-ui";
 import { COPY, NAV } from "@/lib/copy";
@@ -22,7 +23,7 @@ import { usePendingApprovals, usePendingWatcher } from "@/lib/veil/pending";
 import { useWallet } from "@/lib/use-wallet";
 import { shortAddress } from "@/lib/wallet";
 import { cn } from "@/lib/utils";
-import { Logo } from "./logo";
+import { Logo, Mark } from "./logo";
 import { Notifications } from "./ui/notifications";
 import { NotificationsBell } from "./notifications-bell";
 import { PrivacyProvider, usePrivacy } from "./privacy";
@@ -89,11 +90,14 @@ function Header() {
   return (
     <header className="sticky top-0 z-20 flex h-[calc(4rem+env(safe-area-inset-top))] items-center justify-between gap-3 bg-background/80 px-4 pt-[env(safe-area-inset-top)] backdrop-blur-xl md:h-16 md:px-10 md:pt-0">
       <div className="flex min-w-0 items-center gap-3">
-        <AccountAvatar className="md:hidden" />
+        <Link href="/" aria-label="Veil home" className="md:hidden"><Mark className="size-9" /></Link>
       </div>
       <div className="flex items-center gap-2">
-        <button type="button" onClick={openPalette} aria-label="Search" className={button("ghost", "hidden px-3 md:inline-flex")}>
-          <Search className="size-4" />
+        <button type="button" onClick={openPalette} aria-label="Search" className="hidden min-h-10 items-center gap-2 rounded-full bg-muted px-4 text-sm text-muted-foreground transition hover:text-foreground md:flex lg:w-56">
+          <Search className="size-4" /><span className="hidden lg:inline">Search</span><kbd className="ml-auto hidden rounded-md border border-border px-1.5 text-[10px] lg:inline">Ctrl K</kbd>
+        </button>
+        <button type="button" onClick={openPalette} aria-label="Search" className="grid size-11 place-items-center rounded-full text-foreground/80 transition hover:bg-muted md:hidden">
+          <Search className="size-5" />
         </button>
         <NotificationsBell />
         <WalletButton />
@@ -103,9 +107,9 @@ function Header() {
           aria-pressed={revealed}
           aria-label={revealed ? COPY.hideAmounts : COPY.showAmounts}
           title={revealed ? COPY.hideAmounts : COPY.showAmounts}
-          className={button("ghost", "px-3")}
+          className="grid size-11 place-items-center rounded-full text-foreground/80 transition hover:bg-muted"
         >
-          <Icon className="size-[18px]" />
+          <Icon className="size-5" />
         </button>
       </div>
     </header>
@@ -220,6 +224,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <CommandPalette />
         <Warmup />
         <AutoReveal />
+        <NoticeWatcher />
+        <PwaPrompt />
       </PrivacyProvider>
       </LazyMotion>
     </MotionConfig>

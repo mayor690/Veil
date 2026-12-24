@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Bell, ChevronRight } from "lucide-react";
+import { Bell, CalendarClock, Check, ChevronRight } from "lucide-react";
 import type { Address } from "viem";
 import { Sheet } from "@/components/ui/sheet";
 import { button } from "@/components/ui/button";
@@ -13,7 +13,8 @@ import { useLive } from "@/lib/veil/use-live";
 import { usePendingApprovals } from "@/lib/veil/pending";
 import { RevealButton } from "@/components/live/secret";
 import { PAYROLL_ADDRESS } from "@/lib/veil/config";
-import { shortAddress } from "@/lib/wallet";
+import { COPY } from "@/lib/copy";
+import { useNotices, type Notice } from "@/lib/veil/notices";
 
 function formatWhen(ts: number) {
   if (!ts) return "";
@@ -80,18 +81,41 @@ function DemoList({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** Header bell: warning-tone dot when approvals wait (matches pending banner). */
+/** Auto-pay that is due soon. Each row opens that schedule. */
+function DueList({ notices, onClose }: { notices: Notice[]; onClose: () => void }) {
+  return (
+    <ul className="divide-y divide-border overflow-hidden rounded-3xl border border-border">
+      {notices.map((n) => (
+        <li key={n.id}>
+          <Link href={n.href} onClick={onClose} className="flex min-h-16 items-center gap-3.5 px-4 py-3 text-sm transition hover:bg-muted/50">
+            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary/10 text-primary"><CalendarClock className="size-[18px]" /></span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-medium">{n.title}</span>
+              <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">{n.body}</span>
+            </span>
+            <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Header bell: a quiet dot when something needs you, a calm list when you open it. */
 export function NotificationsBell() {
   const { live, address } = useLive();
   const { held, unchecked } = usePendingApprovals();
   const [state] = useStore();
+  const notices = useNotices();
   const [open, setOpen] = useState(false);
 
   const livePending = live ? held : [];
+  const due = notices.filter((n) => n.kind === "due");
   const demoPending =
     !live && state ? resolve(events, state.decisions).filter((e) => e.kind === "payment" && e.pending).length : 0;
-  const hasAlert = live ? livePending.length > 0 : demoPending > 0;
-  const hasUnchecked = live && unchecked.length > 0 && !hasAlert;
+  const hasApproval = live ? livePending.length > 0 : demoPending > 0;
+  const hasDue = due.length > 0;
+  const nothing = !hasApproval && !hasDue && !(live && unchecked.length > 0);
 
   useEffect(() => {
     if (!open) return;
@@ -107,46 +131,58 @@ export function NotificationsBell() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        aria-label={hasAlert ? "Notifications, payments waiting for approval" : "Notifications"}
-        className={button("secondary", "relative px-3")}
+        aria-label={hasApproval || hasDue ? "Notifications, something needs you" : "Notifications"}
+        className="relative grid size-11 place-items-center rounded-full text-foreground/80 transition hover:bg-muted"
       >
-        <Bell className="size-4" />
-        {hasAlert && (
-          <span className="absolute right-1.5 top-1.5 size-2 rounded-full bg-warning ring-2 ring-background" aria-hidden />
-        )}
-        {hasUnchecked && (
-          <span className="absolute right-1.5 top-1.5 size-2 rounded-full bg-primary/70 ring-2 ring-background" aria-hidden />
+        <Bell className="size-5" />
+        {(hasApproval || hasDue) && (
+          <span className={`absolute right-2.5 top-2.5 size-2 rounded-full ring-2 ring-background ${hasApproval ? "bg-warning" : "bg-primary"}`} aria-hidden />
         )}
       </button>
 
       {open && (
         <Sheet
-          title="Approvals"
-          subtitle="Payments above your limit wait here until you approve or decline."
+          title="Notifications"
+          subtitle="Payments that need your OK, and auto-pay that is due."
           onClose={() => setOpen(false)}
           footer={
-            <div className="pb-1">
-              <Link href="/activity?filter=pending" className={button("primary", "w-full py-3")} onClick={() => setOpen(false)}>
-                Open activity
-              </Link>
-            </div>
+            hasApproval ? (
+              <div className="pb-1">
+                <Link href="/activity?filter=pending" className={button("primary", "w-full py-3")} onClick={() => setOpen(false)}>
+                  Review in Activity
+                </Link>
+              </div>
+            ) : undefined
           }
         >
-          {live && address ? (
-            <LiveList address={address} payments={livePending} onClose={() => setOpen(false)} />
-          ) : (
-            <DemoList onClose={() => setOpen(false)} />
-          )}
-          {live && address && unchecked.length > 0 && (
-            <div className="mt-4 rounded-2xl border border-border bg-muted/30 p-4 text-sm">
-              <p className="text-muted-foreground">{unchecked.length} recent payout{unchecked.length === 1 ? " hasn’t" : "s haven’t"} been checked. Whether one is waiting for approval is encrypted, so decrypt to find out.</p>
-              <RevealButton user={address} contract={PAYROLL_ADDRESS!} handles={unchecked.flatMap((p) => [p.sent, p.pending])} label={`Check ${unchecked.length} payout${unchecked.length === 1 ? "" : "s"}`} className={button("secondary", "mt-3 w-full")} />
+          {nothing && (
+            <div className="py-10 text-center">
+              <span className="mx-auto grid size-14 place-items-center rounded-full bg-success/12 text-success"><Check className="size-6" /></span>
+              <p className="mt-4 font-medium">You’re all caught up</p>
+              <p className="mt-1 text-sm text-muted-foreground">Nothing needs you right now.</p>
             </div>
           )}
-          {live && address && (
-            <p className="mt-4 text-center text-xs text-muted-foreground">
-              Signed in as {shortAddress(address)}. See the amounts in Activity before you decide.
-            </p>
+          {hasApproval && (
+            <section>
+              <h3 className="mb-2 px-1 text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">{COPY.needsOk}</h3>
+              {live && address ? (
+                <LiveList address={address} payments={livePending} onClose={() => setOpen(false)} />
+              ) : (
+                <DemoList onClose={() => setOpen(false)} />
+              )}
+            </section>
+          )}
+          {hasDue && (
+            <section className={hasApproval ? "mt-6" : ""}>
+              <h3 className="mb-2 px-1 text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">Auto-pay due</h3>
+              <DueList notices={due} onClose={() => setOpen(false)} />
+            </section>
+          )}
+          {live && address && unchecked.length > 0 && (
+            <div className="mt-6 rounded-2xl bg-muted p-4 text-sm">
+              <p className="text-muted-foreground">{unchecked.length} recent payment{unchecked.length === 1 ? " hasn’t" : "s haven’t"} been checked yet.</p>
+              <RevealButton user={address} contract={PAYROLL_ADDRESS!} handles={unchecked.flatMap((p) => [p.sent, p.pending])} label={`Check ${unchecked.length} payment${unchecked.length === 1 ? "" : "s"}`} className={button("secondary", "mt-3 w-full")} />
+            </div>
           )}
         </Sheet>
       )}

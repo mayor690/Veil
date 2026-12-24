@@ -9,6 +9,15 @@ export default function manifest(): MetadataRoute.Manifest {
     display: "standalone",
     background_color: "#f6f5f3",
     theme_color: "#f6f5f3",
-    icons: [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml" }],
+    id: "/dashboard",
+    scope: "/",
+    orientation: "portrait",
+    categories: ["finance", "business"],
+    icons: [
+      { src: "/pwa-icon/192", sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: "/pwa-icon/512", sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: "/pwa-icon/512", sizes: "512x512", type: "image/png", purpose: "maskable" },
+      { src: "/icon.svg", sizes: "any", type: "image/svg+xml" },
+    ],
   };
 }

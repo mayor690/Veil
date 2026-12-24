@@ -39,14 +39,24 @@ export function RunExecutor({ owner, run, policies, refresh, onClose, onComplete
     if (!policy) out.push("The spending rule for this schedule no longer exists.");
     else {
       if (!policy.active) out.push(`“${policy.label}” is paused. Resume it in Spending rules.`);
-      for (const l of run.lines) {
-        if (!policy.recipients.some((r) => r.toLowerCase() === l.to.toLowerCase())) out.push(`${nameOf(l.to)} isn’t on “${policy.label}”. Add them in Spending rules.`);
-      }
     }
     if (token && !token.operator) out.push("Veil can’t send from your balance yet. Open Send, then Add money.");
     if (token && !shielded) out.push("Your private balance is empty. Open Home, then Add money.");
     return out;
   }, [policy, run.lines, token, shielded, nameOf]);
+
+  // People not yet on the spending rule are added to it first, with your wallet, before anything is sent.
+  const missing = useMemo(
+    () => (policy ? run.lines.filter((l) => !policy.recipients.some((r) => r.toLowerCase() === l.to.toLowerCase())).map((l) => l.to) : []),
+    [policy, run.lines],
+  );
+  async function addMissing(): Promise<boolean> {
+    for (const to of missing) {
+      try { await act.setRecipient(owner, run.policyId, to, true); }
+      catch (e) { setAgentError(`Couldn’t add ${nameOf(to)} to “${policy?.label}”: ${act.friendlyError(e)}`); return false; }
+    }
+    return true;
+  }
 
   const total = run.lines.reduce((n, l) => n + (Number(l.amount) || 0), 0);
   const doneCount = status.filter((s) => s.state === "done").length;
@@ -55,6 +65,8 @@ export function RunExecutor({ owner, run, policies, refresh, onClose, onComplete
 
   async function start() {
     setRunning(true);
+    setAgentError("");
+    if (!(await addMissing())) { setRunning(false); return; }
     let ok = true;
     const next = [...status];
     for (let i = 0; i < run.lines.length; i++) {
@@ -87,6 +99,7 @@ export function RunExecutor({ owner, run, policies, refresh, onClose, onComplete
   async function startAgent() {
     setRunning(true);
     setAgentError("");
+    if (!(await addMissing())) { setRunning(false); return; }
     const todo = run.lines.map((l, i) => ({ l, i })).filter(({ i }) => status[i].state !== "done");
     const next = [...status];
     let ok = false;
@@ -137,6 +150,7 @@ export function RunExecutor({ owner, run, policies, refresh, onClose, onComplete
       )}
       {via === "agent" && !finished && !agent.ready && !agent.loading && <p role="status" className="mt-3 rounded-2xl bg-muted p-3.5 text-xs text-muted-foreground">{agent.reason}</p>}
       {agentError && <p role="alert" className="mt-3 rounded-2xl bg-warning/10 p-3.5 text-xs text-warning">{agentError}</p>}
+      {missing.length > 0 && !finished && <p className="mt-3 rounded-2xl bg-muted p-3.5 text-xs leading-relaxed text-muted-foreground">{missing.length === 1 ? nameOf(missing[0]) : `${missing.length} people`} will be added to “{policy?.label}” first. {missing.length === 1 ? "That takes" : "That takes"} one extra confirmation each.</p>}
       {problems.length > 0 && (
         <div role="alert" className="mt-2 space-y-1.5 rounded-2xl bg-warning/10 p-4 text-sm text-warning">
           <p className="flex items-center gap-2 font-medium"><AlertTriangle className="size-4" />Fix this before running</p>

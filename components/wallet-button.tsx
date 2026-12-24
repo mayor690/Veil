@@ -43,7 +43,7 @@ export function WalletButton() {
     return (
       <button type="button" className={button("primary", "px-3.5")} onClick={w.connect} disabled={w.busy}>
         {w.busy ? <Loader2 className="size-4 animate-spin" /> : <Wallet className="size-4" />}
-        {w.busy ? "Connecting" : "Connect"}
+        {w.busy ? "Signing in" : "Sign in"}
       </button>
     );
   }
@@ -55,7 +55,7 @@ export function WalletButton() {
   const disconnect = () => {
     setOpen(false);
     w.disconnect();
-    notify({ tone: "info", title: "Wallet disconnected", body: "Your data stays onchain. Reconnect any time." });
+    notify({ tone: "info", title: "Signed out", body: "Your money stays onchain. Sign in any time." });
   };
 
   return (
@@ -63,16 +63,13 @@ export function WalletButton() {
       <button
         type="button" onClick={() => setOpen((v) => !v)} aria-haspopup="menu" aria-expanded={open}
         aria-label={`Wallet ${w.address}. Open wallet menu.`}
-        className={button("secondary", "gap-2.5 pl-3 pr-2.5")}
+        className={cn("flex min-h-11 items-center gap-1 rounded-full border border-border bg-card py-1 pl-1 pr-2.5 shadow-[var(--shadow-soft)] transition hover:border-border-strong active:scale-[0.97] md:min-h-10", open && "border-border-strong")}
       >
-        <span className="relative flex size-2 md:hidden" aria-hidden>
-          <span className={cn("absolute inline-flex size-full rounded-full opacity-60", ok ? "animate-ping bg-success" : "bg-warning")} />
-          <span className={cn("relative inline-flex size-2 rounded-full", ok ? "bg-success" : "bg-warning")} />
+        <span className="relative">
+          <Avatar name={w.demo ? "Demo" : profile.name} address={w.address} className="size-9 text-xs md:size-8" />
+          <span aria-hidden className={cn("absolute -bottom-0.5 -right-0.5 size-3 rounded-full ring-2 ring-card", ok ? "bg-success" : "bg-warning")} />
         </span>
-        <Avatar name={w.demo ? "Demo" : profile.name} address={w.address} className={cn("-ml-1 hidden size-6 text-[10px] md:grid", !ok && "ring-2 ring-warning")} />
-        <span className="tabular-nums">{w.demo ? "Demo wallet" : shortAddress(w.address)}</span>
-        {w.balance && <span className="hidden text-muted-foreground tabular-nums lg:inline">{w.balance} {ACTIVE_NETWORK.currency.symbol}</span>}
-        <ChevronDown className={cn("size-4 text-muted-foreground transition-transform", open && "rotate-180")} />
+        <ChevronDown className={cn("size-[18px] text-foreground/70 transition-transform", open && "rotate-180")} strokeWidth={2.4} />
       </button>
 
       {open && (
@@ -101,7 +98,7 @@ export function WalletButton() {
             {!w.demo && <MenuItem href={explorerAddress(w.address)} onClick={() => setOpen(false)}><ExternalLink className="size-4 text-muted-foreground" />View on BscScan</MenuItem>}
           </div>
           <div className="mt-1 border-t border-border pt-1">
-            <MenuItem danger onClick={disconnect}><LogOut className="size-4" />Disconnect wallet</MenuItem>
+            <MenuItem danger onClick={disconnect}><LogOut className="size-4" />Sign out</MenuItem>
           </div>
         </div>
       )}

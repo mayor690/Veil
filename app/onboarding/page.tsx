@@ -3,7 +3,7 @@ import { button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
-import { Check, ShieldCheck, Wallet } from "lucide-react";
+import { Check, EyeOff, Lock, ShieldCheck } from "lucide-react";
 import { PolicyForm } from "@/components/policies/policy-form";
 import { mockPolicies, type Policy } from "@/lib/policies";
 import { openConnect } from "@/lib/connect-ui";
@@ -11,11 +11,12 @@ import { useStore } from "@/lib/store";
 import { cn, usd } from "@/lib/utils";
 import { ChainBadge } from "@/components/chain-badge";
 import { Logo } from "@/components/logo";
+import { Person, PEOPLE } from "@/components/landing/people";
 import { shortAddress } from "@/lib/wallet";
 
-const STEPS = ["Connect wallet", "Set a limit", "All set"];
-const TITLES = ["Connect your wallet", "Set a spending limit", "You’re all set"];
-const NOTES = ["Veil only asks for your address and will help you switch to BNB Chain Testnet. Nothing is signed or moved.",
+const STEPS = ["Sign in", "Set a limit", "All set"];
+const TITLES = ["Welcome to Veil", "Set a spending limit", "You’re all set"];
+const NOTES = ["Private payments that feel like your bank app. Only you can see your balance.",
   "Payments stay inside this. You can change it any time.", "Check the details. This demo sends nothing onchain."];
 const primary = button("primary", "w-full py-3");
 const quiet = button("ghost", "w-full");
@@ -37,7 +38,8 @@ export default function Onboarding() {
 
   // The connect sheet saves the account; carry on as soon as a real wallet is connected.
   useEffect(() => {
-    if (step === 0 && state?.wallet?.startsWith("0x")) { setWallet(state.wallet); setStep(1); }
+    // A real wallet goes straight to Home. A spending rule is set up for you on your first payment.
+    if (step === 0 && state?.wallet?.startsWith("0x")) finish([]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state?.wallet]);
 
@@ -60,12 +62,20 @@ export default function Onboarding() {
             <p className="mx-auto mt-3 max-w-xs text-center text-sm text-muted-foreground">{NOTES[step]}</p>
 
             {step === 0 && (
-              <div className="mt-10 space-y-3">
-                <span className="mx-auto mb-8 grid size-16 place-items-center rounded-2xl bg-primary/10"><Wallet className="size-8 text-primary" strokeWidth={1.25} /></span>
-                <button className={primary} onClick={connect}>Connect wallet</button>
+              <div className="mt-8 space-y-4">
+                <div className="relative mx-auto h-44 w-full max-w-xs overflow-hidden rounded-[2rem] bg-gradient-to-b from-[var(--hero-from)] to-[var(--hero-to)]">
+                  <div aria-hidden className="absolute -right-8 -top-10 size-40 rounded-full bg-white/10 blur-2xl" />
+                  <Person {...PEOPLE.amara} className="absolute -bottom-3 left-1/2 w-40 -translate-x-1/2" />
+                  <span className="absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-medium text-[var(--hero-to)]"><Lock className="size-3" />Private</span>
+                </div>
+                <ul className="mx-auto grid max-w-xs gap-2.5 py-2 text-sm text-muted-foreground">
+                  <li className="flex items-center gap-2.5"><EyeOff className="size-4 shrink-0 text-primary" />Only you see your balance and amounts</li>
+                  <li className="flex items-center gap-2.5"><ShieldCheck className="size-4 shrink-0 text-primary" />Spending rules keep payments in your limits</li>
+                </ul>
+                <button className={primary} onClick={connect}>Sign in or connect</button>
                 {error && <p role="alert" className="text-sm text-warning">{error}</p>}
-                <button className={quiet} onClick={() => { setWallet("Demo wallet"); setStep(1); }}>Continue with a demo wallet</button>
                 <button className={quiet} onClick={() => finish(mockPolicies)}>Explore with sample data</button>
+                <button className={cn(quiet, "text-xs")} onClick={() => { setWallet("Demo wallet"); setStep(1); }}>Try the guided demo</button>
               </div>
             )}
 

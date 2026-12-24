@@ -14,6 +14,7 @@ import type { LivePolicy } from "@/lib/veil/reads";
 import { toISODate, useRuns, type PayRun } from "@/lib/veil/runs";
 import { cn } from "@/lib/utils";
 import { CsvImport } from "./csv-import";
+import { RecipientPicker } from "./recipient-picker";
 
 const MAX_PEOPLE = 25;
 type Mode = "each" | "split";
@@ -36,8 +37,12 @@ export function MultiPayout({ owner, policy, ready, onAddFunds, refresh }: {
   const [saving, setSaving] = useState(false);
   const [running, setRunning] = useState(false);
 
-  const inPolicy = useMemo(() => new Set(policy.recipients.map((r) => r.toLowerCase())), [policy.recipients]);
-  const sel = selected.filter((a) => inPolicy.has(a.toLowerCase()));
+  const sel = selected;
+  // Everyone on the rule, plus anyone added or imported here. New people join the rule when you send.
+  const everyone = useMemo(() => {
+    const seen = new Set<string>();
+    return [...policy.recipients, ...selected].filter((a) => (seen.has(a.toLowerCase()) ? false : (seen.add(a.toLowerCase()), true)));
+  }, [policy.recipients, selected]);
 
   const lines = useMemo(() => {
     if (custom) return sel.map((to) => ({ to, amount: custom[to.toLowerCase()] ?? "" }));
@@ -64,12 +69,12 @@ export function MultiPayout({ owner, policy, ready, onAddFunds, refresh }: {
         <div className="flex items-center justify-between">
           <legend className="text-sm">Who to pay</legend>
           <div className="flex gap-3 text-xs">
-            <button type="button" className="text-primary hover:underline" onClick={() => setSelected(policy.recipients.slice(0, MAX_PEOPLE))}>Select all</button>
+            <button type="button" className="text-primary hover:underline" onClick={() => setSelected(everyone.slice(0, MAX_PEOPLE))}>Select all</button>
             {sel.length > 0 && <button type="button" className="text-muted-foreground hover:underline" onClick={() => { setSelected([]); setCustom(null); }}>Clear</button>}
           </div>
         </div>
         <div className="mt-2.5 flex flex-wrap gap-2">
-          {policy.recipients.map((r) => {
+          {everyone.map((r) => {
             const on = sel.some((x) => x.toLowerCase() === r.toLowerCase());
             return (
               <button type="button" key={r} aria-pressed={on} onClick={() => toggle(r)}
@@ -80,7 +85,11 @@ export function MultiPayout({ owner, policy, ready, onAddFunds, refresh }: {
             );
           })}
         </div>
-        <button type="button" className={button("ghost", "mt-3 px-0 text-ring")} onClick={() => setImporting(true)}><FileUp className="size-4" />Import from a spreadsheet</button>
+        <div className="mt-4"><p className="mb-2 text-xs text-muted-foreground">Add someone else</p><RecipientPicker owner={owner} allowed={[]} value="" onChange={(a) => { if (a && !selected.some((x) => x.toLowerCase() === a.toLowerCase())) setSelected((s) => [...s, a]); }} /></div>
+        <button type="button" onClick={() => setImporting(true)} className="mt-4 flex min-h-16 w-full items-center gap-3.5 rounded-3xl border border-dashed border-border-strong bg-muted/50 px-4 text-left transition hover:bg-muted">
+          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary/10 text-primary"><FileUp className="size-5" /></span>
+          <span><span className="block text-sm font-medium">Import from a spreadsheet</span><span className="block text-xs text-muted-foreground">Upload a CSV or text file, or paste rows</span></span>
+        </button>
       </fieldset>
 
       {sel.length > 0 && (

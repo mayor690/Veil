@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { Check, Loader2 } from "lucide-react";
+import { Receipt } from "@/components/ui/receipt";
 import { parseUnits, type Address } from "viem";
 import { money } from "@/components/live/secret";
 import { AmountInput } from "@/components/ui/amount-input";
@@ -55,7 +56,7 @@ export function AddMoneySheet({ address, run, busy, onClose }: { address: Addres
   const stage = useStage();
   const [amount, setAmount] = useState("100");
   const [step, setStep] = useState<Step>(null);
-  const [added, setAdded] = useState<bigint>();
+  const [added, setAdded] = useState<{ units: bigint; hash?: string; at: Date }>();
 
   const units = toUnits(amount);
   const valid = !!units && units > 0n;
@@ -78,8 +79,9 @@ export function AddMoneySheet({ address, run, busy, onClose }: { address: Addres
   const submit = async () => {
     if (!units || !valid) return;
     setStep(null);
-    const ok = await run("add", () => act.addMoney(address, units, (s) => setStep(s)), "Money added to your private balance");
-    if (ok) setAdded(units);
+    let hash: string | undefined;
+    const ok = await run("add", async () => { const tx = await act.addMoney(address, units, (s) => setStep(s)); hash = tx.hash; return tx; }, "Money added to your private balance");
+    if (ok) setAdded({ units, hash, at: new Date() });
     else setStep(null);
   };
 
@@ -100,10 +102,16 @@ export function AddMoneySheet({ address, run, busy, onClose }: { address: Addres
       }
     >
       {added ? (
-        <div className="py-6 text-center">
-          <span className="mx-auto grid size-14 place-items-center rounded-full bg-success/15 text-success"><Check className="size-7" /></span>
-          <p className="mt-4 text-lg font-medium">{money(added)} added</p>
-          <p className="mt-1 text-sm text-muted-foreground">It is in your private balance and ready to send.</p>
+        <div className="-mx-2 pb-2 pt-1">
+          <Receipt
+            title="Money added"
+            amount={money(added.units)}
+            status={{ label: "Done", tone: "success" }}
+            rows={[["To", COPY.privateBalance], ["From", COPY.publicBalance], ["Date", added.at.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })], ["Status", "Done"]]}
+            note="It is in your private balance and ready to send."
+            hash={added.hash}
+            shareText={`Added ${money(added.units)} to my private balance with Veil.`}
+          />
         </div>
       ) : (
         <>
@@ -133,7 +141,7 @@ export function WithdrawSheet({ address, run, busy, onClose }: { address: Addres
   const status = useRevealStatus();
   const stage = useStage();
   const [amount, setAmount] = useState("");
-  const [done, setDone] = useState<bigint>();
+  const [done, setDone] = useState<{ units: bigint; hash?: string; at: Date }>();
 
   const handle = t?.cusdcHandle;
   const hasPrivate = !!handle && !isUnset(handle);
@@ -145,8 +153,9 @@ export function WithdrawSheet({ address, run, busy, onClose }: { address: Addres
 
   const submit = async () => {
     if (!units) return;
-    const ok = await run("withdraw", () => act.unshield(address, units), "Money moved to your public balance");
-    if (ok) setDone(units);
+    let hash: string | undefined;
+    const ok = await run("withdraw", async () => { const tx = await act.unshield(address, units); hash = tx.hash; return tx; }, "Money moved to your public balance");
+    if (ok) setDone({ units, hash, at: new Date() });
   };
 
   return (
@@ -166,10 +175,16 @@ export function WithdrawSheet({ address, run, busy, onClose }: { address: Addres
       }
     >
       {done ? (
-        <div className="py-6 text-center">
-          <span className="mx-auto grid size-14 place-items-center rounded-full bg-success/15 text-success"><Check className="size-7" /></span>
-          <p className="mt-4 text-lg font-medium">{money(done)} withdrawn</p>
-          <p className="mt-1 text-sm text-muted-foreground">It is now in your public balance.</p>
+        <div className="-mx-2 pb-2 pt-1">
+          <Receipt
+            title="Withdrawal complete"
+            amount={money(done.units)}
+            status={{ label: "Done", tone: "success" }}
+            rows={[["To", COPY.publicBalance], ["From", COPY.privateBalance], ["Date", done.at.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })], ["Status", "Done"]]}
+            note="It is now in your public balance."
+            hash={done.hash}
+            shareText={`Withdrew ${money(done.units)} from my private balance with Veil.`}
+          />
         </div>
       ) : !hasPrivate ? (
         <p className="py-6 text-sm text-muted-foreground">Your private balance is empty. Add money first.</p>

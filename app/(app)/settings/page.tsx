@@ -14,6 +14,7 @@ import { PermissionCard } from "@/components/payouts/permission-card";
 import { Avatar } from "@/components/ui/avatar";
 import { ThemeSwitch } from "@/components/theme-switch";
 import { RecoveryCard } from "@/components/recovery-card";
+import { NotificationsCard } from "@/components/notifications-card";
 import { useProfile } from "@/lib/veil/profile";
 import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
@@ -79,6 +80,8 @@ export default function Settings() {
       )}
 
       <RecoveryCard />
+
+      <NotificationsCard />
 
       <Card className="p-5 md:p-6">
         <h2 className="mb-1 font-medium">Appearance</h2>

@@ -1,13 +1,15 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Check, ExternalLink, Loader2, Lock, X } from "lucide-react";
-import { parseUnits, type Address } from "viem";
+import { Check, ChevronDown, Loader2, Lock, X } from "lucide-react";
+import { isAddress, parseUnits, type Address } from "viem";
 import { RevealButton } from "@/components/live/secret";
 import { AmountInput } from "@/components/ui/amount-input";
 import { button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Receipt } from "@/components/ui/receipt";
+import { shortAddress } from "@/lib/wallet";
 import * as act from "@/lib/veil/actions";
-import { explorerTx, MAX_AMOUNT, PAYROLL_ADDRESS, TOKENS } from "@/lib/veil/config";
+import { MAX_AMOUNT, PAYROLL_ADDRESS, TOKENS } from "@/lib/veil/config";
 import { loadSnapshotCached, type LivePayment, type LivePolicy } from "@/lib/veil/reads";
 import { useRevealed } from "@/lib/veil/revealed";
 import type { usePayroll } from "@/lib/veil/use-live";
@@ -25,43 +27,60 @@ type Run = ReturnType<typeof usePayroll>["run"];
 const EVERYDAY = { label: "Everyday spending", category: 3, daily: 10_000n * 10n ** 6n, weekly: 25_000n * 10n ** 6n, threshold: 5_000n * 10n ** 6n };
 const usd0 = (n: bigint) => `$${(Number(n) / 10 ** TOKENS.decimals).toLocaleString()}`;
 
-function Result({ payment, amount, to, me, run, busy, lastHash, onAgain, onError }: {
-  payment?: LivePayment; amount: string; to: string; me: Address; run: Run; busy: string; lastHash?: string; onAgain: () => void; onError: (m: string) => void;
+function SendReceipt({ payment, amount, to, at, me, run, busy, lastHash, onAgain, onError }: {
+  payment?: LivePayment; amount: string; to: string; at: Date; me: Address; run: Run; busy: string; lastHash?: string; onAgain: () => void; onError: (m: string) => void;
 }) {
-  const { nameOf } = usePayees(me);
+  const { nameOf, find } = usePayees(me);
   const clear = useRevealed();
   const sent = payment ? clear[payment.sent] : undefined;
   const pending = payment ? clear[payment.pending] : undefined;
   const known = sent !== undefined && pending !== undefined;
   const held = known && pending! > 0n && !payment!.resolved;
   const paid = known && sent! > 0n;
+  const name = nameOf(to);
+  const status = !known ? { label: "Checking", tone: "neutral" as const } : paid ? { label: COPY.paid, tone: "success" as const } : held ? { label: COPY.needsOk, tone: "warning" as const } : { label: COPY.notSent, tone: "warning" as const };
+  const amountText = `$${Number(amount).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+  const when = at.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+
   return (
-    <Card className="mx-auto max-w-xl p-6 md:p-8">
-      <div className="flex flex-col items-center text-center">
-        <span className="grid size-14 place-items-center rounded-full bg-success/15"><Check className="size-7 text-success" /></span>
-        <h2 className="mt-4 text-xl font-medium">Payment sent</h2>
-        <p className="mt-1 text-sm text-muted-foreground">${Number(amount).toLocaleString()} to <span className="font-medium text-foreground">{nameOf(to)}</span></p>
-      </div>
-      <p className="mt-6 rounded-2xl bg-muted p-4 text-center text-sm leading-relaxed text-muted-foreground">
-        {!known && "Checking the result. Only you can see whether it was paid."}
-        {known && paid && <span className="text-foreground">Paid. {nameOf(to)} now has the money in their private balance.</span>}
-        {known && held && <span className="text-foreground">{COPY.waiting}. It is above the amount you set for this spending rule.</span>}
-        {known && !paid && !held && <span className="text-foreground">{COPY.notSent}. It went over a daily or weekly limit, or your balance was too low.</span>}
-      </p>
-      <div className="mt-5 flex flex-wrap justify-center gap-2">
-        {payment && !known && <RevealButton user={me} contract={PAYROLL_ADDRESS!} handles={[payment.sent, payment.pending]} label="Show result" className={button("secondary")} onError={onError} />}
-        {held && payment && (
-          <>
-            <button type="button" className={button("primary")} disabled={!!busy} onClick={() => run("ok", () => act.approvePayment(me, payment.id), "Payment approved")}>
-              {busy === "ok" ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}Approve
-            </button>
-            <button type="button" className={button("secondary")} disabled={!!busy} onClick={() => run("no", () => act.declinePayment(me, payment.id), "Payment declined")}><X className="size-4" />Decline</button>
-          </>
-        )}
-        <button type="button" className={button(known ? "primary" : "ghost")} onClick={onAgain}>Send another</button>
-        {lastHash && <a className={button("ghost")} href={explorerTx(lastHash)} target="_blank" rel="noopener noreferrer">Receipt<ExternalLink className="size-3.5" /></a>}
-      </div>
-    </Card>
+    <Receipt
+      title={known && !paid && !held ? "Payment not sent" : held ? "Waiting for your OK" : "Payment sent"}
+      tone={known && !paid && !held ? "warning" : held ? "warning" : "success"}
+      amount={amountText}
+      status={status}
+      person={{ name: find(to)?.name, address: to, label: name }}
+      rows={[
+        ["To", <span key="to">{name}<span className="ml-1.5 font-mono text-xs text-muted-foreground">{shortAddress(to)}</span></span>],
+        ["From", COPY.privateBalance],
+        ["Date", when],
+        ["Reference", payment ? `#${payment.id}` : "Pending"],
+      ]}
+      note={
+        !known ? "Checking the result. Only you can see whether it was paid."
+          : paid ? `${name} now has the money in their private balance.`
+            : held ? "It is above the amount you set for this spending rule. Approve or decline it below."
+              : "It went over a daily or weekly limit, or your balance was too low."
+      }
+      hash={lastHash}
+      shareText={`Payment of ${amountText} to ${name} on ${when}. Sent privately with Veil.`}
+      actions={
+        <>
+          {payment && !known && <RevealButton user={me} contract={PAYROLL_ADDRESS!} handles={[payment.sent, payment.pending]} label="Show result" className={button("secondary", "w-full")} onError={onError} />}
+          {held && payment && (
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" className={button("primary")} disabled={!!busy} onClick={() => run("ok", () => act.approvePayment(me, payment.id), "Payment approved")}>
+                {busy === "ok" ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}Approve
+              </button>
+              <button type="button" className={button("secondary")} disabled={!!busy} onClick={() => run("no", () => act.declinePayment(me, payment.id), "Payment declined")}><X className="size-4" />Decline</button>
+            </div>
+          )}
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" className={button("primary")} onClick={onAgain}>Send again</button>
+            <Link href="/dashboard" className={button("secondary")}>Done</Link>
+          </div>
+        </>
+      }
+    />
   );
 }
 
@@ -72,7 +91,7 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
   const [policyId, setPolicyId] = useState<number>();
   const [recipient, setRecipient] = useState<string>("");
   const [amount, setAmount] = useState("");
-  const [sent, setSent] = useState<{ amount: string; to: string }>();
+  const [sent, setSent] = useState<{ amount: string; to: string; at: Date }>();
   const [many, setMany] = useState(false);
   const [phase, setPhase] = useState("");
   const [request, setRequest] = useState<PayRequest>();
@@ -95,6 +114,12 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
       }
     }
   }, [policies]);
+
+  // "Send again" from Home (?again=0x…) fills in the person. Only a well-formed address is accepted.
+  useEffect(() => {
+    const again = new URLSearchParams(window.location.search).get("again") ?? "";
+    if (isAddress(again)) setRecipient(again);
+  }, []);
 
   // A payment request link (?to=&amount=&memo=). Only well-formed values are accepted.
   useEffect(() => {
@@ -133,23 +158,26 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
       return act.pay(address, address, ruleId, to, units!);
     }, "Payment sent");
     setPhase("");
-    if (ok) setSent({ amount, to });
+    if (ok) setSent({ amount, to, at: new Date() });
   };
 
   if (sent) {
-    return <Result payment={payments[0]} amount={sent.amount} to={sent.to} me={address} run={run} busy={busy} lastHash={lastTx?.hash} onError={onError} onAgain={() => { setSent(undefined); setAmount(""); setRecipient(""); }} />;
+    return <SendReceipt payment={payments[0]} amount={sent.amount} to={sent.to} at={sent.at} me={address} run={run} busy={busy} lastHash={lastTx?.hash} onError={onError} onAgain={() => { setSent(undefined); setAmount(""); }} />;
   }
 
   const rulePicker = usable.length > 1 && (
-    <fieldset className="mt-7">
-      <legend className="text-sm">{COPY.rule}</legend>
-      <div className="mt-2.5 flex flex-wrap gap-2">
+    <details className="group mt-6">
+      <summary className="flex cursor-pointer list-none items-center justify-between rounded-2xl bg-muted px-4 py-3 text-sm marker:hidden">
+        <span className="text-muted-foreground">Spending rule</span>
+        <span className="flex items-center gap-1.5">{policy?.label}<ChevronDown className="size-4 text-muted-foreground transition group-open:rotate-180" /></span>
+      </summary>
+      <div className="mt-3 flex flex-wrap gap-2">
         {usable.map((p) => (
           <button type="button" key={p.id} aria-pressed={policy?.id === p.id} onClick={() => setPolicyId(p.id)}
             className={cn("min-h-10 rounded-full border px-4 text-sm transition", policy?.id === p.id ? "border-primary bg-primary/12 text-foreground" : "border-border text-muted-foreground hover:text-foreground")}>{p.label}</button>
         ))}
       </div>
-    </fieldset>
+    </details>
   );
 
   return (
@@ -161,7 +189,7 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
         ))}
       </div>
       {many ? (
-        policy && policy.recipients.length > 0 ? (
+        policy ? (
           <>
             {rulePicker}
             <div className="mt-6"><MultiPayout key={policy.id} owner={address} policy={policy} ready={ready} onAddFunds={onAddFunds} refresh={refresh} /></div>

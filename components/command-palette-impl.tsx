@@ -79,7 +79,7 @@ export function CommandPaletteImpl() {
       <div className="flex items-center gap-3 border-b border-border px-5">
         <Search className="size-4 text-muted-foreground" />
         <input
-          autoFocus value={q} placeholder="Pay Ada 100, run payroll, pending… or search" aria-label="Assistant and search"
+          autoFocus value={q} placeholder="Search pages, people and actions" aria-label="Assistant and search"
           onChange={(e) => { setQ(e.target.value); setActive(0); if (intent) setIntent(null); }}
           onKeyDown={(e) => {
             if (e.key === "ArrowDown") { e.preventDefault(); setActive((a) => Math.min(a + 1, shown.length - 1)); }

@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Loader2, Pause, Pencil, Play, Plus, Send, ShieldCheck, UserPlus, X } from "lucide-react";
+import { Loader2, Pause, Pencil, Play, Plus, Send, ShieldCheck, Trash2, UserPlus, X } from "lucide-react";
 import { isAddress, type Address } from "viem";
 import { Badge } from "@/components/ui/badge";
 import { button } from "@/components/ui/button";
@@ -13,12 +13,14 @@ import type { LivePolicy } from "@/lib/veil/reads";
 import { useRevealed } from "@/lib/veil/revealed";
 import { usePayroll } from "@/lib/veil/use-live";
 import { COPY } from "@/lib/copy";
+import { useHiddenRules } from "@/lib/veil/hidden-rules";
+import { useRuns } from "@/lib/veil/runs";
 import { cn } from "@/lib/utils";
 import { usePayees } from "@/lib/veil/book";
 import { CATEGORIES, LivePolicySheet } from "./live-policy-sheet";
 import { RevealButton, Secret } from "./secret";
 
-type Ctx = { address: Address; run: ReturnType<typeof usePayroll>["run"]; busy: string; window: { day: number; week: number }; onError: (m: string) => void };
+type Ctx = { onDelete: (p: LivePolicy) => void; address: Address; run: ReturnType<typeof usePayroll>["run"]; busy: string; window: { day: number; week: number }; onError: (m: string) => void };
 
 function Manage({ policy, ctx }: { policy: LivePolicy; ctx: Ctx }) {
   const [value, setValue] = useState("");
@@ -122,6 +124,7 @@ function PolicyCard({ p, ctx, onEdit }: { p: LivePolicy; ctx: Ctx; onEdit: () =>
         <>
           <Manage policy={p} ctx={ctx} />
           <div className="mt-3 flex gap-2">
+            <button className={button("ghost", "px-3 py-1.5 text-warning hover:bg-warning/10")} aria-label={`Delete ${p.label}`} disabled={!!ctx.busy} onClick={() => ctx.onDelete(p)}><Trash2 className="size-3.5" />Delete</button>
             <button className={button("secondary", "flex-1 px-3 py-1.5")} onClick={onEdit}><Pencil className="size-3.5" />Update limits</button>
             <button className={button("secondary", "flex-1 px-3 py-1.5")} disabled={!!ctx.busy} onClick={() => ctx.run(`active-${p.id}`, () => act.setPolicyActive(ctx.address, p.id, !p.active), p.active ? "Rule paused" : "Rule resumed")}>
               {ctx.busy === `active-${p.id}` ? <Loader2 className="size-3.5 animate-spin" /> : p.active ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}{p.active ? "Pause" : "Resume"}
@@ -136,11 +139,23 @@ function PolicyCard({ p, ctx, onEdit }: { p: LivePolicy; ctx: Ctx; onEdit: () =>
 export function LivePolicies() {
   const { address, snap, loading, setError, busy, run } = usePayroll();
   const [editing, setEditing] = useState<LivePolicy | "new" | null>(null);
+  const [deleting, setDeleting] = useState<LivePolicy | null>(null);
   useEffect(() => { if (new URLSearchParams(window.location.search).has("new")) setEditing("new"); }, []);
+  const [hidden, setHidden] = useHiddenRules(address);
+  const { runs } = useRuns(address);
   if (!address) return null;
-  const ctx: Ctx = { address, run, busy, window: snap?.window ?? { day: 0, week: 0 }, onError: setError };
+  const ctx: Ctx = { onDelete: setDeleting, address, run, busy, window: snap?.window ?? { day: 0, week: 0 }, onError: setError };
   const create = <button className={button("primary", "max-sm:w-full")} onClick={() => setEditing("new")}><Plus className="size-4" />New spending rule</button>;
-  const items = snap?.policies ?? [];
+  const items = (snap?.policies ?? []).filter((p) => !hidden.includes(p.id));
+  const usedBy = deleting ? runs.filter((r) => r.policyId === deleting.id && !r.done) : [];
+
+  async function confirmDelete() {
+    if (!deleting) return;
+    const rule = deleting;
+    // A rule that is still active is paused first, so it can never be used again.
+    const ok = !rule.active || (await run(`del-${rule.id}`, () => act.setPolicyActive(address!, rule.id, false), "Spending rule removed"));
+    if (ok) { setHidden((h) => (h.includes(rule.id) ? h : [...h, rule.id])); setDeleting(null); }
+  }
 
   async function save(input: act.PolicyInput) {
     const isNew = editing === "new" || !editing;
@@ -159,6 +174,21 @@ export function LivePolicies() {
         </div>
       ) : (
         <EmptyState icon={ShieldCheck} title="Create your first spending rule" note="Pick a starting point, set limits and add who can be paid. It takes under a minute. Sending to someone new also sets one up for you.">{create}</EmptyState>
+      )}
+      {deleting && (
+        <dialog open className="fixed inset-0 z-50 m-auto w-[calc(100%-2rem)] max-w-sm rounded-3xl border border-border bg-card p-6 text-foreground shadow-[var(--shadow-pop)]">
+          <h2 className="text-lg font-medium">Delete “{deleting.label}”?</h2>
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+            It stops being used and disappears from your list. Payments already sent are not affected. The rule itself can’t be erased from the blockchain, so it stays there, paused.
+          </p>
+          {usedBy.length > 0 && <p className="mt-3 rounded-2xl bg-warning/10 p-3 text-xs leading-relaxed text-warning">{usedBy.length === 1 ? `“${usedBy[0].name}” uses` : `${usedBy.length} schedules use`} this rule and will stop working until you pick another one.</p>}
+          <div className="mt-6 flex justify-end gap-2">
+            <button type="button" className={button("secondary")} onClick={() => setDeleting(null)} disabled={!!busy}>Cancel</button>
+            <button type="button" className={button("danger-solid")} onClick={confirmDelete} disabled={!!busy}>
+              {busy === `del-${deleting.id}` && <Loader2 className="size-4 animate-spin" />}Delete
+            </button>
+          </div>
+        </dialog>
       )}
       {editing && <LivePolicySheet policy={editing === "new" ? undefined : editing} me={address} busy={busy === "save"} onClose={() => setEditing(null)} onSave={save} />}
     </>

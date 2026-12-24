@@ -98,8 +98,12 @@ export function RunEditor({ owner, run, prefill, policies, onClose, onSave }: {
         <section>
           <div className="flex items-center justify-between">
             <h3 className="text-sm">Payees</h3>
-            <div className="flex gap-3 text-xs"><button type="button" className="inline-flex items-center gap-1 text-primary hover:underline" onClick={() => setImporting(true)}><FileUp className="size-3.5" />Import</button><button type="button" className="text-primary hover:underline" onClick={addFromPolicy}>Add everyone</button></div>
+            <div className="flex gap-3 text-xs"><button type="button" className="text-primary hover:underline" onClick={addFromPolicy}>Add everyone</button></div>
           </div>
+          <button type="button" onClick={() => setImporting(true)} className="mt-3 flex min-h-16 w-full items-center gap-3.5 rounded-3xl border border-dashed border-border-strong bg-muted/50 px-4 text-left transition hover:bg-muted">
+            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary/10 text-primary"><FileUp className="size-5" /></span>
+            <span><span className="block text-sm font-medium">Import from a spreadsheet</span><span className="block text-xs text-muted-foreground">Upload a CSV or text file, or paste rows</span></span>
+          </button>
           <ul className="mt-3 space-y-3">
             {lines.map((l, i) => {
               const known = payees.some((p) => p.address.toLowerCase() === l.to.toLowerCase());
@@ -122,7 +126,7 @@ export function RunEditor({ owner, run, prefill, policies, onClose, onSave }: {
                   </div>
                   {mode === CUSTOM && <input className="field mt-2 font-mono text-xs" placeholder="0x…" spellCheck={false} value={l.to} onChange={(e) => setLine(i, { to: e.target.value.trim() as Address })} />}
                   <div className="mt-2"><AmountInput value={l.amount} onChange={(v) => setLine(i, { amount: v })} error={err} /></div>
-                  {isAddress(l.to) && !onPolicy(l.to) && <p className="mt-2 text-xs text-warning">Not on “{policy?.label}” yet. Add them in Spending rules before running.</p>}
+                  {isAddress(l.to) && !onPolicy(l.to) && <p className="mt-2 text-xs text-muted-foreground">Not on “{policy?.label}” yet. They are added when you run this schedule.</p>}
                 </li>
               );
             })}
@@ -131,7 +135,7 @@ export function RunEditor({ owner, run, prefill, policies, onClose, onSave }: {
           {tried && errors.lines && <p role="alert" className="mt-2 text-xs text-warning">{errors.lines}</p>}
         </section>
       </div>
-      {importing && <CsvImport owner={owner} allowed={policy?.recipients ?? []} onClose={() => setImporting(false)}
+      {importing && <CsvImport owner={owner} allowed={policy?.recipients} onClose={() => setImporting(false)}
         onAdd={(rows) => setLines((ls) => [...ls.filter((l) => l.to && !rows.some((r) => r.to.toLowerCase() === l.to.toLowerCase())), ...rows])} />}
     </Sheet>
   );
