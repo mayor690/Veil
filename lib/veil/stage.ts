@@ -9,6 +9,7 @@ const LABELS = {
   signing: "Confirm in your wallet",
   confirming: "Waiting for BNB Chain",
   decrypting: "Approve in your wallet to show amounts",
+  syncing: "Waiting for the privacy network",
   unwrapping: "Starting your withdrawal",
   finalizing: "Finishing your withdrawal",
 } as const;

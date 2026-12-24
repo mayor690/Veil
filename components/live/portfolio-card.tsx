@@ -81,6 +81,7 @@ export function PortfolioCard({
           {active !== "USD" && shielded && known && revealed && handle && handle in clear && (
             <span className="font-medium tabular-nums text-white/85">≈ {usdMoney(clear[handle])}</span>
           )}
+          {t && shielded && !known && status === "working" && <span className="animate-pulse text-white/70">Updating…</span>}
           {t && shielded && !known && status !== "working" && (
             <button
               type="button"

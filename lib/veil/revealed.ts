@@ -37,7 +37,7 @@ const serial = <T,>(fn: () => Promise<T>): Promise<T> => {
  * With `retry`, a failure that is not a declined signature is tried again a few times: a payment that was
  * just sent can take a moment before the network can decrypt it.
  */
-export function reveal(user: Address, refs: Ref[], opts: { retry?: boolean } = {}): Promise<void> {
+export function reveal(user: Address, refs: Ref[], opts: { retry?: boolean; timeoutMs?: number } = {}): Promise<void> {
   return serial(async () => {
     const todo = refs.filter((r) => !(r.handle in snapshot));
     if (!todo.length) return;
@@ -48,7 +48,7 @@ export function reveal(user: Address, refs: Ref[], opts: { retry?: boolean } = {
       for (const wait of waits) {
         if (wait) await sleep(wait);
         try {
-          const clear = await decryptValues(user, todo);
+          const clear = await decryptValues(user, todo, opts.timeoutMs);
           snapshot = { ...snapshot, ...clear };
           emit();
           return;
@@ -104,7 +104,7 @@ export function resetReveal() {
   if (had) emit();
 }
 
-const RETRY_AFTER_MS = 15_000;
+const RETRY_AFTER_MS = 6_000;
 const CHUNK = 24;
 const pending = () => wanted.filter((r) => !(r.handle in snapshot) && Date.now() - (failedAt.get(r.handle) ?? 0) > RETRY_AFTER_MS);
 
@@ -126,13 +126,18 @@ export async function autoReveal(user: Address, refs: Ref[]): Promise<void> {
     // Small batches, most important first, so the balance and newest payments appear quickly and one slow
     // or unreadable handle cannot hold the rest back.
     for (let pass = 0; pass < 12; pass++) {
-      const todo = pending().slice(0, CHUNK);
+      const waiting = pending();
+      // The first handle is the balance. It is read on its own, because right after a transaction the network can
+      // need a minute before it can read the newest balance, and that must not hold up everything else.
+      const first = wanted[0];
+      const lead = first && waiting.some((r) => r.handle === first.handle) ? [first] : [];
+      const todo = lead.length ? lead : waiting.slice(0, CHUNK);
       if (!todo.length) break;
       try {
-        await reveal(user, todo, { retry: true });
+        await reveal(user, todo, lead.length ? { timeoutMs: 15_000 } : { retry: true });
       } catch (e) {
         if (isDecline(e)) { setStatus("declined"); return; }
-        if (isTimeout(e)) { todo.forEach((r) => failedAt.set(r.handle, Date.now())); break; }
+        if (isTimeout(e) || lead.length) { todo.forEach((r) => failedAt.set(r.handle, Date.now())); if (lead.length) continue; break; }
         for (const r of todo.slice(0, 12)) {
           try { await reveal(user, [r]); } catch (e2) {
             if (isDecline(e2)) { setStatus("declined"); return; }
@@ -146,7 +151,7 @@ export async function autoReveal(user: Address, refs: Ref[]): Promise<void> {
   }
   // Something is still unreadable (for example a payment the network has not finished): look again shortly.
   if (timer) clearTimeout(timer);
-  if (wanted.some((r) => !(r.handle in snapshot)) && retries < 4) {
+  if (wanted.some((r) => !(r.handle in snapshot)) && retries < 10) {
     retries++;
     timer = setTimeout(() => { void autoReveal(user, wanted); }, RETRY_AFTER_MS + 500);
   } else if (!wanted.some((r) => !(r.handle in snapshot))) retries = 0;

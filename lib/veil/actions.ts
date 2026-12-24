@@ -8,6 +8,10 @@ import { encryptUint64 as encrypt, getSdk } from "./zama";
 
 export type Tx = { hash: `0x${string}` };
 
+/** The privacy network has not finished processing a recent transaction yet. It clears by itself within a minute or two. */
+export const NOT_READY = /readiness_check_timed_out|Ciphertext not ready|not ready for decryption/i;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 export function friendlyError(e: unknown): string {
   if (e instanceof BaseError) {
     const reverted = e.walk((x) => x instanceof ContractFunctionRevertedError);
@@ -19,6 +23,8 @@ export function friendlyError(e: unknown): string {
   }
   const msg = e instanceof Error ? e.message : String(e);
   if (/user rejected|denied/i.test(msg)) return "Request declined in your wallet.";
+  if (NOT_READY.test(msg)) return "The privacy network is still catching up with your latest transaction. Give it a minute, then try again.";
+  if (/Relayer API error|relayer\.|gateway chain/i.test(msg)) return "The privacy network didn’t answer just now. Please try again in a moment.";
   if (/InsufficientConfidentialBalance/i.test(msg)) return "Not enough in your private balance for that amount.";
   if (/UnshieldAlreadyFinalized/i.test(msg)) return "That withdrawal already completed. Refresh to see your balance.";
   if (/createWrappedToken|unshield is not a function|is not a function/i.test(msg)) {
@@ -98,12 +104,27 @@ export async function unshield(account: Address, amount: bigint): Promise<Tx> {
 
   setStage("unwrapping");
   try {
-    const result = await withTimeout(wrapped.unshield(amount, {
-      onUnwrapSubmitted: () => setStage("confirming"),
-      onFinalizing: () => setStage("finalizing"),
-      onFinalizeSubmitted: () => setStage("confirming"),
-    }), 300_000, "The withdrawal is taking longer than expected. It may still finish. Check your balance in a minute.");
-    const hash = (result.txHash ?? result.hash) as `0x${string}` | undefined;
+    // Right after another transaction the privacy network can need a minute before it can read your balance.
+    // Nothing has been sent yet at that point, so it is safe to wait and try again.
+    let submitted = false;
+    let result: { txHash?: string; hash?: string } | undefined;
+    for (let attempt = 0; ; attempt++) {
+      try {
+        result = await withTimeout(wrapped.unshield(amount, {
+          onUnwrapSubmitted: () => { submitted = true; setStage("confirming"); },
+          onFinalizing: () => setStage("finalizing"),
+          onFinalizeSubmitted: () => setStage("confirming"),
+        }), 300_000, "The withdrawal is taking longer than expected. It may still finish. Check your balance in a minute.");
+        break;
+      } catch (e) {
+        const text = e instanceof Error ? e.message : String(e);
+        if (submitted || !NOT_READY.test(text) || attempt >= 3) throw e;
+        setStage("syncing");
+        await sleep(8_000 * (attempt + 1));
+        setStage("unwrapping");
+      }
+    }
+    const hash = (result?.txHash ?? result?.hash) as `0x${string}` | undefined;
     if (!hash?.startsWith("0x")) throw new Error("The withdrawal finished without a confirmation. Refresh to see your balance.");
     return { hash };
   } finally {

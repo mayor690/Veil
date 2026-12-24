@@ -61,14 +61,14 @@ export type Ref = { handle: `0x${string}`; contract: Address };
  * Decrypt values the connected wallet may read. The wallet signs one EIP-712 permit, which
  * the SDK caches. Unset handles read as 0 without a network call.
  */
-export async function decryptValues(user: Address, refs: Ref[]): Promise<Record<string, bigint>> {
+export async function decryptValues(user: Address, refs: Ref[], timeoutMs = 45_000): Promise<Record<string, bigint>> {
   const result: Record<string, bigint> = {};
   const live = refs.filter((r) => (isUnset(r.handle) ? ((result[r.handle] = 0n), false) : true));
   if (!live.length) return result;
   const sdk = await getSdk(user);
   const clear = await withTimeout(
     sdk.decryption.decryptValues(live.map((r) => ({ encryptedValue: r.handle, contractAddress: r.contract }))),
-    45_000,
+    timeoutMs,
     "Showing your amounts took too long. If your wallet asked you to approve, do that and try again.",
   );
   for (const r of live) {
