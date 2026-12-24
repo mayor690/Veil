@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Bell, CalendarClock, Check, ChevronRight } from "lucide-react";
+import { ArrowDownLeft, Bell, CalendarClock, Check, ChevronRight, Wallet } from "lucide-react";
 import type { Address } from "viem";
 import { Sheet } from "@/components/ui/sheet";
 import { button } from "@/components/ui/button";
@@ -88,7 +88,7 @@ function DueList({ notices, onClose }: { notices: Notice[]; onClose: () => void 
       {notices.map((n) => (
         <li key={n.id}>
           <Link href={n.href} onClick={onClose} className="flex min-h-16 items-center gap-3.5 px-4 py-3 text-sm transition hover:bg-muted/50">
-            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary/10 text-primary"><CalendarClock className="size-[18px]" /></span>
+            <span className={`grid size-10 shrink-0 place-items-center rounded-full ${n.kind === "incoming" ? "bg-success/12 text-success" : n.kind === "short" ? "bg-warning/12 text-warning" : "bg-primary/10 text-primary"}`}>{n.kind === "incoming" ? <ArrowDownLeft className="size-[18px]" /> : n.kind === "short" ? <Wallet className="size-[18px]" /> : <CalendarClock className="size-[18px]" />}</span>
             <span className="min-w-0 flex-1">
               <span className="block truncate font-medium">{n.title}</span>
               <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">{n.body}</span>
@@ -108,13 +108,18 @@ export function NotificationsBell() {
   const [state] = useStore();
   const notices = useNotices();
   const [open, setOpen] = useState(false);
+  // Received payments only light the dot until you next open the bell.
+  const [openedAt, setOpenedAt] = useState(0);
+  useEffect(() => { try { setOpenedAt(Number(localStorage.getItem("veil:bell-opened") ?? 0)); } catch { /* storage blocked */ } }, []);
 
   const livePending = live ? held : [];
-  const due = notices.filter((n) => n.kind === "due");
+  const due = notices.filter((n) => n.kind === "due" || n.kind === "short");
+  const incoming = notices.filter((n) => n.kind === "incoming");
   const demoPending =
     !live && state ? resolve(events, state.decisions).filter((e) => e.kind === "payment" && e.pending).length : 0;
   const hasApproval = live ? livePending.length > 0 : demoPending > 0;
-  const hasDue = due.length > 0;
+  const hasDue = due.length > 0 || incoming.length > 0;
+  const newIncoming = incoming.some((n) => (n.at ?? 0) > openedAt);
   const nothing = !hasApproval && !hasDue && !(live && unchecked.length > 0);
 
   useEffect(() => {
@@ -130,20 +135,20 @@ export function NotificationsBell() {
     <>
       <button
         type="button"
-        onClick={() => setOpen(true)}
-        aria-label={hasApproval || hasDue ? "Notifications, something needs you" : "Notifications"}
+        onClick={() => { setOpen(true); const now = Date.now(); setOpenedAt(now); try { localStorage.setItem("veil:bell-opened", String(now)); } catch { /* storage blocked */ } }}
+        aria-label={hasApproval || due.length > 0 || newIncoming ? "Notifications, something needs you" : "Notifications"}
         className="relative grid size-11 place-items-center rounded-full text-foreground/80 transition hover:bg-muted"
       >
         <Bell className="size-5" />
-        {(hasApproval || hasDue) && (
-          <span className={`absolute right-2.5 top-2.5 size-2 rounded-full ring-2 ring-background ${hasApproval ? "bg-warning" : "bg-primary"}`} aria-hidden />
+        {(hasApproval || due.length > 0 || newIncoming) && (
+          <span className={`absolute right-2.5 top-2.5 size-2 rounded-full ring-2 ring-background ${hasApproval ? "bg-warning" : newIncoming ? "bg-success" : "bg-primary"}`} aria-hidden />
         )}
       </button>
 
       {open && (
         <Sheet
           title="Notifications"
-          subtitle="Payments that need your OK, and auto-pay that is due."
+          subtitle="Payments you received, payments that need your OK, and auto-pay that is due."
           onClose={() => setOpen(false)}
           footer={
             hasApproval ? (
@@ -172,9 +177,15 @@ export function NotificationsBell() {
               )}
             </section>
           )}
-          {hasDue && (
+          {incoming.length > 0 && (
             <section className={hasApproval ? "mt-6" : ""}>
-              <h3 className="mb-2 px-1 text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">Auto-pay due</h3>
+              <h3 className="mb-2 px-1 text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">Received</h3>
+              <DueList notices={incoming} onClose={() => setOpen(false)} />
+            </section>
+          )}
+          {due.length > 0 && (
+            <section className={hasApproval || incoming.length > 0 ? "mt-6" : ""}>
+              <h3 className="mb-2 px-1 text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">Auto-pay</h3>
               <DueList notices={due} onClose={() => setOpen(false)} />
             </section>
           )}

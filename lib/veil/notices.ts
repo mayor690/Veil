@@ -1,10 +1,17 @@
 "use client";
 import { useMemo } from "react";
+import { formatUnits } from "viem";
+import { useIncoming } from "./incoming";
+import { usePayees } from "./book";
+import { useRevealed } from "./revealed";
+import { useTokenState } from "./token-state";
+import { TOKENS } from "./config";
+import { isUnset } from "./zama";
 import { dueLabel, isDueSoon, runTotal, useRuns } from "./runs";
 import { usePendingApprovals } from "./pending";
 import { useLive } from "./use-live";
 
-export type Notice = { id: string; kind: "approval" | "due"; title: string; body: string; href: string };
+export type Notice = { id: string; kind: "approval" | "due" | "short" | "incoming"; title: string; body: string; href: string; at?: number };
 
 const usd = (n: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(n);
 
@@ -13,6 +20,12 @@ export function useNotices(): Notice[] {
   const { live, address } = useLive();
   const { held } = usePendingApprovals();
   const { runs } = useRuns(address);
+  const { recent } = useIncoming(address);
+  const { nameOf } = usePayees(address);
+  const { state: token } = useTokenState(address);
+  const clear = useRevealed();
+  const handle = token && !isUnset(token.cusdcHandle) ? token.cusdcHandle : undefined;
+  const balance = handle && handle in clear ? Number(formatUnits(clear[handle], TOKENS.decimals)) : undefined;
   return useMemo(() => {
     if (!live) return [];
     const out: Notice[] = [];
@@ -25,7 +38,27 @@ export function useNotices(): Notice[] {
         href: "/activity?filter=pending",
       });
     }
+    for (const i of recent.slice(0, 3)) {
+      out.push({
+        id: `in:${i.key}`,
+        kind: "incoming",
+        title: "You received a private payment",
+        body: `From ${nameOf(i.from)}. Open Received to see the amount.`,
+        href: "/activity?view=received",
+        at: i.at,
+      });
+    }
     for (const r of runs.filter((x) => !x.done && isDueSoon(x)).sort((a, b) => a.nextDue.localeCompare(b.nextDue))) {
+      // If your balance is known and is less than what is due, say so before the run, not during it.
+      if (balance !== undefined && balance < runTotal(r)) {
+        out.push({
+          id: `short:${r.id}:${r.nextDue}`,
+          kind: "short",
+          title: `Add money before ${r.name}`,
+          body: `${usd(runTotal(r))} is due but your private balance is ${usd(balance)}.`,
+          href: "/dashboard",
+        });
+      }
       out.push({
         id: `due:${r.id}:${r.nextDue}`,
         kind: "due",
@@ -35,5 +68,5 @@ export function useNotices(): Notice[] {
       });
     }
     return out;
-  }, [live, held, runs]);
+  }, [live, held, runs, recent, nameOf, balance]);
 }

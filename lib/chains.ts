@@ -9,6 +9,8 @@ export type Network = {
   short: string;
   currency: { name: string; symbol: string; decimals: number };
   rpc: string[];
+  /** RPC endpoints that answer event-log queries. The main public endpoint refuses them. */
+  logsRpc?: string[];
   explorer: string;
   faucet: string;
 };
@@ -20,6 +22,7 @@ export const BNB_TESTNET: Network = {
   short: "BNB Chain",
   currency: { name: "Test BNB", symbol: "tBNB", decimals: 18 },
   rpc: ["https://bsc-testnet.bnbchain.org"],
+  logsRpc: ["https://bsc-testnet-rpc.publicnode.com"],
   explorer: "https://testnet.bscscan.com",
   faucet: "https://www.bnbchain.org/en/testnet-faucet",
 };

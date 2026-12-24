@@ -88,6 +88,32 @@ export default function Settings() {
       <NotificationsCard />
 
       <Card className="p-5 md:p-6">
+        <h2 className="mb-1 font-medium">What is private, and what is public</h2>
+        <p className="mb-4 text-xs text-muted-foreground">Veil keeps amounts private. It does not hide who paid whom.</p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="rounded-2xl bg-success/8 p-4">
+            <p className="text-sm font-medium text-success">Private</p>
+            <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-muted-foreground">
+              <li>Your private balance</li>
+              <li>How much each payment was</li>
+              <li>Your spending limits and what you have spent</li>
+              <li>Whether a payment was held for your OK</li>
+            </ul>
+          </div>
+          <div className="rounded-2xl bg-muted p-4">
+            <p className="text-sm font-medium">Public on BNB Chain</p>
+            <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-muted-foreground">
+              <li>Wallet addresses involved</li>
+              <li>That a payment happened, and when</li>
+              <li>The token used</li>
+              <li>Money you move between public and private</li>
+            </ul>
+          </div>
+        </div>
+        <p className="mt-4 text-xs leading-relaxed text-muted-foreground">With Share proof you can let one person see one payment. Nothing else is opened up. Veil runs on a test network today.</p>
+      </Card>
+
+      <Card className="p-5 md:p-6">
         <h2 className="mb-1 font-medium">Display currency</h2>
         <p className="mb-4 text-xs text-muted-foreground">See balances and amounts in your own currency. Your money stays in USDC.</p>
         <button type="button" onClick={() => setCurrencyOpen(true)} className="flex min-h-14 w-full items-center gap-3.5 rounded-2xl bg-muted px-4 text-left transition hover:bg-muted/70">

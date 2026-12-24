@@ -1,6 +1,6 @@
 import { parseAbiItem, type Address } from "viem";
 import { payrollAbi, cusdcAbi, usdcAbi } from "./abi";
-import { publicClient } from "./clients";
+import { logsClient, publicClient } from "./clients";
 import { PAYROLL_ADDRESS, TOKENS } from "./config";
 
 export type Handle = `0x${string}`;
@@ -206,17 +206,17 @@ export type InboundDirect = { hash: `0x${string}`; from: Address; handle: Handle
  * and wraps are left out, because those show up in the payments list already.
  */
 export async function loadInboundDirect(me: Address): Promise<InboundDirect[]> {
-  const head = await publicClient.getBlockNumber();
-  const STEP = 5_000n;
-  const ranges = [0n, 1n, 2n, 3n].map((i) => ({ to: head - i * STEP, from: head - (i + 1n) * STEP + 1n })).filter((r) => r.to > 0n).map((r) => ({ ...r, from: r.from < 0n ? 0n : r.from }));
+  const head = await logsClient.getBlockNumber();
+  const STEP = 10_000n;
+  const ranges = [0n, 1n, 2n].map((i) => ({ to: head - i * STEP, from: head - (i + 1n) * STEP + 1n })).filter((r) => r.to > 0n).map((r) => ({ ...r, from: r.from < 0n ? 0n : r.from }));
   const chunks = await Promise.all(
-    ranges.map((r) => publicClient.getLogs({ address: TOKENS.cusdc, event: transferEvent, args: { to: me }, fromBlock: r.from, toBlock: r.to }).catch(() => [])),
+    ranges.map((r) => logsClient.getLogs({ address: TOKENS.cusdc, event: transferEvent, args: { to: me }, fromBlock: r.from, toBlock: r.to }).catch(() => [])),
   );
   const logs = chunks.flat().filter((l) => l.args.from && l.args.from !== "0x0000000000000000000000000000000000000000").sort((a, b) => Number(b.blockNumber! - a.blockNumber!)).slice(0, 20);
   const payrollAddr = PAYROLL_ADDRESS?.toLowerCase();
   const out = await Promise.all(
     logs.map(async (l) => {
-      const [tx, block] = await Promise.all([publicClient.getTransaction({ hash: l.transactionHash! }), publicClient.getBlock({ blockNumber: l.blockNumber! })]);
+      const [tx, block] = await Promise.all([logsClient.getTransaction({ hash: l.transactionHash! }), logsClient.getBlock({ blockNumber: l.blockNumber! })]);
       if (payrollAddr && tx.to?.toLowerCase() === payrollAddr) return undefined;
       return { hash: l.transactionHash!, from: l.args.from!, handle: l.args.amount as Handle, at: Number(block.timestamp) * 1000 } satisfies InboundDirect;
     }),
