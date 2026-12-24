@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Loader2, Pause, Pencil, Play, Plus, Send, ShieldCheck, Trash2, UserPlus, X } from "lucide-react";
+import { FileUp, Loader2, Pause, Pencil, Play, Plus, Send, ShieldCheck, Trash2, UserPlus, X } from "lucide-react";
+import { notify } from "@/lib/toast";
 import { isAddress, type Address } from "viem";
 import { Badge } from "@/components/ui/badge";
 import { button } from "@/components/ui/button";
@@ -19,10 +20,12 @@ import { cn } from "@/lib/utils";
 import { usePayees } from "@/lib/veil/book";
 import { CATEGORIES, LivePolicySheet } from "./live-policy-sheet";
 import { RevealButton, Secret } from "./secret";
+import { CsvImport } from "@/components/payouts/csv-import";
 
 type Ctx = { onDelete: (p: LivePolicy) => void; address: Address; run: ReturnType<typeof usePayroll>["run"]; busy: string; window: { day: number; week: number }; onError: (m: string) => void };
 
 function Manage({ policy, ctx }: { policy: LivePolicy; ctx: Ctx }) {
+  const [importing, setImporting] = useState(false);
   const [value, setValue] = useState("");
   const [audit, setAudit] = useState("");
   const [mode, setMode] = useState<"recipients" | "audit">("recipients");
@@ -57,6 +60,10 @@ function Manage({ policy, ctx }: { policy: LivePolicy; ctx: Ctx }) {
               </div>
             </div>
           )}
+          <button type="button" disabled={!!ctx.busy} onClick={() => setImporting(true)} className="flex min-h-14 w-full items-center gap-3 rounded-2xl border border-dashed border-border-strong bg-background/60 px-3.5 text-left transition hover:bg-background">
+            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary/10 text-primary"><FileUp className="size-[18px]" /></span>
+            <span><span className="block text-sm font-medium">Import from a spreadsheet</span><span className="block text-xs text-muted-foreground">Upload a CSV or text file to add many people at once</span></span>
+          </button>
           <form className="flex gap-2" onSubmit={async (e) => { e.preventDefault(); if (isAddress(value) && (await ctx.run(`rec-${policy.id}`, () => act.setRecipient(ctx.address, policy.id, value, true), "Person added"))) setValue(""); }}>
             <input className="field font-mono text-xs" placeholder="Add a wallet address 0x…" value={value} onChange={(e) => setValue(e.target.value.trim())} aria-label="Wallet address" />
             <button className={button("secondary", "px-3")} disabled={!isAddress(value) || !!ctx.busy} aria-label="Add person">
@@ -72,6 +79,19 @@ function Manage({ policy, ctx }: { policy: LivePolicy; ctx: Ctx }) {
             <button className={button("primary", "px-4")} disabled={!isAddress(audit) || !!ctx.busy}>Share</button>
           </div>
         </form>
+      )}
+      {importing && (
+        <CsvImport owner={ctx.address} people onClose={() => setImporting(false)}
+          onAdd={(rows) => {
+            const have = new Set(policy.recipients.map((r) => r.toLowerCase()));
+            const fresh = [...new Set(rows.map((r) => r.to))].filter((a) => !have.has(a.toLowerCase()));
+            if (!fresh.length) { notify({ tone: "info", title: "Everyone is already on this rule" }); return; }
+            void ctx.run(`rec-${policy.id}`, async () => {
+              let last: act.Tx | undefined;
+              for (const a of fresh) last = await act.setRecipient(ctx.address, policy.id, a, true);
+              return last;
+            }, `${fresh.length} ${fresh.length === 1 ? "person" : "people"} added`);
+          }} />
       )}
     </div>
   );

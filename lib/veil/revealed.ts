@@ -65,6 +65,23 @@ export function reveal(user: Address, refs: Ref[], opts: { retry?: boolean; time
 }
 
 /**
+ * A person pressed a button: try these handles right now, without waiting behind the background reveal,
+ * and give up after `timeoutMs` so the button never spins for long.
+ */
+export async function revealNow(user: Address, refs: Ref[], timeoutMs = 25_000): Promise<void> {
+  const todo = refs.filter((r) => !(r.handle in snapshot));
+  if (!todo.length) return;
+  setStage("decrypting");
+  try {
+    const clear = await decryptValues(user, todo, timeoutMs);
+    snapshot = { ...snapshot, ...clear };
+    emit();
+  } finally {
+    setStage(null);
+  }
+}
+
+/**
  * Best effort and silent: try the whole batch, and if it fails try a few handles one by one,
  * so a single handle you are not allowed to read never hides the rest. Never throws.
  */

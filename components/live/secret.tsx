@@ -6,7 +6,7 @@ import { usePrivacy, Veiled } from "@/components/privacy";
 import { button } from "@/components/ui/button";
 import { friendlyError } from "@/lib/veil/actions";
 import { TOKENS } from "@/lib/veil/config";
-import { hideAll, reveal, useRevealed } from "@/lib/veil/revealed";
+import { hideAll, revealNow, useRevealed } from "@/lib/veil/revealed";
 import { formatDisplay, useCurrency } from "@/lib/currency-store";
 
 /** The same amount in plain USD. Use next to inputs, where the person typed dollars. */
@@ -88,7 +88,7 @@ export function RevealButton({ user, contract, handles, label = "Show amount", c
       onClick={async () => {
         setBusy(true);
         try {
-          await reveal(
+          await revealNow(
             user,
             handles.map((h) => ({ handle: h as `0x${string}`, contract })),
           );
