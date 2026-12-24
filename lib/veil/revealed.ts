@@ -79,7 +79,7 @@ export async function revealQuietly(user: Address, refs: Ref[], singles = 8): Pr
 
 // ------------------------------------------------------------ automatic reveal
 
-export type RevealStatus = "idle" | "working" | "done" | "declined";
+export type RevealStatus = "idle" | "working" | "done" | "declined" | "stalled";
 let status: RevealStatus = "idle";
 let owner = "";
 let wanted: Ref[] = [];
@@ -157,6 +157,7 @@ export async function autoReveal(user: Address, refs: Ref[]): Promise<void> {
     retries++;
     timer = setTimeout(() => { void autoReveal(user, wanted); }, RETRY_AFTER_MS + 500);
   } else if (!wanted.some((r) => !(r.handle in snapshot))) retries = 0;
+  else setStatus("stalled"); // gave up for now: the privacy network has not caught up. The person can try again.
 }
 
 /** The owner asked to see amounts: try again even if an earlier prompt was declined. */

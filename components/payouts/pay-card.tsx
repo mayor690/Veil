@@ -165,7 +165,10 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
   const shielded = !!t && !!t.cusdcHandle && !/^0x0+$/.test(t.cusdcHandle);
   const balance = t ? clear[t.cusdcHandle] : undefined;
   const tooMuch = !!units && balance !== undefined && units > balance;
-  const canSend = shielded;
+  // A quick send builds on your newest balance, so wait until that balance can be read. This also stops a payment
+  // that is bigger than your balance, which would silently move nothing.
+  const waitingBalance = !useRule && shielded && balance === undefined;
+  const canSend = shielded && !waitingBalance;
 
   const submit = async () => {
     if (!valid || !to || !units) return;
@@ -301,7 +304,8 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
         </div>
 
         {tooMuch && <p role="alert" className="mt-4 text-sm text-warning">That is more than your private balance.</p>}
-        {!canSend && (
+        {waitingBalance && <p role="status" className="mt-4 rounded-2xl bg-muted p-3.5 text-sm text-muted-foreground">Your private balance is still updating after your last payment. You can send as soon as it shows, usually within a minute or two.</p>}
+        {!shielded && (
           <p className="mt-6 rounded-2xl bg-warning/10 p-3.5 text-sm text-warning">
             Add money first so you can send. <button type="button" onClick={onAddFunds} className="font-medium underline">{COPY.addMoney}</button>
           </p>

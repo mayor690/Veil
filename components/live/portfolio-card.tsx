@@ -91,13 +91,14 @@ export function PortfolioCard({
             <span className="font-medium tabular-nums text-white/85">≈ {usdMoney(clear[handle])}</span>
           )}
           {t && shielded && !known && status === "working" && <span className="animate-pulse text-white/70">Updating…</span>}
+          {t && shielded && !known && status === "stalled" && <span className="text-white/70">The privacy network is still catching up.</span>}
           {t && shielded && !known && status !== "working" && (
             <button
               type="button"
               onClick={() => void requestReveal(address, [{ handle: t.cusdcHandle, contract: TOKENS.cusdc }])}
               className="rounded-full bg-white/18 px-3 py-1 font-medium text-white transition hover:bg-white/28"
             >
-              {COPY.showAmounts}
+              {status === "stalled" ? "Try again" : COPY.showAmounts}
             </button>
           )}
           {t && shielded && known && !revealed && (

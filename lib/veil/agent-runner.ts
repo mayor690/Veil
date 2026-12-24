@@ -109,13 +109,14 @@ export function loadPayRunConfig(raw?: string): PayRunConfig {
   return JSON.parse(readFileSync(path, "utf8")) as PayRunConfig;
 }
 
-async function encryptForAgent(
+/** Encrypt every amount in one request: one proof covers them all, which is much faster than one request per payment. */
+async function encryptBatchForAgent(
   walletClient: ReturnType<typeof createWalletClient>,
   publicClient: ReturnType<typeof createPublicClient>,
   agent: Address,
   contract: Address,
-  amount: bigint,
-): Promise<{ handle: Hex; proof: Hex }> {
+  amounts: bigint[],
+): Promise<{ handles: Hex[]; proof: Hex }> {
   const [{ ZamaSDK }, { createConfig }, { web }, { bscTestnet: chain }] = await Promise.all([
     import("@zama-fhe/sdk"),
     import("@zama-fhe/sdk/viem"),
@@ -131,11 +132,11 @@ async function encryptForAgent(
     }),
   );
   const out = await sdk.encrypt({
-    values: [{ value: amount, type: "euint64" as const }],
+    values: amounts.map((value) => ({ value, type: "euint64" as const })),
     contractAddress: contract,
     userAddress: agent,
   });
-  return { handle: toHex(out.encryptedValues[0]), proof: toHex(out.inputProof) };
+  return { handles: out.encryptedValues.map((h) => toHex(h)), proof: toHex(out.inputProof) };
 }
 
 export type RunOptions = {
@@ -206,64 +207,66 @@ export async function runAgentPayroll(opts: RunOptions = {}): Promise<RunResult>
 
   const lines: LineResult[] = [];
 
-  for (const line of config.lines) {
-    if (!isAddress(line.recipient)) {
-      lines.push({ recipient: line.recipient as Address, amount: line.amount, status: "failed", error: "Invalid recipient" });
-      continue;
-    }
+  // Check every line first (in parallel), so only valid, allowed payments are encrypted and sent.
+  type Job = { recipient: Address; raw: string; amount: bigint; at: number };
+  const jobs: Job[] = [];
+  const results: (LineResult | undefined)[] = new Array(config.lines.length).fill(undefined);
+  await Promise.all(config.lines.map(async (line, idx) => {
+    if (!isAddress(line.recipient)) { results[idx] = { recipient: line.recipient as Address, amount: line.amount, status: "failed", error: "Invalid recipient" }; return; }
     const recipient = line.recipient as Address;
     let amount: bigint;
     try {
       amount = parseUnits(line.amount, TOKENS.decimals);
       if (amount <= 0n) throw new Error("amount must be > 0");
-    } catch {
-      lines.push({ recipient, amount: line.amount, status: "failed", error: "Invalid amount" });
-      continue;
-    }
+    } catch { results[idx] = { recipient, amount: line.amount, status: "failed", error: "Invalid amount" }; return; }
+    const allowed = await publicClient.readContract({ address: payroll, abi: payrollAbi, functionName: "isRecipientAllowed", args: [owner, BigInt(config.policyId), recipient] });
+    if (!allowed) { results[idx] = { recipient, amount: line.amount, status: "skipped", error: "Recipient not on policy" }; return; }
+    jobs.push({ recipient, raw: line.amount, amount, at: idx });
+  }));
+  jobs.sort((x, y) => x.at - y.at);
 
-    const allowed = await publicClient.readContract({
-      address: payroll,
-      abi: payrollAbi,
-      functionName: "isRecipientAllowed",
-      args: [owner, BigInt(config.policyId), recipient],
-    });
-    if (!allowed) {
-      lines.push({ recipient, amount: line.amount, status: "skipped", error: "Recipient not on policy" });
-      continue;
-    }
-
+  if (jobs.length && dryRun) {
+    for (const j of jobs) results[j.at] = { recipient: j.recipient, amount: j.raw, status: "dry-run" };
+  } else if (jobs.length) {
     try {
-      const { handle, proof } = await encryptForAgent(walletClient, publicClient, agent, payroll, amount);
-      if (dryRun) {
-        lines.push({ recipient, amount: line.amount, status: "dry-run" });
-        continue;
+      const { handles, proof } = await encryptBatchForAgent(walletClient, publicClient, agent, payroll, jobs.map((j) => j.amount));
+      // Send every payment straight away with consecutive nonces, then wait for all of them together.
+      let nonce = await publicClient.getTransactionCount({ address: agent, blockTag: "pending" });
+      const sent: { job: Job; hash?: Hex; error?: string }[] = [];
+      for (let i = 0; i < jobs.length; i++) {
+        const job = jobs[i];
+        try {
+          const hash = await walletClient.writeContract({
+            address: payroll, abi: payrollAbi, functionName: "pay",
+            args: [owner, BigInt(config.policyId), job.recipient, handles[i], proof],
+            account, chain: bscTestnet, nonce,
+          });
+          nonce++;
+          sent.push({ job, hash });
+        } catch (e) {
+          const msg = e instanceof Error ? e.message : String(e);
+          sent.push({ job, error: /insufficient funds|gas/i.test(msg) ? "Agent wallet needs test BNB for gas" : msg.slice(0, 240) });
+        }
       }
-      const hash = await walletClient.writeContract({
-        address: payroll,
-        abi: payrollAbi,
-        functionName: "pay",
-        args: [owner, BigInt(config.policyId), recipient, handle, proof],
-        account,
-        chain: bscTestnet,
-      });
-      const receipt = await publicClient.waitForTransactionReceipt({ hash });
-      if (receipt.status !== "success") {
-        lines.push({ recipient, amount: line.amount, status: "failed", hash, error: "Transaction reverted" });
-        continue;
-      }
-      lines.push({ recipient, amount: line.amount, status: "paid", hash });
+      await Promise.all(sent.map(async (x) => {
+        if (!x.hash) { results[x.job.at] = { recipient: x.job.recipient, amount: x.job.raw, status: "failed", error: x.error }; return; }
+        try {
+          const receipt = await publicClient.waitForTransactionReceipt({ hash: x.hash, pollingInterval: 1_000, timeout: 50_000 });
+          results[x.job.at] = receipt.status === "success"
+            ? { recipient: x.job.recipient, amount: x.job.raw, status: "paid", hash: x.hash }
+            : { recipient: x.job.recipient, amount: x.job.raw, status: "failed", hash: x.hash, error: "Transaction reverted" };
+        } catch (e) {
+          const msg = e instanceof Error ? e.message : String(e);
+          // Sent but not confirmed in time: report it as paid-pending so the app does not send it twice.
+          results[x.job.at] = { recipient: x.job.recipient, amount: x.job.raw, status: "failed", hash: x.hash, error: /timed out|timeout/i.test(msg) ? "Sent, but not confirmed yet. Check Activity before trying again." : msg.slice(0, 200) };
+        }
+      }));
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
-      lines.push({
-        recipient,
-        amount: line.amount,
-        status: "failed",
-        error: /insufficient funds|gas/i.test(msg)
-          ? "Agent wallet needs test BNB for gas"
-          : msg.slice(0, 240),
-      });
+      for (const j of jobs) results[j.at] = { recipient: j.recipient, amount: j.raw, status: "failed", error: msg.slice(0, 240) };
     }
   }
+  results.forEach((r) => { if (r) lines.push(r); });
 
   const failed = lines.some((l) => l.status === "failed");
   const paidAny = lines.some((l) => l.status === "paid");

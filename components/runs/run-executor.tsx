@@ -14,6 +14,12 @@ import { explorerTx, TOKENS } from "@/lib/veil/config";
 import type { LivePolicy } from "@/lib/veil/reads";
 import { advance, toISODate, type PayRun } from "@/lib/veil/runs";
 import { invalidateTokens, useTokenState } from "@/lib/veil/token-state";
+import { Receipt } from "@/components/ui/receipt";
+import { COPY } from "@/lib/copy";
+import { PAYROLL_ADDRESS } from "@/lib/veil/config";
+import { payrollAbi } from "@/lib/veil/abi";
+import { publicClient } from "@/lib/veil/clients";
+import { loadSnapshotCached } from "@/lib/veil/reads";
 
 type Status = { state: "queued" | "active" | "done" | "failed"; hash?: `0x${string}`; error?: string };
 const usd = (n: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(n);
@@ -87,7 +93,7 @@ export function RunExecutor({ owner, run, policies, refresh, onClose, onComplete
     }
     setRunning(false);
     invalidateTokens();
-    await refresh();
+    void refresh();
     if (ok) finish();
   }
 
@@ -107,6 +113,8 @@ export function RunExecutor({ owner, run, policies, refresh, onClose, onComplete
     let ok = false;
     todo.forEach(({ i }) => { next[i] = { state: "active" }; });
     setStatus([...next]);
+    // Where the payment count stood before sending, so anything that went through can be recognised afterwards.
+    const baseline = PAYROLL_ADDRESS ? Number(await publicClient.readContract({ address: PAYROLL_ADDRESS, abi: payrollAbi, functionName: "paymentCount" }).catch(() => 0n)) : 0;
     try {
       const res = await requestAgentRun(owner, run.policyId, todo.map(({ l }) => l));
       if (res.skipped && res.reason) setAgentError(res.reason);
@@ -119,10 +127,27 @@ export function RunExecutor({ owner, run, policies, refresh, onClose, onComplete
       todo.forEach(({ i }) => { next[i] = { state: "queued" }; });
       setAgentError(e instanceof Error ? e.message : "Auto-pay could not send this payment.");
     }
+    // The request can fail or time out after the payments were already sent. Check the chain, so a payment
+    // that went through is shown as done and is never sent twice.
+    if (!ok) {
+      const fresh = await loadSnapshotCached(owner, 0).catch(() => undefined);
+      if (fresh) {
+        let changed = false;
+        for (const { l, i } of todo) {
+          if (next[i].state === "done") continue;
+          const hit = fresh.payments.find((p) => p.id > baseline && p.owner.toLowerCase() === owner.toLowerCase() && p.policyId === run.policyId && p.recipient.toLowerCase() === l.to.toLowerCase());
+          if (hit) { next[i] = { state: "done" }; changed = true; }
+        }
+        if (changed) {
+          setAgentError("");
+          ok = next.every((x) => x.state === "done");
+        }
+      }
+    }
     setStatus([...next]);
     setRunning(false);
     invalidateTokens();
-    await refresh();
+    void refresh();
     if (ok) finish();
   }
 
@@ -138,6 +163,36 @@ export function RunExecutor({ owner, run, policies, refresh, onClose, onComplete
           {!finished && <p className="mt-2 text-center text-xs text-muted-foreground">{via === "agent" ? "One free signature. Your auto-pay wallet sends the payments and pays the gas." : "You’ll confirm each payment in your wallet."}</p>}
         </div>
       }>
+      {finished && (
+        <div className="-mx-2 pb-2 pt-1">
+          <Receipt
+            title={`${run.name} sent`}
+            amount={usd(total)}
+            amountUsd={total}
+            status={{ label: COPY.paid, tone: "success" }}
+            rows={[
+              ["Payments", `${run.lines.length}`],
+              ["From", COPY.privateBalance],
+              ["Date", new Date().toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })],
+              ["Sent by", via === "agent" ? "Auto-pay" : "Your wallet"],
+            ]}
+            note={
+              <span className="block space-y-2 text-left">
+                {run.lines.map((l, i) => (
+                  <span key={l.to} className="flex items-center justify-between gap-3">
+                    <span className="min-w-0 truncate text-foreground">{nameOf(l.to)}</span>
+                    <span className="flex items-center gap-2 tabular-nums">
+                      {usd(Number(l.amount))}
+                      {status[i]?.hash && <a href={explorerTx(status[i].hash!)} target="_blank" rel="noopener noreferrer" aria-label="View on BscScan" className="text-muted-foreground hover:text-foreground"><ExternalLink className="size-3.5" /></a>}
+                    </span>
+                  </span>
+                ))}
+              </span>
+            }
+            shareText={`${run.name}: ${run.lines.length} private payments, ${usd(total)} in total, sent with Veil.`}
+          />
+        </div>
+      )}
       {!finished && (
         <div className="mt-2 grid grid-cols-2 gap-2" role="group" aria-label="How to send">
           {([["wallet", "Confirm each", `${run.lines.length} wallet confirmation${run.lines.length === 1 ? "" : "s"}`, Wallet], ["agent", "Sign once", agent.ready ? "Auto-pay sends them" : "Auto-pay not ready", Bot]] as const).map(([id, label, note, Icon]) => (
@@ -159,7 +214,7 @@ export function RunExecutor({ owner, run, policies, refresh, onClose, onComplete
           <ul className="list-disc space-y-1 pl-5 text-xs">{problems.map((p) => <li key={p}>{p}</li>)}</ul>
         </div>
       )}
-      <ul className="mt-4 divide-y divide-border rounded-2xl border border-border">
+      {!finished && <ul className="mt-4 divide-y divide-border rounded-2xl border border-border">
         {run.lines.map((l, i) => {
           const s = status[i];
           return (
@@ -177,7 +232,7 @@ export function RunExecutor({ owner, run, policies, refresh, onClose, onComplete
             </li>
           );
         })}
-      </ul>
+      </ul>}
     </Sheet>
   );
 }

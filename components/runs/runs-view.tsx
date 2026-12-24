@@ -217,8 +217,7 @@ export function RunsPanel({ embedded = false }: { embedded?: boolean }) {
           refresh={refresh}
           onClose={() => setRunning(null)}
           onComplete={(r) => {
-            save(r);
-            setRunning(null);
+            save(r); // keep the sheet open: it now shows the receipt, and Done closes it
           }}
         />
       )}
