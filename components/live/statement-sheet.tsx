@@ -10,7 +10,8 @@ import { friendlyError } from "@/lib/veil/actions";
 import { usePayees } from "@/lib/veil/book";
 import { PAYROLL_ADDRESS, TOKENS } from "@/lib/veil/config";
 import type { LivePayment, LivePolicy } from "@/lib/veil/reads";
-import { reveal, useRevealed } from "@/lib/veil/revealed";
+import { revealNow, useRevealed } from "@/lib/veil/revealed";
+import { useDirectSends } from "@/lib/veil/direct-sends";
 
 const usd = (n: number) => formatDisplay(n);
 const monthKey = (t: number) => { const d = new Date(t * 1000); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
@@ -20,15 +21,20 @@ const monthLabel = (k: string) => new Date(`${k}-01T00:00:00`).toLocaleDateStrin
 export function StatementSheet({ owner, payments, policies, onClose }: { owner: Address; payments: LivePayment[]; policies: LivePolicy[]; onClose: () => void }) {
   const { nameOf } = usePayees(owner);
   const clear = useRevealed();
-  const months = useMemo(() => [...new Set(payments.map((p) => monthKey(p.submittedAt)))].sort().reverse(), [payments]);
+  const { sends } = useDirectSends(owner);
+  const months = useMemo(() => [...new Set([...payments.map((p) => monthKey(p.submittedAt)), ...sends.map((d) => monthKey(d.at / 1000))])].sort().reverse(), [payments, sends]);
   const [month, setMonth] = useState(months[0] ?? "");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
 
   const rows = useMemo(() => payments.filter((p) => monthKey(p.submittedAt) === month).sort((a, b) => a.submittedAt - b.submittedAt), [payments, month]);
-  const known = rows.length > 0 && rows.every((p) => p.sent in clear);
+  // Quick sends (no spending rule) are listed too. You typed those amounts, so they are always known.
+  const quick = useMemo(() => sends.filter((d) => monthKey(d.at / 1000) === month).sort((a, b) => a.at - b.at), [sends, month]);
+  const quickAmount = (d: { units: string }) => Number(formatUnits(BigInt(d.units), TOKENS.decimals));
+  const known = rows.every((p) => p.sent in clear);
   const amount = (p: LivePayment) => Number(formatUnits(clear[p.sent] ?? 0n, TOKENS.decimals));
-  const total = rows.reduce((n, p) => n + (known ? amount(p) : 0), 0);
+  const total = rows.reduce((n, p) => n + (known ? amount(p) : 0), 0) + quick.reduce((n, d) => n + quickAmount(d), 0);
+  const count = rows.length + quick.length;
   const policyLabel = (id: number) => policies.find((p) => p.id === id)?.label ?? `Spending rule ${id}`;
 
   const group = (key: (p: LivePayment) => string) => {
@@ -39,7 +45,7 @@ export function StatementSheet({ owner, payments, policies, onClose }: { owner: 
 
   async function decrypt() {
     setBusy(true); setErr("");
-    try { await reveal(owner, rows.map((p) => ({ handle: p.sent as `0x${string}`, contract: PAYROLL_ADDRESS! }))); }
+    try { await revealNow(owner, rows.map((p) => ({ handle: p.sent as `0x${string}`, contract: PAYROLL_ADDRESS! }))); }
     catch (e) { setErr(friendlyError(e)); }
     finally { setBusy(false); }
   }
@@ -47,6 +53,7 @@ export function StatementSheet({ owner, payments, policies, onClose }: { owner: 
   const csv = () => downloadCsv(`veil-statement-${month}.csv`, [
     ["payment", "date", "payee", "address", "spending_rule", "paid_usdc"],
     ...rows.map((p) => [p.id, new Date(p.submittedAt * 1000).toISOString().slice(0, 10), nameOf(p.recipient), p.recipient, policyLabel(p.policyId), amount(p)]),
+    ...quick.map((d) => [d.hash.slice(0, 10), new Date(d.at).toISOString().slice(0, 10), nameOf(d.to), d.to, "Quick send", quickAmount(d)]),
   ]);
 
   return (
@@ -69,7 +76,7 @@ export function StatementSheet({ owner, payments, policies, onClose }: { owner: 
 
           {!known ? (
             <div className="rounded-2xl border border-border p-4 text-sm">
-              <p className="text-muted-foreground">{rows.length} payment{rows.length === 1 ? "" : "s"} in {monthLabel(month)}. Show the amounts to build your statement.</p>
+              <p className="text-muted-foreground">{rows.length} payment{rows.length === 1 ? "" : "s"} under spending rules in {monthLabel(month)}. Show the amounts to build your statement.</p>
               <button type="button" className={button("primary", "mt-4 w-full")} disabled={busy} onClick={decrypt}>
                 {busy ? <Loader2 className="size-4 animate-spin" /> : <KeyRound className="size-4" />}Show {rows.length} amount{rows.length === 1 ? "" : "s"}
               </button>
@@ -80,11 +87,11 @@ export function StatementSheet({ owner, payments, policies, onClose }: { owner: 
               <h3 className="text-base font-medium">Veil statement · {monthLabel(month)}</h3>
               <p className="mt-1 text-xs text-muted-foreground">Owner {owner} · BNB Chain Testnet</p>
               <p className="mt-4 text-3xl font-medium tabular-nums">{usd(total)}</p>
-              <p className="text-xs text-muted-foreground">{rows.length} payment{rows.length === 1 ? "" : "s"} sent</p>
+              <p className="text-xs text-muted-foreground">{count} payment{count === 1 ? "" : "s"} sent</p>
 
               <h4 className="mt-5 text-xs uppercase tracking-wide text-muted-foreground">By spending rule</h4>
               <ul className="mt-2 divide-y divide-border text-sm">
-                {group((p) => policyLabel(p.policyId)).map(([k, v]) => <li key={k} className="flex justify-between py-2"><span>{k}</span><span className="tabular-nums">{usd(v)}</span></li>)}
+                {[...group((p) => policyLabel(p.policyId)), ...(quick.length ? [["Quick send", quick.reduce((n, d) => n + quickAmount(d), 0)] as [string, number]] : [])].map(([k, v]) => <li key={k} className="flex justify-between py-2"><span>{k}</span><span className="tabular-nums">{usd(v)}</span></li>)}
               </ul>
               <h4 className="mt-5 text-xs uppercase tracking-wide text-muted-foreground">By payee</h4>
               <ul className="mt-2 divide-y divide-border text-sm">
@@ -96,6 +103,12 @@ export function StatementSheet({ owner, payments, policies, onClose }: { owner: 
                   <li key={p.id} className="flex justify-between gap-3 py-2">
                     <span className="min-w-0 truncate">#{p.id} · {new Date(p.submittedAt * 1000).toLocaleDateString()} · {nameOf(p.recipient)}</span>
                     <span className="tabular-nums">{usd(amount(p))}</span>
+                  </li>
+                ))}
+                {quick.map((d) => (
+                  <li key={d.hash} className="flex justify-between gap-3 py-2">
+                    <span className="min-w-0 truncate">Quick send · {new Date(d.at).toLocaleDateString()} · {nameOf(d.to)}</span>
+                    <span className="tabular-nums">{usd(quickAmount(d))}</span>
                   </li>
                 ))}
               </ul>

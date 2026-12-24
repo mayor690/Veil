@@ -9,6 +9,8 @@ import { useDirectSends } from "@/lib/veil/direct-sends";
 import { useRevealed } from "@/lib/veil/revealed";
 import { usePayees } from "@/lib/veil/book";
 import { money } from "./secret";
+import { useState } from "react";
+import { TransactionSheet, type Detail } from "./transaction-sheet";
 import { shortAddress } from "@/lib/wallet";
 
 const when = (ms: number) => new Date(ms).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
@@ -18,6 +20,7 @@ export function QuickSends({ me }: { me: Address }) {
   const { sends } = useDirectSends(me);
   const { nameOf, find } = usePayees(me);
   const clear = useRevealed();
+  const [detail, setDetail] = useState<Detail>();
   if (sends.length === 0) return null;
   return (
     <section className="mb-6" aria-label="Quick sends">
@@ -27,7 +30,7 @@ export function QuickSends({ me }: { me: Address }) {
           const moved = s.handle ? clear[s.handle] : undefined;
           const status = moved === undefined ? { label: "Sent", tone: "neutral" as const } : moved > 0n ? { label: "Paid", tone: "success" as const } : { label: "Not sent", tone: "warning" as const };
           return (
-            <li key={s.hash} className="flex items-center gap-3.5 px-4 py-3.5">
+            <li key={s.hash} className="flex items-center gap-3.5 px-4 py-3.5 transition hover:bg-muted/40" onClick={() => setDetail({ direct: s })} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter") setDetail({ direct: s }); }}>
               <Avatar name={find(s.to)?.name} address={s.to} className="size-10 text-sm" />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium">{nameOf(s.to) || shortAddress(s.to)}</p>
@@ -37,11 +40,12 @@ export function QuickSends({ me }: { me: Address }) {
                 <p className="text-sm tabular-nums"><Veiled width="5ch">{money(BigInt(s.units))}</Veiled></p>
                 <Badge tone={status.tone} className="mt-1">{status.label}</Badge>
               </div>
-              <a href={explorerTx(s.hash)} target="_blank" rel="noreferrer" aria-label="View on BscScan" className="grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground transition hover:bg-muted"><ExternalLink className="size-4" /></a>
+              <a href={explorerTx(s.hash)} target="_blank" rel="noreferrer" aria-label="View on BscScan" onClick={(e) => e.stopPropagation()} className="grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground transition hover:bg-muted"><ExternalLink className="size-4" /></a>
             </li>
           );
         })}
       </ul>
+      {detail && <TransactionSheet owner={me} detail={detail} policies={[]} onClose={() => setDetail(undefined)} />}
     </section>
   );
 }

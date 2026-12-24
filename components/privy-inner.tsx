@@ -9,6 +9,7 @@ import { attachWalletListeners, refreshWallet } from "@/lib/use-wallet";
 import { disconnectWallet, rememberedWalletId, setActiveProvider, setSignOutHook, type Eth } from "@/lib/wallet";
 import { invalidateTokens } from "@/lib/veil/token-state";
 import { resetSdk } from "@/lib/veil/zama";
+import { deviceName, logSecurity } from "@/lib/veil/security-log";
 
 /** Connects the signed-in Privy wallet to the rest of the app, and brings it back after a reload. */
 function Bridge() {
@@ -73,7 +74,7 @@ function Bridge() {
         attachWalletListeners(update);
         void refreshWallet();
         invalidateTokens();
-        if (wanted) notify({ tone: "success", title: "Signed in" });
+        if (wanted) { notify({ tone: "success", title: "Signed in" }); logSecurity("sign-in", `Email or Google · ${deviceName()}`); }
       } catch (e) {
         done.current = "";
         notify({ tone: "error", title: "Couldn’t sign in", body: e instanceof Error ? e.message : "Try again." });

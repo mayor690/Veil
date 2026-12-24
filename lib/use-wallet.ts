@@ -1,5 +1,6 @@
 "use client";
 import { clearLastBalance } from "@/lib/veil/last-balance";
+import { deviceName, logSecurity } from "@/lib/veil/security-log";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { ACTIVE_NETWORK } from "./chains";
 import { useStore } from "./store";
@@ -177,7 +178,7 @@ export function useWallet() {
     switchNetwork,
     refresh,
     disconnect: () => {
-      if (address) clearLastBalance(address);
+      if (address) { clearLastBalance(address); logSecurity("sign-out", deviceName()); }
       void disconnectWallet();
       update({ wallet: "" });
     },

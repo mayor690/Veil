@@ -20,6 +20,7 @@ import { usePayroll } from "@/lib/veil/use-live";
 import { useDirectSends } from "@/lib/veil/direct-sends";
 import { Veiled } from "@/components/privacy";
 import { PortfolioCard } from "./portfolio-card";
+import { TransactionSheet, type Detail } from "./transaction-sheet";
 import { Secret, money } from "./secret";
 
 function PaymentStatus({ sent, pending, resolved }: { sent: string; pending: string; resolved: boolean }) {
@@ -101,6 +102,7 @@ export function LiveDashboard() {
   const { address, snap, busy, run } = usePayroll();
   const { state: t, shielded } = useTokenState(address);
   const [sheet, setSheet] = useState<"add" | "withdraw">();
+  const [detail, setDetail] = useState<Detail>();
   const { nameOf, find, payees } = usePayees(address);
   const { held } = usePendingApprovals();
   const { sends } = useDirectSends(address);
@@ -112,12 +114,12 @@ export function LiveDashboard() {
   const ready = shielded;
 
   // Rule payments and quick sends in one calm list, newest first.
-  type Row = { key: string; at: number; to: Address; sub: string; amount: React.ReactNode; status: React.ReactNode };
+  type Row = { key: string; at: number; to: Address; sub: string; amount: React.ReactNode; status: React.ReactNode; detail: Detail };
   const rows: Row[] = [
     ...payments.map((p): Row => ({
       key: `p${p.id}`, at: p.submittedAt * 1000, to: p.recipient,
       sub: policies.find((x) => x.id === p.policyId)?.label ?? COPY.rule,
-      amount: <Secret handle={p.sent} />, status: <PaymentStatus sent={p.sent} pending={p.pending} resolved={p.resolved} />,
+      amount: <Secret handle={p.sent} />, status: <PaymentStatus sent={p.sent} pending={p.pending} resolved={p.resolved} />, detail: { payment: p },
     })),
     ...sends.map((d): Row => {
       const moved = d.handle ? clear[d.handle] : undefined;
@@ -125,6 +127,7 @@ export function LiveDashboard() {
         key: `d${d.hash}`, at: d.at, to: d.to, sub: "Quick send",
         amount: <Veiled width="5ch">{money(BigInt(d.units))}</Veiled>,
         status: moved === undefined ? <Badge>Sent</Badge> : moved > 0n ? <Badge tone="success">{COPY.paid}</Badge> : <Badge tone="warning">{COPY.notSent}</Badge>,
+        detail: { direct: d },
       };
     }),
   ].sort((a, b) => b.at - a.at);
@@ -144,13 +147,15 @@ export function LiveDashboard() {
         {recent.length ? (
           <ul>
             {recent.map((r) => (
-              <li key={r.key} className="flex items-center gap-4 border-t border-border px-5 py-3.5 md:px-6">
+              <li key={r.key}>
+                <button type="button" onClick={() => setDetail(r.detail)} className="flex w-full items-center gap-4 border-t border-border px-5 py-3.5 text-left transition hover:bg-muted/40 active:bg-muted/60 md:px-6">
                 <Avatar name={find(r.to)?.name} address={r.to} className="size-10 text-xs" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium">{nameOf(r.to)}</span>
                   <span className="block truncate text-xs text-muted-foreground">{r.sub}</span>
                 </span>
                 <span className="flex flex-col items-end gap-1 text-sm">{r.amount}{r.status}</span>
+                </button>
               </li>
             ))}
           </ul>
@@ -161,6 +166,7 @@ export function LiveDashboard() {
         )}
       </Card>
 
+      {detail && <TransactionSheet owner={address} detail={detail} policies={policies} onClose={() => setDetail(undefined)} />}
       {sheet === "add" && <AddMoneySheet address={address} run={run} busy={busy} onClose={() => setSheet(undefined)} />}
       {sheet === "withdraw" && <WithdrawSheet address={address} run={run} busy={busy} onClose={() => setSheet(undefined)} />}
     </>

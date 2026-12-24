@@ -35,5 +35,6 @@ export const NAV = {
   autoPay: COPY.autoPay,
   insights: "Insights",
   settings: "Settings",
+  help: "Help",
   received: "Received",
 } as const;

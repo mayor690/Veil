@@ -5,7 +5,7 @@ import { button } from "@/components/ui/button";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LayoutGroup, LazyMotion, MotionConfig, m } from "framer-motion";
-import { Activity, CalendarClock, ChevronRight, Eye, EyeOff, Home, LineChart, MoreHorizontal, Search, Send, Settings, ShieldCheck, Sparkles, Users, Wallet, type LucideIcon } from "lucide-react";
+import { LifeBuoy, Activity, CalendarClock, ChevronRight, Eye, EyeOff, Home, LineChart, MoreHorizontal, Search, Send, Settings, ShieldCheck, Sparkles, Users, Wallet, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Sheet } from "./ui/sheet";
 import { CommandPalette, openPalette } from "./command-palette";
@@ -41,9 +41,10 @@ const PAYEES: Item = { href: "/payees", label: NAV.payees, icon: Users };
 const AUTOPAY: Item = { href: "/runs", label: NAV.autoPay, icon: CalendarClock };
 const INSIGHTS: Item = { href: "/insights", label: NAV.insights, icon: LineChart };
 const SETTINGS: Item = { href: "/settings", label: NAV.settings, icon: Settings };
+const HELP: Item = { href: "/help", label: NAV.help, icon: LifeBuoy };
 
 const MAIN: Item[] = [HOME, SEND, ACTIVITY];
-const MORE: Item[] = [RULES, PAYEES, AUTOPAY, INSIGHTS, SETTINGS];
+const MORE: Item[] = [RULES, PAYEES, AUTOPAY, INSIGHTS, SETTINGS, HELP];
 const isOn = (item: Item, path: string) => [item.href, ...(item.also ?? [])].some((h) => path.startsWith(h));
 
 function usePendingCount() {

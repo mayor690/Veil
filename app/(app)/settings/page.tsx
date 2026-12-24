@@ -17,6 +17,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { ThemeSwitch } from "@/components/theme-switch";
 import { RecoveryCard } from "@/components/recovery-card";
 import { NotificationsCard } from "@/components/notifications-card";
+import { SecurityCard } from "@/components/security-card";
 import { useProfile } from "@/lib/veil/profile";
 import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
@@ -112,6 +113,8 @@ export default function Settings() {
         </div>
         <p className="mt-4 text-xs leading-relaxed text-muted-foreground">With Share proof you can let one person see one payment. Nothing else is opened up. Veil runs on a test network today.</p>
       </Card>
+
+      <SecurityCard />
 
       <Card className="p-5 md:p-6">
         <h2 className="mb-1 font-medium">Display currency</h2>

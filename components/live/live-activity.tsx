@@ -23,6 +23,7 @@ import { RevealButton, Secret } from "./secret";
 import { StatementSheet } from "./statement-sheet";
 import { formatDisplay } from "@/lib/currency-store";
 import { QuickSends } from "./quick-sends";
+import { TransactionSheet } from "./transaction-sheet";
 import { useDirectSends } from "@/lib/veil/direct-sends";
 
 type Outcome = "paid" | "held" | "not-paid" | "declined" | "private";
@@ -87,6 +88,7 @@ function Item({ p, policy, me, name, named, busy, run, onError, open, onToggle, 
   const clear = useRevealed();
   const { revealed } = usePrivacy();
   const slips = usePayslips(me);
+  const [receipt, setReceipt] = useState(false);
     const outcome = outcomeOf(p, clear, savedHeld);
   const decrypted = p.sent in clear && p.pending in clear;
   const known = outcome !== "private" && decrypted && revealed;
@@ -130,10 +132,12 @@ function Item({ p, policy, me, name, named, busy, run, onError, open, onToggle, 
               </>
             )}
             {outcome === "private" && <RevealButton user={me} contract={PAYROLL_ADDRESS!} handles={[p.sent, p.pending]} label={COPY.showAmount} onError={onError} />}
+            <button type="button" className={button("ghost", "px-3 py-2")} onClick={() => setReceipt(true)}><ReceiptText className="size-3.5" />Receipt</button>
             <ShareProof p={p} me={me} name={name} run={run} busy={busy} slips={slips} />
           </div>
         </div>
       )}
+      {receipt && <TransactionSheet owner={me} detail={{ payment: p }} policies={policy ? [policy] : []} onClose={() => setReceipt(false)} />}
     </li>
   );
 }
@@ -223,7 +227,7 @@ export function LiveActivity() {
   return (
     <>
       <PageHeader title="Activity" note="Every payment you have sent. Only you can see the amounts.">
-        {payments.length > 0 && (
+        {(payments.length > 0 || quick.length > 0) && (
           <div className="flex gap-2 max-sm:w-full">
             <button className={button("secondary", "px-3 max-sm:flex-1")} onClick={() => setStatement(true)}><ReceiptText className="size-4" />Statement</button>
             <button className={button("secondary", "px-3 max-sm:flex-1")} onClick={exportCsv} aria-label="Export CSV"><Download className="size-4" /><span className="max-sm:hidden">Export</span><span className="sm:hidden">CSV</span></button>

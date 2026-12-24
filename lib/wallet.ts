@@ -1,4 +1,5 @@
 import { ACTIVE_NETWORK as net } from "./chains";
+import { deviceName, logSecurity } from "@/lib/veil/security-log";
 
 type Request = (a: { method: string; params?: unknown[] }) => Promise<unknown>;
 
@@ -193,6 +194,7 @@ export async function connectWith(source: WalletSource): Promise<string> {
   if (!address) throw new Error("Your wallet returned no account.");
   activeProvider = eth;
   remember(source.id);
+  logSecurity("sign-in", `${source.name} · ${deviceName()}`);
   try { await switchToActiveNetwork(eth); } catch { /* connected on another network: the UI shows a switch prompt */ }
   return address;
 }

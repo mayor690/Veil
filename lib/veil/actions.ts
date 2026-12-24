@@ -4,6 +4,7 @@ import { getWalletClient, publicClient } from "./clients";
 import { PAYROLL_ADDRESS, TOKENS } from "./config";
 import { setStage } from "./stage";
 import { withTimeout } from "./timeout";
+import { deviceName, logSecurity } from "./security-log";
 import { encryptUint64 as encrypt, getSdk } from "./zama";
 
 export type Tx = { hash: `0x${string}` };
@@ -162,13 +163,18 @@ export async function ensureOperator(account: Address): Promise<boolean> {
 }
 
 /** Let Veil send payments from the private balance, for `days` days. */
-export function authorizePayroll(account: Address, days = 30): Promise<Tx> {
+export async function authorizePayroll(account: Address, days = 30): Promise<Tx> {
   const until = Math.floor(Date.now() / 1000) + days * 86_400;
-  return send(account, { address: TOKENS.cusdc, abi: cusdcAbi, functionName: "setOperator", args: [payroll(), until] });
+  const tx = await send(account, { address: TOKENS.cusdc, abi: cusdcAbi, functionName: "setOperator", args: [payroll(), until] });
+  logSecurity("permission-on", `Veil may send for ${days} days · ${deviceName()}`);
+  return tx;
 }
 
-export const revokePayroll = (account: Address) =>
-  send(account, { address: TOKENS.cusdc, abi: cusdcAbi, functionName: "setOperator", args: [payroll(), 0] });
+export async function revokePayroll(account: Address): Promise<Tx> {
+  const tx = await send(account, { address: TOKENS.cusdc, abi: cusdcAbi, functionName: "setOperator", args: [payroll(), 0] });
+  logSecurity("permission-off", deviceName());
+  return tx;
+}
 
 // --------------------------------------------------------------- policies
 
@@ -221,14 +227,18 @@ export const declinePayment = (account: Address, id: number) =>
 
 // --------------------------------------------------- selective disclosure
 
-export function grantPaymentAudit(account: Address, id: number, auditor: string): Promise<Tx> {
+export async function grantPaymentAudit(account: Address, id: number, auditor: string): Promise<Tx> {
   if (!isAddress(auditor)) throw new Error("Enter a valid wallet address to share with.");
-  return send(account, { address: payroll(), abi: payrollAbi, functionName: "grantPaymentAudit", args: [BigInt(id), auditor] });
+  const tx = await send(account, { address: payroll(), abi: payrollAbi, functionName: "grantPaymentAudit", args: [BigInt(id), auditor] });
+  logSecurity("proof-shared", `Payment #${id} shared with ${auditor.slice(0, 6)}…${auditor.slice(-4)}`);
+  return tx;
 }
 
-export function grantPolicyAudit(account: Address, id: number, auditor: string): Promise<Tx> {
+export async function grantPolicyAudit(account: Address, id: number, auditor: string): Promise<Tx> {
   if (!isAddress(auditor)) throw new Error("Enter a valid wallet address to share with.");
-  return send(account, { address: payroll(), abi: payrollAbi, functionName: "grantPolicyAudit", args: [BigInt(id), auditor] });
+  const tx = await send(account, { address: payroll(), abi: payrollAbi, functionName: "grantPolicyAudit", args: [BigInt(id), auditor] });
+  logSecurity("proof-shared", `Spending rule #${id} shared with ${auditor.slice(0, 6)}…${auditor.slice(-4)}`);
+  return tx;
 }
 
 // ------------------------------------------------------- quick send (no spending rule)

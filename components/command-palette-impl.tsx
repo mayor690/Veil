@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarClock, Copy, CornerDownLeft, Eye, LayoutGrid, Plus, Search, Send, Settings, ShieldCheck, Users, Activity, type LucideIcon } from "lucide-react";
+import { LifeBuoy, CalendarClock, Copy, CornerDownLeft, Eye, LayoutGrid, Plus, Search, Send, Settings, ShieldCheck, Users, Activity, type LucideIcon } from "lucide-react";
 import { usePrivacy } from "@/components/privacy";
 import { notify } from "@/lib/toast";
 import { useWallet } from "@/lib/use-wallet";
@@ -57,6 +57,7 @@ export function CommandPaletteImpl() {
     { id: "payees", label: "Payees", icon: Users, run: go("/payees") },
     { id: "activity", label: "Activity", icon: Activity, run: go("/activity") },
     { id: "settings", label: "Settings", icon: Settings, run: go("/settings") },
+    { id: "help", label: "Help", icon: LifeBuoy, run: go("/help") },
     { id: "reveal", label: revealed ? "Hide revealed values" : "Reveal sample values", hint: "Privacy", icon: Eye, run: toggle },
     ...(w.live ? [{
       id: "copy", label: "Copy my wallet address", icon: Copy,
