@@ -20,17 +20,59 @@ export function hideAll() {
   emit();
 }
 
-/** Ask the wallet to sign a decryption permit (once) and decrypt the handles. */
-export async function reveal(user: Address, refs: Ref[]): Promise<void> {
+const isDecline = (e: unknown) => /reject|denied|declin|cancel|4001/i.test(e instanceof Error ? e.message : String(e));
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** One decryption at a time, so two screens never ask the wallet for a signature at once. */
+let lane: Promise<unknown> = Promise.resolve();
+const serial = <T,>(fn: () => Promise<T>): Promise<T> => {
+  const next = lane.then(fn, fn);
+  lane = next.catch(() => undefined);
+  return next;
+};
+
+/**
+ * Ask the wallet to sign a decryption permit (once) and decrypt the handles.
+ * With `retry`, a failure that is not a declined signature is tried again a few times: a payment that was
+ * just sent can take a moment before the network can decrypt it.
+ */
+export function reveal(user: Address, refs: Ref[], opts: { retry?: boolean } = {}): Promise<void> {
+  return serial(async () => {
+    const todo = refs.filter((r) => !(r.handle in snapshot));
+    if (!todo.length) return;
+    setStage("decrypting");
+    try {
+      const waits = opts.retry ? [0, 2500, 5000] : [0];
+      let last: unknown;
+      for (const wait of waits) {
+        if (wait) await sleep(wait);
+        try {
+          const clear = await decryptValues(user, todo);
+          snapshot = { ...snapshot, ...clear };
+          emit();
+          return;
+        } catch (e) {
+          last = e;
+          if (isDecline(e)) throw e;
+        }
+      }
+      throw last;
+    } finally {
+      setStage(null);
+    }
+  });
+}
+
+/**
+ * Best effort and silent: try the whole batch, and if it fails try a few handles one by one,
+ * so a single handle you are not allowed to read never hides the rest. Never throws.
+ */
+export async function revealQuietly(user: Address, refs: Ref[], singles = 8): Promise<void> {
   const todo = refs.filter((r) => !(r.handle in snapshot));
   if (!todo.length) return;
-  setStage("decrypting");
-  try {
-    const clear = await decryptValues(user, todo);
-    snapshot = { ...snapshot, ...clear };
-    emit();
-  } finally {
-    setStage(null);
+  try { await reveal(user, todo); return; } catch (e) { if (isDecline(e)) return; }
+  for (const r of todo.slice(0, singles)) {
+    try { await reveal(user, [r]); } catch (e) { if (isDecline(e)) return; }
   }
 }
 
@@ -39,6 +81,10 @@ export async function reveal(user: Address, refs: Ref[]): Promise<void> {
 export type RevealStatus = "idle" | "working" | "done" | "declined";
 let status: RevealStatus = "idle";
 let owner = "";
+let wanted: Ref[] = [];
+const failedAt = new Map<string, number>();
+let retries = 0;
+let timer: ReturnType<typeof setTimeout> | undefined;
 const setStatus = (next: RevealStatus) => { if (status !== next) { status = next; emit(); } };
 
 export const useRevealStatus = () =>
@@ -50,31 +96,61 @@ export function resetReveal() {
   snapshot = {};
   owner = "";
   status = "idle";
+  wanted = [];
+  failedAt.clear();
+  retries = 0;
+  if (timer) clearTimeout(timer);
   if (had) emit();
 }
 
+const RETRY_AFTER_MS = 15_000;
+const pending = () => wanted.filter((r) => !(r.handle in snapshot) && Date.now() - (failedAt.get(r.handle) ?? 0) > RETRY_AFTER_MS);
+
 /**
  * Show the wallet's amounts without a button press. The wallet signs one permit for the session,
- * which the SDK reuses for later handles. If the owner declines, we stop asking until they tap "Show amounts".
+ * which the SDK reuses for later handles. New handles that arrive while it works are picked up too.
+ * Only a declined signature stops it; any other failure is retried quietly, one handle at a time.
  */
 export async function autoReveal(user: Address, refs: Ref[]): Promise<void> {
   const key = user.toLowerCase();
   if (owner && owner !== key) resetReveal();
   owner = key;
+  wanted = refs;
   if (status === "working" || status === "declined") return;
-  const todo = refs.filter((r) => !(r.handle in snapshot));
-  if (!todo.length) { setStatus("done"); return; }
+  if (!pending().length) { setStatus("done"); return; }
+
   setStatus("working");
   try {
-    await reveal(user, todo);
-    setStatus("done");
-  } catch {
-    setStatus("declined");
+    for (let pass = 0; pass < 4; pass++) {
+      const todo = pending();
+      if (!todo.length) break;
+      try {
+        await reveal(user, todo, { retry: true });
+      } catch (e) {
+        if (isDecline(e)) { setStatus("declined"); return; }
+        for (const r of todo.slice(0, 30)) {
+          try { await reveal(user, [r]); } catch (e2) {
+            if (isDecline(e2)) { setStatus("declined"); return; }
+            failedAt.set(r.handle, Date.now());
+          }
+        }
+      }
+    }
+  } finally {
+    if ((status as RevealStatus) === "working") setStatus("done");
   }
+  // Something is still unreadable (for example a payment the network has not finished): look again shortly.
+  if (timer) clearTimeout(timer);
+  if (wanted.some((r) => !(r.handle in snapshot)) && retries < 4) {
+    retries++;
+    timer = setTimeout(() => { void autoReveal(user, wanted); }, RETRY_AFTER_MS + 500);
+  } else if (!wanted.some((r) => !(r.handle in snapshot))) retries = 0;
 }
 
 /** The owner asked to see amounts: try again even if an earlier prompt was declined. */
 export function requestReveal(user: Address, refs: Ref[]): Promise<void> {
   if (status === "declined") status = "idle";
+  failedAt.clear();
+  retries = 0;
   return autoReveal(user, refs);
 }

@@ -29,16 +29,18 @@ type Run = ReturnType<typeof usePayroll>["run"];
 const EVERYDAY = { label: "Everyday spending", category: 3, daily: 10_000n * 10n ** 6n, weekly: 25_000n * 10n ** 6n, threshold: 5_000n * 10n ** 6n };
 const usd0 = (n: bigint) => `$${(Number(n) / 10 ** TOKENS.decimals).toLocaleString()}`;
 
-function SendReceipt({ payment, direct, amount, to, at, me, run, busy, lastHash, onError }: {
-  payment?: LivePayment; direct?: { handle?: string }; amount: string; to: string; at: Date; me: Address; run: Run; busy: string; lastHash?: string; onError: (m: string) => void;
+function SendReceipt({ payment, direct, amount, to, at, me, run, busy, lastHash, onError, onAnother }: {
+  payment?: LivePayment; direct?: { handle?: string }; amount: string; to: string; at: Date; me: Address; run: Run; busy: string; lastHash?: string; onError: (m: string) => void; onAnother: () => void;
 }) {
   const { nameOf, find } = usePayees(me);
   const clear = useRevealed();
   const sent = direct ? (direct.handle ? clear[direct.handle] : undefined) : payment ? clear[payment.sent] : undefined;
   const pending = direct ? 0n : payment ? clear[payment.pending] : undefined;
-  const known = sent !== undefined && pending !== undefined;
+  // If the transfer result could not be read from the receipt, show it as sent rather than waiting forever.
+  const unreadable = !!direct && !direct.handle;
+  const known = unreadable || (sent !== undefined && pending !== undefined);
   const held = !direct && known && pending! > 0n && !payment!.resolved;
-  const paid = known && sent! > 0n;
+  const paid = known && (unreadable || sent! > 0n);
   const name = nameOf(to);
   const status = !known ? { label: "Checking", tone: "neutral" as const } : paid ? { label: COPY.paid, tone: "success" as const } : held ? { label: COPY.needsOk, tone: "warning" as const } : { label: COPY.notSent, tone: "warning" as const };
   const amountText = `$${Number(amount).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
@@ -79,7 +81,10 @@ function SendReceipt({ payment, direct, amount, to, at, me, run, busy, lastHash,
               <button type="button" className={button("secondary")} disabled={!!busy} onClick={() => run("no", () => act.declinePayment(me, payment.id), "Payment declined")}><X className="size-4" />Decline</button>
             </div>
           )}
-          <Link href="/dashboard" className={button("primary", "w-full")}>Done</Link>
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" className={button("primary")} onClick={onAnother}>Send another</button>
+            <Link href="/dashboard" className={button("secondary")}>Done</Link>
+          </div>
         </>
       }
     />
@@ -180,7 +185,7 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
   };
 
   if (sent) {
-    return <SendReceipt payment={sent.direct ? undefined : payments[0]} direct={sent.direct} amount={sent.amount} to={sent.to} at={sent.at} me={address} run={run} busy={busy} lastHash={sent.hash ?? lastTx?.hash} onError={onError} />;
+    return <SendReceipt payment={sent.direct ? undefined : payments.find((p) => p.recipient.toLowerCase() === sent.to.toLowerCase() && p.submittedAt * 1000 >= sent.at.getTime() - 5 * 60_000) ?? payments[0]} direct={sent.direct} amount={sent.amount} to={sent.to} at={sent.at} me={address} run={run} busy={busy} lastHash={sent.hash ?? lastTx?.hash} onError={onError} onAnother={() => { setSent(undefined); setAmount(""); setRecipient(""); }} />;
   }
 
   const rulePicker = usable.length > 1 && (

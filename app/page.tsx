@@ -23,7 +23,7 @@ export default function Landing() {
         <nav aria-label="Sections" className="hidden items-center gap-1 md:flex">
           {links.map(([href, label]) => <a key={href} href={href} className="rounded-xl px-3 py-2 text-sm text-muted-foreground transition hover:text-foreground">{label}</a>)}
         </nav>
-        <Link href="/dashboard" className={button("primary", "px-5")}>Open app</Link>
+        <Link href="/onboarding" className={button("primary", "px-5")}>Get started</Link>
       </header>
 
       <div className="pt-2"><ModeBanner /></div>
@@ -38,7 +38,7 @@ export default function Landing() {
               Add money, pay anyone, and schedule payroll. Only you can see your balance and your amounts, and you can share proof of a single payment when you choose.
             </p>
             <div className="mt-9 flex flex-col gap-3 sm:flex-row">
-              <Link href="/dashboard" className={primary}>Get started<ArrowRight className="size-4" /></Link>
+              <Link href="/onboarding" className={primary}>Get started<ArrowRight className="size-4" /></Link>
               <DemoButton className={secondary} />
             </div>
             <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted-foreground">

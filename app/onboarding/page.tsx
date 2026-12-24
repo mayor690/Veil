@@ -63,7 +63,7 @@ export default function Onboarding() {
 
             {step === 0 && (
               <div className="mt-8 space-y-4">
-                <div className="relative mx-auto h-44 w-full max-w-xs overflow-hidden rounded-[2rem] bg-gradient-to-b from-[var(--hero-from)] to-[var(--hero-to)]">
+                <div className="relative isolate mx-auto h-44 w-full max-w-xs overflow-hidden rounded-[2rem] [clip-path:inset(0_round_2rem)] bg-gradient-to-b from-[var(--hero-from)] to-[var(--hero-to)]">
                   <div aria-hidden className="absolute -right-8 -top-10 size-40 rounded-full bg-white/10 blur-2xl" />
                   <Person {...PEOPLE.amara} className="absolute -bottom-3 left-1/2 w-40 -translate-x-1/2" />
                   <span className="absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-medium text-[var(--hero-to)]"><Lock className="size-3" />Private</span>

@@ -11,7 +11,7 @@ export function AccountAvatar({ className }: { className?: string }) {
   const w = useWallet();
   const [profile] = useProfile(w.address || undefined);
   if (!w.ready || !w.address) {
-    return <Link href="/" aria-label="Veil home" className={className}><Mark className="size-10" /></Link>;
+    return <Link href="/" aria-label="Veil home" className={cn("md:hidden", className)}><Mark className="size-10" /></Link>;
   }
   const name = w.demo ? "Demo" : profile.name;
   return (

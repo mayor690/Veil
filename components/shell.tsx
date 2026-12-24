@@ -13,6 +13,7 @@ import { AssistantFab } from "./assistant/fab";
 import { AutoReveal } from "./auto-reveal";
 import { NoticeWatcher } from "./notice-watcher";
 import { PwaPrompt } from "./pwa-prompt";
+import { AccountAvatar } from "./account-avatar";
 import { ThemeSwitch } from "./theme-switch";
 import { openAssistant } from "@/lib/assistant-ui";
 import { COPY, NAV } from "@/lib/copy";
@@ -92,7 +93,7 @@ function Header() {
   return (
     <header className="sticky top-0 z-20 flex h-[calc(4rem+env(safe-area-inset-top))] items-center justify-between gap-3 bg-background/80 px-4 pt-[env(safe-area-inset-top)] backdrop-blur-xl md:h-16 md:px-10 md:pt-0">
       <div className="flex min-w-0 items-center gap-3">
-        <Link href="/" aria-label="Veil home" className="md:hidden"><Mark className="size-9" /></Link>
+        <AccountAvatar />
       </div>
       <div className="flex items-center gap-2">
         <button type="button" onClick={openPalette} aria-label="Search" className="hidden min-h-10 items-center gap-2 rounded-full bg-muted px-4 text-sm text-muted-foreground transition hover:text-foreground md:flex lg:w-56">

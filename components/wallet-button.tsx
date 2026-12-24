@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Copy, ExternalLink, Loader2, LogOut, RefreshCw, Settings, Wallet } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
+import { Mark } from "@/components/logo";
 import { notify } from "@/lib/toast";
 import { button } from "@/components/ui/button";
 import { ACTIVE_NETWORK } from "@/lib/chains";
@@ -63,13 +64,15 @@ export function WalletButton() {
       <button
         type="button" onClick={() => setOpen((v) => !v)} aria-haspopup="menu" aria-expanded={open}
         aria-label={`Wallet ${w.address}. Open wallet menu.`}
-        className={cn("flex min-h-11 items-center gap-1 rounded-full border border-border bg-card py-1 pl-1 pr-2.5 shadow-[var(--shadow-soft)] transition hover:border-border-strong active:scale-[0.97] md:min-h-10", open && "border-border-strong")}
+        className={cn("flex min-h-11 items-center gap-2 rounded-full border border-border bg-card py-1 pl-1.5 pr-1.5 shadow-[var(--shadow-soft)] transition hover:border-border-strong active:scale-[0.97] md:min-h-10", open && "border-border-strong")}
       >
         <span className="relative">
-          <Avatar name={w.demo ? "Demo" : profile.name} address={w.address} className="size-9 text-xs md:size-8" />
-          <span aria-hidden className={cn("absolute -bottom-0.5 -right-0.5 size-3 rounded-full ring-2 ring-card", ok ? "bg-success" : "bg-warning")} />
+          <Mark className="size-7" />
+          <span aria-hidden className={cn("absolute -right-0.5 -top-0.5 size-2.5 rounded-full ring-2 ring-card", ok ? "bg-success" : "bg-warning")} />
         </span>
-        <ChevronDown className={cn("size-[18px] text-foreground/70 transition-transform", open && "rotate-180")} strokeWidth={2.4} />
+        <span aria-hidden className={cn("grid size-6 place-items-center rounded-full bg-primary/12 text-primary transition-transform", open && "rotate-180")}>
+          <ChevronDown className="size-4" strokeWidth={2.8} />
+        </span>
       </button>
 
       {open && (

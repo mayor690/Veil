@@ -51,7 +51,7 @@ export function PortfolioCard({
   const publicBalance = t?.usdc ?? 0n;
 
   return (
-    <section className="relative overflow-hidden rounded-[2rem] bg-gradient-to-b from-[var(--hero-from)] to-[var(--hero-to)] text-white shadow-[var(--shadow-pop)]">
+    <section className="relative isolate overflow-hidden rounded-[2rem] bg-gradient-to-b from-[var(--hero-from)] to-[var(--hero-to)] text-white shadow-[var(--shadow-pop)]">
       <div aria-hidden className="pointer-events-none absolute -right-10 -top-16 size-52 rounded-full bg-white/10 blur-3xl" />
       <div className="relative px-6 pb-6 pt-6 sm:px-8 sm:pt-8">
         <div className="flex items-center justify-between gap-3">

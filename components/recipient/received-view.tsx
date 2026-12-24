@@ -10,7 +10,7 @@ import { Card } from "@/components/ui/card";
 import { EmptyState, Page, PageHeader } from "@/components/ui/page";
 import { friendlyError } from "@/lib/veil/actions";
 import { PAYROLL_ADDRESS, TOKENS } from "@/lib/veil/config";
-import { reveal, useRevealed } from "@/lib/veil/revealed";
+import { revealQuietly, useRevealed } from "@/lib/veil/revealed";
 import { loadInboundDirect, loadInboundPayments, type InboundDirect, type LivePayment } from "@/lib/veil/reads";
 import { Avatar } from "@/components/ui/avatar";
 import { usePayees } from "@/lib/veil/book";
@@ -34,19 +34,6 @@ function PaymentRow({ p, me }: { p: LivePayment; me: Address }) {
   const clear = useRevealed();
   const amount = clear[p.sent];
   const notShared = /not allowed|permission|authori[sz]|acl|denied/i.test(err);
-
-  // Try to show the amount quietly. The token lets the person who got the money read what it moved.
-  useEffect(() => {
-    if (p.sent in clear) return;
-    let off = false;
-    (async () => {
-      for (const contract of [TOKENS.cusdc, PAYROLL_ADDRESS!]) {
-        try { await reveal(me, [{ handle: p.sent, contract }]); return; } catch { if (off) return; }
-      }
-    })();
-    return () => { off = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [p.sent, me]);
 
   // "Received" only when we can see money moved. A zero means the payment did not go through.
   const status = amount === undefined ? { label: "Private", tone: "neutral" as const } : amount > 0n ? { label: "Received", tone: "success" as const } : { label: "Not paid", tone: "neutral" as const };
@@ -84,7 +71,10 @@ function InboundList({ address }: { address: Address }) {
     setLoading(true);
     setError("");
     try {
-      setItems(await loadInboundPayments(address));
+      const list = await loadInboundPayments(address);
+      setItems(list);
+      // One quiet attempt for the newest payments. The token lets the person who got the money read what it moved.
+      void revealQuietly(address, list.slice(0, 12).map((p) => ({ handle: p.sent, contract: TOKENS.cusdc })));
     } catch (e) {
       setError(friendlyError(e));
     } finally {
@@ -137,11 +127,6 @@ function DirectRow({ d, me }: { d: InboundDirect; me: Address }) {
   const clear = useRevealed();
   const { nameOf, find } = usePayees(me);
   const amount = clear[d.handle];
-  useEffect(() => {
-    if (d.handle in clear) return;
-    void reveal(me, [{ handle: d.handle, contract: TOKENS.cusdc }]).catch(() => {});
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [d.handle, me]);
   const status = amount === undefined ? { label: "Private", tone: "neutral" as const } : amount > 0n ? { label: "Received", tone: "success" as const } : { label: "Not paid", tone: "neutral" as const };
   return (
     <li className="flex items-center gap-3.5 px-4 py-3.5 md:px-5">
@@ -160,7 +145,7 @@ function DirectInbound({ address }: { address: Address }) {
   const [items, setItems] = useState<InboundDirect[]>();
   useEffect(() => {
     let off = false;
-    loadInboundDirect(address).then((x) => { if (!off) setItems(x); }).catch(() => { if (!off) setItems([]); });
+    loadInboundDirect(address).then((x) => { if (!off) setItems(x); void revealQuietly(address, x.slice(0, 12).map((d) => ({ handle: d.handle, contract: TOKENS.cusdc }))); }).catch(() => { if (!off) setItems([]); });
     return () => { off = true; };
   }, [address]);
   if (!items?.length) return null;
