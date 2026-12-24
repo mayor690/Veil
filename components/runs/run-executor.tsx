@@ -40,7 +40,6 @@ export function RunExecutor({ owner, run, policies, refresh, onClose, onComplete
     else {
       if (!policy.active) out.push(`“${policy.label}” is paused. Resume it in Spending rules.`);
     }
-    if (token && !token.operator) out.push("Veil can’t send from your balance yet. Open Send, then Add money.");
     if (token && !shielded) out.push("Your private balance is empty. Open Home, then Add money.");
     return out;
   }, [policy, run.lines, token, shielded, nameOf]);
@@ -51,6 +50,9 @@ export function RunExecutor({ owner, run, policies, refresh, onClose, onComplete
     [policy, run.lines],
   );
   async function addMissing(): Promise<boolean> {
+    // Spending-rule payments need Veil to be allowed to send. Ask once, only now.
+    try { if (await act.ensureOperator(owner)) invalidateTokens(); }
+    catch (e) { setAgentError(`Couldn’t allow Veil to send payments: ${act.friendlyError(e)}`); return false; }
     for (const to of missing) {
       try { await act.setRecipient(owner, run.policyId, to, true); }
       catch (e) { setAgentError(`Couldn’t add ${nameOf(to)} to “${policy?.label}”: ${act.friendlyError(e)}`); return false; }

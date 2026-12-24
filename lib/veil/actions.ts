@@ -97,33 +97,33 @@ export async function unshield(account: Address, amount: bigint): Promise<Tx> {
   }
 }
 
-export type AddMoneyStep = "mint" | "move" | "allow";
+export type AddMoneyStep = "mint" | "move";
 
 /**
  * Put `amount` into the private balance in one flow: get test money if the public balance is short,
- * move it to private, and let Veil send payments from it if that is not already allowed.
- * Steps that are already done are skipped. Each transaction still asks the wallet to confirm.
+ * then move it to private. Steps that are already done are skipped. Sending permission is not asked for here:
+ * quick sends do not need it, and spending rules ask for it the first time they are used.
  */
 export async function addMoney(account: Address, amount: bigint, onStep?: (s: AddMoneyStep | "done") => void): Promise<Tx> {
   if (amount <= 0n) throw new Error("Enter an amount above $0.");
-  const [balance, allowed] = await Promise.all([
-    publicClient.readContract({ address: TOKENS.usdc, abi: usdcAbi, functionName: "balanceOf", args: [account] }),
-    PAYROLL_ADDRESS
-      ? publicClient.readContract({ address: TOKENS.cusdc, abi: cusdcAbi, functionName: "isOperator", args: [account, PAYROLL_ADDRESS] })
-      : Promise.resolve(true),
-  ]);
+  const balance = await publicClient.readContract({ address: TOKENS.usdc, abi: usdcAbi, functionName: "balanceOf", args: [account] });
   if (balance < amount) {
     onStep?.("mint");
     await mintTestUsdc(account, amount - balance);
   }
   onStep?.("move");
-  let last = await shield(account, amount);
-  if (!allowed) {
-    onStep?.("allow");
-    last = await authorizePayroll(account, 30);
-  }
+  const last = await shield(account, amount);
   onStep?.("done");
   return last;
+}
+
+/** Make sure Veil may send from your private balance, asking the wallet only if it is not already allowed. Returns true if it had to ask. */
+export async function ensureOperator(account: Address): Promise<boolean> {
+  if (!PAYROLL_ADDRESS) return false;
+  const allowed = await publicClient.readContract({ address: TOKENS.cusdc, abi: cusdcAbi, functionName: "isOperator", args: [account, PAYROLL_ADDRESS] });
+  if (allowed) return false;
+  await authorizePayroll(account, 30);
+  return true;
 }
 
 /** Let Veil send payments from the private balance, for `days` days. */

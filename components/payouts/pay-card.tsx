@@ -146,7 +146,7 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
   const shielded = !!t && !!t.cusdcHandle && !/^0x0+$/.test(t.cusdcHandle);
   const balance = t ? clear[t.cusdcHandle] : undefined;
   const tooMuch = !!units && balance !== undefined && units > balance;
-  const canSend = useRule ? ready : shielded;
+  const canSend = shielded;
 
   const submit = async () => {
     if (!valid || !to || !units) return;
@@ -164,6 +164,9 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
       return;
     }
     const ok = await run("pay", async () => {
+      // Spending rules need Veil to be allowed to send. Ask once, only now.
+      setPhase("Allowing Veil to send payments");
+      await act.ensureOperator(address);
       let ruleId = policy?.id;
       if (ruleId === undefined) {
         // No rule yet: set up a sensible one automatically.

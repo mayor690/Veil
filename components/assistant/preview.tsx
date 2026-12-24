@@ -69,7 +69,6 @@ function PayConfirm({ intent, ctx, sent, onSent, onDismiss }: { intent: Extract<
   const checks = [
     { ok: !!policy?.active, text: policy ? `Spending rule “${policy.label}” is ${policy.active ? "active" : "paused"}` : "A spending rule covers this payee" },
     { ok: ctx.shielded, text: ctx.shielded ? "Private balance has money" : "Your private balance is empty. Add money first." },
-    { ok: !!ctx.token?.operator, text: ctx.token?.operator ? "Veil can send from your balance" : "Add money first so Veil can send for you." },
     { ok: !ctx.snap?.paused, text: ctx.snap?.paused ? "All payments are paused" : "Payments are running" },
     { ok: amountOk, text: amountOk ? "Amount is valid" : "Enter an amount above $0" },
   ];
@@ -103,7 +102,7 @@ function PayConfirm({ intent, ctx, sent, onSent, onDismiss }: { intent: Extract<
         <button type="button" className={button("ghost", "flex-1")} onClick={onDismiss}>Cancel</button>
         {r && !blocked && <button type="button" className={button("secondary", "flex-1")} onClick={() => ctx.go(`/payouts?${qs}`)}>Edit in Send</button>}
         <button type="button" className={button("primary", "min-w-full flex-1 py-3")} disabled={!ready || !!ctx.busy}
-          onClick={async () => { if (r && policy && units && (await ctx.run("assistant-pay", () => act.pay(ctx.owner, ctx.owner, policy.id, r.address, units!), "Payment sent"))) onSent(); }}>
+          onClick={async () => { if (r && policy && units && (await ctx.run("assistant-pay", async () => { await act.ensureOperator(ctx.owner); return act.pay(ctx.owner, ctx.owner, policy.id, r.address, units!); }, "Payment sent"))) onSent(); }}>
           {ctx.busy === "assistant-pay" ? <Loader2 className="size-4 animate-spin" /> : <Lock className="size-4" />}
           {ctx.busy === "assistant-pay" ? "Sending" : ready ? `Send ${usd(Number(intent.amount))}` : "Fix the items above to send"}
         </button>
@@ -127,7 +126,7 @@ function RunConfirm({ intent, ctx, onConfirm, onDismiss }: { intent: Extract<Ass
   const checks = [
     { ok: !!policy?.active, text: policy ? `Policy “${policy.label}” is ${policy.active ? "active" : "paused"}` : "The spending rule for this schedule no longer exists" },
     { ok: offPolicy.length === 0, text: offPolicy.length ? `${offPolicy.map((l) => ctx.nameOf(l.to)).join(", ")} ${offPolicy.length === 1 ? "isn’t" : "aren’t"} on the rule` : "Everyone is on the rule" },
-    { ok: ctx.shielded && !!ctx.token?.operator, text: ctx.shielded && ctx.token?.operator ? "Money is ready" : "Add money first" },
+    { ok: ctx.shielded, text: ctx.shielded ? "Money is ready" : "Add money first" },
   ];
   return (
     <Panel icon={<CalendarClock className="size-4" />} title={`Run “${r.name}”`} note={`${r.lines.length} payment${r.lines.length === 1 ? "" : "s"} · ${usd(total)} · ${ctx.agent.ready ? "sign once with auto-pay, or confirm each" : "you confirm each in your wallet"}`}>

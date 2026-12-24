@@ -10,7 +10,7 @@ import { useTokenState } from "@/lib/veil/token-state";
 
 export function TreasuryCard({ address, onAddFunds, onError }: { address: Address; onAddFunds: () => void; onError: (m: string) => void }) {
   const { state: t, shielded } = useTokenState(address);
-  const ready = shielded && !!t?.operator;
+  const ready = shielded;
   return (
     <Card className="surface-glow p-5 md:p-6">
       <div className="flex items-center justify-between gap-3">

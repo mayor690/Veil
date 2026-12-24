@@ -49,7 +49,7 @@ function Live() {
     if (q.get("tab") === "runs") { q.delete("tab"); router.replace(`/runs${q.toString() ? `?${q}` : ""}`); }
   }, [router]);
   if (!address) return null;
-  const ready = shielded && !!t?.operator;
+  const ready = shielded;
 
   return (
     <>

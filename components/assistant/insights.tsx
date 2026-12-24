@@ -60,7 +60,6 @@ export function SummaryCard({ ctx }: { ctx: AssistantCtx }) {
   const balance = handle && handle in clear ? Number(formatUnits(clear[handle], TOKENS.decimals)) : undefined;
   const todo = [
     !ctx.shielded && { label: "Add money", href: "/dashboard" },
-    ctx.shielded && ctx.token && !ctx.token.operator && { label: "Add money to finish setup", href: "/dashboard" },
     policies.length === 0 && { label: "Create a spending rule", href: "/policies?new=1" },
   ].filter(Boolean) as { label: string; href: string }[];
   const agentText = ctx.snap?.paused ? "Paused" : ctx.agent.loading ? "…" : ctx.agent.ready ? "Ready" : "Not set up";
@@ -96,7 +95,7 @@ export function BalanceCard({ ctx }: { ctx: AssistantCtx }) {
         <div className="rounded-2xl bg-muted p-3"><dt className="text-[11px] text-muted-foreground">Public USDC</dt><dd className="mt-1 text-lg font-medium tabular-nums">{pub !== undefined ? usd(pub) : "…"}</dd></div>
       </dl>
       <p className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
-        {ctx.token?.operator ? <><Check className="size-3.5 text-success" />Veil can send from your balance.</> : <><X className="size-3.5 text-warning" />Veil can’t send yet. Add money to finish setup.</>}
+        {ctx.shielded ? <><Check className="size-3.5 text-success" />Ready to send.</> : <><X className="size-3.5 text-warning" />Add money to start sending.</>}
       </p>
       <div className="mt-3 flex gap-2"><button type="button" className={button("primary", "px-3 py-1.5")} onClick={() => ctx.go(handle ? "/payouts" : "/dashboard")}>{handle ? "Send money" : "Add money"}<ArrowRight className="size-3.5" /></button></div>
     </Panel>

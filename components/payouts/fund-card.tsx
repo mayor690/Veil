@@ -61,15 +61,13 @@ export function AddMoneySheet({ address, run, busy, onClose }: { address: Addres
   const units = toUnits(amount);
   const valid = !!units && units > 0n;
   const needsMint = !!t && valid && t.usdc < units;
-  const needsAllow = !!t && !t.operator;
   const working = busy === "add";
 
   const steps = [
     ...(needsMint || step === "mint" ? [{ id: "mint" as const, label: "Get test money" }] : []),
     { id: "move" as const, label: "Move it to your private balance" },
-    ...(needsAllow || step === "allow" ? [{ id: "allow" as const, label: "Let Veil send payments for you" }] : []),
   ];
-  const order = ["mint", "move", "allow", "done"] as const;
+  const order = ["mint", "move", "done"] as const;
   const items = steps.map((s) => {
     const at = step ? order.indexOf(step) : -1;
     const me = order.indexOf(s.id);

@@ -22,7 +22,7 @@ export function PermissionRow({ address, run, busy }: { address: Address; run: R
           {t && <Badge tone={allowed ? "success" : "warning"}>{allowed ? "On" : "Off"}</Badge>}
         </h3>
         <p className="mt-1 max-w-sm text-xs leading-relaxed text-muted-foreground">
-          Lets Veil send payments from your private balance for 30 days at a time. Veil never holds your money, and you can turn this off whenever you like.
+          Only needed for spending rules and auto-pay. Quick sends never use it. It lets Veil send under your rules for 30 days at a time, and it turns on by itself the first time you need it. You can turn it off whenever you like.
         </p>
       </div>
       {t && (

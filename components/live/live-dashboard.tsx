@@ -109,7 +109,7 @@ export function LiveDashboard() {
 
   const policies = snap?.policies ?? [];
   const payments = snap?.payments ?? [];
-  const ready = shielded && !!t?.operator;
+  const ready = shielded;
 
   // Rule payments and quick sends in one calm list, newest first.
   type Row = { key: string; at: number; to: Address; sub: string; amount: React.ReactNode; status: React.ReactNode };
