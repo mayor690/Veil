@@ -1,4 +1,6 @@
 "use client";
+import { Fragment } from "react";
+import { useCurrency } from "@/lib/currency-store";
 import { button } from "@/components/ui/button";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -193,6 +195,12 @@ function Warmup() {
   return null;
 }
 
+/** Re-renders the page when the display currency changes, so every amount is shown in it. */
+function CurrencyKeyed({ children }: { children: React.ReactNode }) {
+  const { active } = useCurrency();
+  return <Fragment key={active}>{children}</Fragment>;
+}
+
 export function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   return (
@@ -215,7 +223,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <div className="min-w-0">
             <Header />
             <WalletNotice />
-            {children}
+            <CurrencyKeyed>{children}</CurrencyKeyed>
           </div>
         </div>
         <BottomNav path={path} />

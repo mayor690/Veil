@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Check, Loader2 } from "lucide-react";
 import { Receipt } from "@/components/ui/receipt";
 import { parseUnits, type Address } from "viem";
-import { money } from "@/components/live/secret";
+import { usdMoney as money } from "@/components/live/secret";
 import { AmountInput } from "@/components/ui/amount-input";
 import { button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
@@ -106,6 +106,7 @@ export function AddMoneySheet({ address, run, busy, onClose }: { address: Addres
           <Receipt
             title="Money added"
             amount={money(added.units)}
+            amountUsd={Number(added.units) / 10 ** TOKENS.decimals}
             status={{ label: "Done", tone: "success" }}
             rows={[["To", COPY.privateBalance], ["From", COPY.publicBalance], ["Date", added.at.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })], ["Status", "Done"]]}
             note="It is in your private balance and ready to send."
@@ -179,6 +180,7 @@ export function WithdrawSheet({ address, run, busy, onClose }: { address: Addres
           <Receipt
             title="Withdrawal complete"
             amount={money(done.units)}
+            amountUsd={Number(done.units) / 10 ** TOKENS.decimals}
             status={{ label: "Done", tone: "success" }}
             rows={[["To", COPY.publicBalance], ["From", COPY.privateBalance], ["Date", done.at.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })], ["Status", "Done"]]}
             note="It is now in your public balance."

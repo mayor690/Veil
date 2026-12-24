@@ -1,10 +1,11 @@
 "use client";
 import { useState } from "react";
-import { Loader2, Lock, Plus, X } from "lucide-react";
+import { FileUp, Loader2, Lock, Plus, X } from "lucide-react";
 import { isAddress, parseUnits, type Address } from "viem";
 import { AmountInput } from "@/components/ui/amount-input";
 import { button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
+import { CsvImport } from "@/components/payouts/csv-import";
 import { cn } from "@/lib/utils";
 import type { PolicyInput } from "@/lib/veil/actions";
 import { MAX_AMOUNT, NO_THRESHOLD, TOKENS } from "@/lib/veil/config";
@@ -38,6 +39,7 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
 function RecipientsInput({ value, onChange, me }: { value: string[]; onChange: (v: string[]) => void; me?: Address }) {
   const [draft, setDraft] = useState("");
   const [bad, setBad] = useState("");
+  const [importing, setImporting] = useState(false);
 
   function take(raw: string) {
     const tokens = raw.split(/[\s,;]+/).filter(Boolean);
@@ -65,6 +67,12 @@ function RecipientsInput({ value, onChange, me }: { value: string[]; onChange: (
         <button type="button" className={button("secondary", "px-3")} onClick={() => take(draft)} aria-label="Add address" disabled={!draft.trim()}><Plus className="size-4" /></button>
       </div>
       {bad && <p role="alert" className="mt-2 text-xs text-warning">{bad}</p>}
+      {me && (
+        <button type="button" onClick={() => setImporting(true)} className="mt-3 flex min-h-14 w-full items-center gap-3 rounded-2xl border border-dashed border-border-strong bg-muted/50 px-3.5 text-left transition hover:bg-muted">
+          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary/10 text-primary"><FileUp className="size-[18px]" /></span>
+          <span><span className="block text-sm font-medium">Import from a spreadsheet</span><span className="block text-xs text-muted-foreground">Upload a CSV or text file, or paste a list</span></span>
+        </button>
+      )}
       <ul className="mt-3 flex flex-wrap gap-2">
         {value.map((a) => (
           <li key={a} className="inline-flex items-center gap-1.5 rounded-full bg-muted py-1 pl-3 pr-1.5 font-mono text-xs">
@@ -76,6 +84,7 @@ function RecipientsInput({ value, onChange, me }: { value: string[]; onChange: (
       {me && !value.some((a) => a.toLowerCase() === me.toLowerCase()) && (
         <button type="button" onClick={() => take(me)} className="mt-3 text-xs text-ring hover:underline">Add my wallet for testing</button>
       )}
+      {importing && me && <CsvImport owner={me} people onClose={() => setImporting(false)} onAdd={(rows) => take(rows.map((r) => r.to).join(" "))} />}
     </div>
   );
 }

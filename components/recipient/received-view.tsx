@@ -9,8 +9,11 @@ import { button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState, Page, PageHeader } from "@/components/ui/page";
 import { friendlyError } from "@/lib/veil/actions";
-import { PAYROLL_ADDRESS } from "@/lib/veil/config";
-import { loadInboundPayments, type LivePayment } from "@/lib/veil/reads";
+import { PAYROLL_ADDRESS, TOKENS } from "@/lib/veil/config";
+import { reveal, useRevealed } from "@/lib/veil/revealed";
+import { loadInboundDirect, loadInboundPayments, type InboundDirect, type LivePayment } from "@/lib/veil/reads";
+import { Avatar } from "@/components/ui/avatar";
+import { usePayees } from "@/lib/veil/book";
 import { useLive } from "@/lib/veil/use-live";
 import { shortAddress } from "@/lib/wallet";
 
@@ -28,7 +31,26 @@ function formatWhen(ts: number) {
 
 function PaymentRow({ p, me }: { p: LivePayment; me: Address }) {
   const [err, setErr] = useState("");
+  const clear = useRevealed();
+  const amount = clear[p.sent];
   const notShared = /not allowed|permission|authori[sz]|acl|denied/i.test(err);
+
+  // Try to show the amount quietly. The token lets the person who got the money read what it moved.
+  useEffect(() => {
+    if (p.sent in clear) return;
+    let off = false;
+    (async () => {
+      for (const contract of [TOKENS.cusdc, PAYROLL_ADDRESS!]) {
+        try { await reveal(me, [{ handle: p.sent, contract }]); return; } catch { if (off) return; }
+      }
+    })();
+    return () => { off = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.sent, me]);
+
+  // "Received" only when we can see money moved. A zero means the payment did not go through.
+  const status = amount === undefined ? { label: "Private", tone: "neutral" as const } : amount > 0n ? { label: "Received", tone: "success" as const } : { label: "Not paid", tone: "neutral" as const };
+
   return (
     <li className="px-4 py-3.5 md:px-5">
       <div className="flex flex-wrap items-center gap-3">
@@ -38,11 +60,11 @@ function PaymentRow({ p, me }: { p: LivePayment; me: Address }) {
             From {shortAddress(p.submitter)} · {formatWhen(p.submittedAt)}
           </p>
         </div>
-        <Badge tone={p.resolved ? "success" : "warning"}>{p.resolved ? "Done" : "Waiting"}</Badge>
+        <Badge tone={status.tone}>{status.label}</Badge>
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2">
         <div><p className="text-xs text-muted-foreground">Amount</p><p className="mt-1 min-w-16 text-sm"><Secret handle={p.sent} /></p></div>
-        <RevealButton user={me} contract={PAYROLL_ADDRESS!} handles={[p.sent]} label="Show amount" onError={setErr} />
+        <RevealButton user={me} contract={TOKENS.cusdc} handles={[p.sent]} label="Show amount" onError={setErr} />
       </div>
       {err && (
         <p role="alert" className="mt-2 text-xs text-warning">
@@ -111,12 +133,52 @@ function InboundList({ address }: { address: Address }) {
   );
 }
 
+function DirectRow({ d, me }: { d: InboundDirect; me: Address }) {
+  const clear = useRevealed();
+  const { nameOf, find } = usePayees(me);
+  const amount = clear[d.handle];
+  useEffect(() => {
+    if (d.handle in clear) return;
+    void reveal(me, [{ handle: d.handle, contract: TOKENS.cusdc }]).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [d.handle, me]);
+  const status = amount === undefined ? { label: "Private", tone: "neutral" as const } : amount > 0n ? { label: "Received", tone: "success" as const } : { label: "Not paid", tone: "neutral" as const };
+  return (
+    <li className="flex items-center gap-3.5 px-4 py-3.5 md:px-5">
+      <Avatar name={find(d.from)?.name} address={d.from} className="size-10 text-sm" />
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-medium">{nameOf(d.from) || shortAddress(d.from)}</p>
+        <p className="mt-0.5 text-xs text-muted-foreground">Quick send · {new Date(d.at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</p>
+      </div>
+      <div className="text-right text-sm"><Secret handle={d.handle} /><Badge tone={status.tone} className="mt-1">{status.label}</Badge></div>
+    </li>
+  );
+}
+
+/** Quick sends that reached this wallet. Only the person paid can read the amount. */
+function DirectInbound({ address }: { address: Address }) {
+  const [items, setItems] = useState<InboundDirect[]>();
+  useEffect(() => {
+    let off = false;
+    loadInboundDirect(address).then((x) => { if (!off) setItems(x); }).catch(() => { if (!off) setItems([]); });
+    return () => { off = true; };
+  }, [address]);
+  if (!items?.length) return null;
+  return (
+    <section className="mt-8">
+      <h2 className="mb-3 text-sm font-medium">Quick sends to you</h2>
+      <Card className="divide-y divide-border overflow-hidden p-0"><ul>{items.map((d) => <DirectRow key={d.hash + d.handle} d={d} me={address} />)}</ul></Card>
+    </section>
+  );
+}
+
 /** Money sent to you, and a link to ask someone to pay you. Shown as a tab inside Activity. */
 export function ReceivedPanel({ address }: { address: Address }) {
   return (
     <div className="max-w-3xl">
       <RequestCard address={address} />
       <InboundList address={address} />
+      <DirectInbound address={address} />
     </div>
   );
 }

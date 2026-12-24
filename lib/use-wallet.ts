@@ -102,6 +102,17 @@ export function useWallet() {
 
   const refresh = useCallback(() => refreshInfo(address, true), [address]);
 
+  // A saved wallet is still being brought back (common when opening the installed app). Give it a few seconds,
+  // so the app shows a loader instead of sample data, and never waits forever if no wallet is available.
+  const [gaveUp, setGaveUp] = useState(false);
+  useEffect(() => {
+    setGaveUp(false);
+    if (!live) return;
+    const t = window.setTimeout(() => setGaveUp(true), 9000);
+    return () => window.clearTimeout(t);
+  }, [live, address]);
+  const resolving = live && chainId === null && !gaveUp;
+
   // On load, quietly bring back the wallet the user last connected. Never connects a wallet they did not pick.
   useEffect(() => {
     if (!state || autoTried) return;
@@ -150,6 +161,8 @@ export function useWallet() {
 
   return {
     ready: !!state,
+    /** True while a saved wallet is still reconnecting. */
+    resolving,
     address,
     live,
     demo: !!address && !live,

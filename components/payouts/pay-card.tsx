@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, Loader2, Lock, X } from "lucide-react";
-import { isAddress, parseUnits, type Address } from "viem";
+import { Check, Loader2, Lock, X } from "lucide-react";
+import { parseUnits, type Address } from "viem";
 import { RevealButton } from "@/components/live/secret";
 import { AmountInput } from "@/components/ui/amount-input";
 import { button } from "@/components/ui/button";
@@ -11,6 +11,8 @@ import { shortAddress } from "@/lib/wallet";
 import * as act from "@/lib/veil/actions";
 import { MAX_AMOUNT, PAYROLL_ADDRESS, TOKENS } from "@/lib/veil/config";
 import { loadSnapshotCached, type LivePayment, type LivePolicy } from "@/lib/veil/reads";
+import { useDirectSends } from "@/lib/veil/direct-sends";
+import { useTokenState } from "@/lib/veil/token-state";
 import { useRevealed } from "@/lib/veil/revealed";
 import type { usePayroll } from "@/lib/veil/use-live";
 import { usePayees } from "@/lib/veil/book";
@@ -27,15 +29,15 @@ type Run = ReturnType<typeof usePayroll>["run"];
 const EVERYDAY = { label: "Everyday spending", category: 3, daily: 10_000n * 10n ** 6n, weekly: 25_000n * 10n ** 6n, threshold: 5_000n * 10n ** 6n };
 const usd0 = (n: bigint) => `$${(Number(n) / 10 ** TOKENS.decimals).toLocaleString()}`;
 
-function SendReceipt({ payment, amount, to, at, me, run, busy, lastHash, onAgain, onError }: {
-  payment?: LivePayment; amount: string; to: string; at: Date; me: Address; run: Run; busy: string; lastHash?: string; onAgain: () => void; onError: (m: string) => void;
+function SendReceipt({ payment, direct, amount, to, at, me, run, busy, lastHash, onError }: {
+  payment?: LivePayment; direct?: { handle?: string }; amount: string; to: string; at: Date; me: Address; run: Run; busy: string; lastHash?: string; onError: (m: string) => void;
 }) {
   const { nameOf, find } = usePayees(me);
   const clear = useRevealed();
-  const sent = payment ? clear[payment.sent] : undefined;
-  const pending = payment ? clear[payment.pending] : undefined;
+  const sent = direct ? (direct.handle ? clear[direct.handle] : undefined) : payment ? clear[payment.sent] : undefined;
+  const pending = direct ? 0n : payment ? clear[payment.pending] : undefined;
   const known = sent !== undefined && pending !== undefined;
-  const held = known && pending! > 0n && !payment!.resolved;
+  const held = !direct && known && pending! > 0n && !payment!.resolved;
   const paid = known && sent! > 0n;
   const name = nameOf(to);
   const status = !known ? { label: "Checking", tone: "neutral" as const } : paid ? { label: COPY.paid, tone: "success" as const } : held ? { label: COPY.needsOk, tone: "warning" as const } : { label: COPY.notSent, tone: "warning" as const };
@@ -47,25 +49,28 @@ function SendReceipt({ payment, amount, to, at, me, run, busy, lastHash, onAgain
       title={known && !paid && !held ? "Payment not sent" : held ? "Waiting for your OK" : "Payment sent"}
       tone={known && !paid && !held ? "warning" : held ? "warning" : "success"}
       amount={amountText}
+      amountUsd={Number(amount)}
       status={status}
       person={{ name: find(to)?.name, address: to, label: name }}
       rows={[
         ["To", <span key="to">{name}<span className="ml-1.5 font-mono text-xs text-muted-foreground">{shortAddress(to)}</span></span>],
         ["From", COPY.privateBalance],
         ["Date", when],
-        ["Reference", payment ? `#${payment.id}` : "Pending"],
+        ["Type", direct ? "Quick send" : "Spending rule payment"],
+        ["Reference", direct ? (lastHash ? `${lastHash.slice(0, 8)}…${lastHash.slice(-6)}` : "Pending") : payment ? `#${payment.id}` : "Pending"],
       ]}
       note={
         !known ? "Checking the result. Only you can see whether it was paid."
           : paid ? `${name} now has the money in their private balance.`
             : held ? "It is above the amount you set for this spending rule. Approve or decline it below."
-              : "It went over a daily or weekly limit, or your balance was too low."
+              : direct ? "Your private balance was too low, so nothing moved." : "It went over a daily or weekly limit, or your balance was too low."
       }
       hash={lastHash}
       shareText={`Payment of ${amountText} to ${name} on ${when}. Sent privately with Veil.`}
       actions={
         <>
-          {payment && !known && <RevealButton user={me} contract={PAYROLL_ADDRESS!} handles={[payment.sent, payment.pending]} label="Show result" className={button("secondary", "w-full")} onError={onError} />}
+          {!known && direct?.handle && <RevealButton user={me} contract={TOKENS.cusdc} handles={[direct.handle]} label="Show result" className={button("secondary", "w-full")} onError={onError} />}
+          {!known && !direct && payment && <RevealButton user={me} contract={PAYROLL_ADDRESS!} handles={[payment.sent, payment.pending]} label="Show result" className={button("secondary", "w-full")} onError={onError} />}
           {held && payment && (
             <div className="grid grid-cols-2 gap-2">
               <button type="button" className={button("primary")} disabled={!!busy} onClick={() => run("ok", () => act.approvePayment(me, payment.id), "Payment approved")}>
@@ -74,10 +79,7 @@ function SendReceipt({ payment, amount, to, at, me, run, busy, lastHash, onAgain
               <button type="button" className={button("secondary")} disabled={!!busy} onClick={() => run("no", () => act.declinePayment(me, payment.id), "Payment declined")}><X className="size-4" />Decline</button>
             </div>
           )}
-          <div className="grid grid-cols-2 gap-2">
-            <button type="button" className={button("primary")} onClick={onAgain}>Send again</button>
-            <Link href="/dashboard" className={button("secondary")}>Done</Link>
-          </div>
+          <Link href="/dashboard" className={button("primary", "w-full")}>Done</Link>
         </>
       }
     />
@@ -91,7 +93,11 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
   const [policyId, setPolicyId] = useState<number>();
   const [recipient, setRecipient] = useState<string>("");
   const [amount, setAmount] = useState("");
-  const [sent, setSent] = useState<{ amount: string; to: string; at: Date }>();
+  const [sent, setSent] = useState<{ amount: string; to: string; at: Date; direct?: { handle?: string }; hash?: string }>();
+  const [useRule, setUseRule] = useState(false);
+  const { state: t } = useTokenState(address);
+  const { add: addDirect } = useDirectSends(address);
+  const clear = useRevealed();
   const [many, setMany] = useState(false);
   const [phase, setPhase] = useState("");
   const [request, setRequest] = useState<PayRequest>();
@@ -115,12 +121,6 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
     }
   }, [policies]);
 
-  // "Send again" from Home (?again=0x…) fills in the person. Only a well-formed address is accepted.
-  useEffect(() => {
-    const again = new URLSearchParams(window.location.search).get("again") ?? "";
-    if (isAddress(again)) setRecipient(again);
-  }, []);
-
   // A payment request link (?to=&amount=&memo=). Only well-formed values are accepted.
   useEffect(() => {
     const r = readRequest(window.location.search);
@@ -138,12 +138,30 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
   try { units = amount ? parseUnits(amount, TOKENS.decimals) : undefined; } catch { units = undefined; }
   const valid = !!to && !!units && units > 0n && units <= MAX_AMOUNT;
 
+  const shielded = !!t && !!t.cusdcHandle && !/^0x0+$/.test(t.cusdcHandle);
+  const balance = t ? clear[t.cusdcHandle] : undefined;
+  const tooMuch = !!units && balance !== undefined && units > balance;
+  const canSend = useRule ? ready : shielded;
+
   const submit = async () => {
     if (!valid || !to || !units) return;
+    if (!useRule) {
+      // Quick send: straight from your balance, no spending rule.
+      let result: act.DirectResult | undefined;
+      setPhase("Sending");
+      const ok = await run("pay", async () => {
+        result = await act.sendDirect(address, to, units!);
+        addDirect({ hash: result.hash, to, units: units!.toString(), at: Date.now(), handle: result.handle });
+        return result;
+      }, "Payment sent");
+      setPhase("");
+      if (ok) setSent({ amount, to, at: new Date(), direct: { handle: result?.handle }, hash: result?.hash });
+      return;
+    }
     const ok = await run("pay", async () => {
       let ruleId = policy?.id;
       if (ruleId === undefined) {
-        // First payment: set up a sensible spending rule automatically.
+        // No rule yet: set up a sensible one automatically.
         setPhase("Setting up your spending rule");
         await act.createPolicy(address, { ...EVERYDAY, recipients: [to] });
         const fresh = await loadSnapshotCached(address, 0);
@@ -162,22 +180,16 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
   };
 
   if (sent) {
-    return <SendReceipt payment={payments[0]} amount={sent.amount} to={sent.to} at={sent.at} me={address} run={run} busy={busy} lastHash={lastTx?.hash} onError={onError} onAgain={() => { setSent(undefined); setAmount(""); }} />;
+    return <SendReceipt payment={sent.direct ? undefined : payments[0]} direct={sent.direct} amount={sent.amount} to={sent.to} at={sent.at} me={address} run={run} busy={busy} lastHash={sent.hash ?? lastTx?.hash} onError={onError} />;
   }
 
   const rulePicker = usable.length > 1 && (
-    <details className="group mt-6">
-      <summary className="flex cursor-pointer list-none items-center justify-between rounded-2xl bg-muted px-4 py-3 text-sm marker:hidden">
-        <span className="text-muted-foreground">Spending rule</span>
-        <span className="flex items-center gap-1.5">{policy?.label}<ChevronDown className="size-4 text-muted-foreground transition group-open:rotate-180" /></span>
-      </summary>
-      <div className="mt-3 flex flex-wrap gap-2">
-        {usable.map((p) => (
-          <button type="button" key={p.id} aria-pressed={policy?.id === p.id} onClick={() => setPolicyId(p.id)}
-            className={cn("min-h-10 rounded-full border px-4 text-sm transition", policy?.id === p.id ? "border-primary bg-primary/12 text-foreground" : "border-border text-muted-foreground hover:text-foreground")}>{p.label}</button>
-        ))}
-      </div>
-    </details>
+    <div className="mt-3 flex flex-wrap gap-2">
+      {usable.map((p) => (
+        <button type="button" key={p.id} aria-pressed={policy?.id === p.id} onClick={() => setPolicyId(p.id)}
+          className={cn("min-h-10 rounded-full border px-4 text-sm transition", policy?.id === p.id ? "border-primary bg-primary/12 text-foreground" : "border-border text-muted-foreground hover:text-foreground")}>{p.label}</button>
+      ))}
+    </div>
   );
 
   return (
@@ -191,6 +203,7 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
       {many ? (
         policy ? (
           <>
+            <p className="mb-1 text-sm text-muted-foreground">Paying several people uses a spending rule.</p>
             {rulePicker}
             <div className="mt-6"><MultiPayout key={policy.id} owner={address} policy={policy} ready={ready} onAddFunds={onAddFunds} refresh={refresh} /></div>
           </>
@@ -214,33 +227,46 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
         )}
         <fieldset>
           <legend className="mb-2.5 text-sm">To</legend>
-          <RecipientPicker owner={address} allowed={policy?.recipients ?? []} value={to} onChange={(a) => setRecipient(a)} />
+          <RecipientPicker owner={address} allowed={useRule ? policy?.recipients ?? [] : []} value={to} onChange={(a) => setRecipient(a)} />
         </fieldset>
 
         <div className="mt-7">
           <AmountInput size="lg" id="payout-amount" value={amount} onChange={setAmount} chips={["100", "500", "1000", "2500"]} />
         </div>
 
-        {rulePicker}
+        <div className="mt-6 rounded-2xl bg-muted p-4">
+          <label className="flex cursor-pointer items-center justify-between gap-4">
+            <span className="min-w-0">
+              <span className="block text-sm font-medium">Use a spending rule</span>
+              <span className="mt-0.5 block text-xs text-muted-foreground">Optional. Adds limits and asks for your OK on big payments.</span>
+            </span>
+            <input type="checkbox" role="switch" className="peer sr-only" checked={useRule} onChange={(e) => setUseRule(e.target.checked)} />
+            <span aria-hidden className="relative h-7 w-12 shrink-0 rounded-full bg-border-strong transition peer-checked:bg-primary peer-focus-visible:ring-2 peer-focus-visible:ring-ring after:absolute after:left-0.5 after:top-0.5 after:size-6 after:rounded-full after:bg-white after:shadow after:transition peer-checked:after:translate-x-5" />
+          </label>
+          {useRule && (
+            <div className="mt-3 border-t border-border pt-3">
+              {rulePicker}
+              {!policy && (
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  This sets up an <span className="text-foreground">{EVERYDAY.label}</span> rule: up to {usd0(EVERYDAY.daily)} a day and {usd0(EVERYDAY.weekly)} a week, and your OK above {usd0(EVERYDAY.threshold)}. You can change it under {COPY.rules}.
+                </p>
+              )}
+              {policy && usable.length === 1 && <p className="text-xs text-muted-foreground">Paying under <span className="text-foreground">{policy.label}</span>.</p>}
+              {policy && !!to && !onRule && (
+                <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{nameOf(to)} will be added to <span className="text-foreground">{policy.label}</span> when you send.</p>
+              )}
+            </div>
+          )}
+        </div>
 
-        {!policy && (
-          <p className="mt-6 text-xs leading-relaxed text-muted-foreground">
-            Your first payment sets up an <span className="text-foreground">{EVERYDAY.label}</span> rule: up to {usd0(EVERYDAY.daily)} a day and {usd0(EVERYDAY.weekly)} a week, and your OK above {usd0(EVERYDAY.threshold)}. You can change it any time under {COPY.rules}.
-          </p>
-        )}
-        {policy && !!to && !onRule && (
-          <p className="mt-6 text-xs leading-relaxed text-muted-foreground">
-            {nameOf(to)} will be added to <span className="text-foreground">{policy.label}</span> when you send.
-          </p>
-        )}
-
-        {!ready && (
+        {tooMuch && <p role="alert" className="mt-4 text-sm text-warning">That is more than your private balance.</p>}
+        {!canSend && (
           <p className="mt-6 rounded-2xl bg-warning/10 p-3.5 text-sm text-warning">
             Add money first so you can send. <button type="button" onClick={onAddFunds} className="font-medium underline">{COPY.addMoney}</button>
           </p>
         )}
 
-        <button type="submit" className={button("primary", "mt-7 w-full py-3.5 text-base")} disabled={!valid || !!busy || !ready}>
+        <button type="submit" className={button("primary", "mt-7 w-full py-3.5 text-base")} disabled={!valid || !!busy || !canSend || tooMuch}>
           {busy === "pay" ? <Loader2 className="size-4 animate-spin" /> : <Lock className="size-4" />}
           {busy === "pay" ? phase || "Sending" : valid ? `Send $${Number(amount).toLocaleString()} to ${nameOf(to)}` : "Choose who and how much"}
         </button>

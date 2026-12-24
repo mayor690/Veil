@@ -6,6 +6,7 @@ import { ActivityFeed } from "@/components/activity-feed";
 import { Veiled } from "@/components/privacy";
 import { Card } from "@/components/ui/card";
 import { Page } from "@/components/ui/page";
+import { AppLoader } from "@/components/ui/app-loader";
 import { events, resolve } from "@/lib/activity";
 import { openConnect } from "@/lib/connect-ui";
 import { COPY } from "@/lib/copy";
@@ -74,6 +75,6 @@ function DemoDashboard() {
 
 export default function Dashboard() {
   const { ready, live } = useLive();
-  if (!ready) return <Page><div className="h-48 animate-pulse rounded-3xl bg-card" role="status" aria-label="Loading" /></Page>;
+  if (!ready) return <Page><AppLoader /></Page>;
   return live ? <Page><LiveDashboard /></Page> : <DemoDashboard />;
 }

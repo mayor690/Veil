@@ -21,6 +21,9 @@ import { usePayroll } from "@/lib/veil/use-live";
 import { shortAddress } from "@/lib/wallet";
 import { RevealButton, Secret } from "./secret";
 import { StatementSheet } from "./statement-sheet";
+import { formatDisplay } from "@/lib/currency-store";
+import { QuickSends } from "./quick-sends";
+import { useDirectSends } from "@/lib/veil/direct-sends";
 
 type Outcome = "paid" | "held" | "not-paid" | "declined" | "private";
 type Run = ReturnType<typeof usePayroll>["run"];
@@ -34,7 +37,7 @@ function outcomeOf(p: LivePayment, clear: Record<string, bigint>, savedHeld?: Se
   return p.resolved ? "declined" : "not-paid";
 }
 
-const usd = (v: bigint) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(Number(formatUnits(v, TOKENS.decimals)));
+const usd = (v: bigint) => formatDisplay(Number(formatUnits(v, TOKENS.decimals)));
 const timeOf = (t: number) => new Date(t * 1000).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 const dayLabel = (t: number) => {
   const d = new Date(t * 1000), now = new Date();
@@ -163,6 +166,7 @@ export function LiveActivity() {
   const [limit, setLimit] = useState(PAGE);
   const [showNotPaid, setShowNotPaid] = useState(false);
   const [statement, setStatement] = useState(false);
+  const { sends: quick } = useDirectSends(address);
 
   const payments = useMemo(() => snap?.payments ?? [], [snap]);
   const policyOf = (id: number) => snap?.policies.find((x) => x.id === id);
@@ -227,10 +231,11 @@ export function LiveActivity() {
       </PageHeader>
 
       <div className="max-w-3xl">
+        <QuickSends me={address} />
         {loading && !snap ? (
           <div className="h-40 animate-pulse rounded-3xl bg-card" role="status" aria-label="Loading activity" />
         ) : payments.length === 0 ? (
-          <EmptyState icon={ReceiptText} title="No payments yet" note="Send your first payment from the Send tab. Its amount stays private." />
+          quick.length > 0 ? null : <EmptyState icon={ReceiptText} title="No payments yet" note="Send your first payment from the Send tab. Its amount stays private." />
         ) : (
           <>
             {known ? (

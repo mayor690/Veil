@@ -119,10 +119,11 @@ One picker lists every wallet installed in your browser. **WalletConnect** is av
 
 ### Paying people
 
-- **One person.** The amount is encrypted in the browser, then `pay(owner, policyId, recipient, handle, proof)` is sent. If the person is not on your spending rule yet, they are added first. If you have no rule, an "Everyday spending" rule is created on your first payment (up to $10,000 a day, $25,000 a week, your OK above $5,000). You can change it any time.
+- **One person (quick send).** Sends straight from your private balance with a confidential token transfer. No spending rule is involved. Turn on "Use a spending rule" to send under a rule instead, which adds limits and asks for your OK on big payments. If you have no rule yet, an "Everyday spending" rule is created (up to $10,000 a day, $25,000 a week, your OK above $5,000). Quick sends are listed in Activity and on Home, and show up under "Quick sends to you" for the person paid.
 - **Several people.** Choose people on a spending rule, then give everyone the same amount, split a total equally, or set custom amounts. Import rows from a spreadsheet (`@handle, amount` or `0x…, amount`) and save the list as a schedule.
 - **How it is sent.** Every payment is its own private transaction. Choose **Confirm each** (one wallet confirmation per payment) or **Sign once**: you sign one free message and the auto-pay wallet sends them all and pays the network fee.
 - **Needs your OK.** Payments above your limit wait for you in Activity.
+- **Display currency.** Pick a currency with a flag (for example EUR, BRL, CNY, NGN, GHS). Balances and amounts are shown converted. Money and typed amounts stay USDC. Rates come from Chainlink FX price feeds (Ethereum mainnet), ECB reference rates via Frankfurter, and CoinGecko for currencies the other two do not cover, and are approximate.
 
 ---
 

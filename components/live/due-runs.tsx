@@ -1,4 +1,5 @@
 "use client";
+import { formatDisplay } from "@/lib/currency-store";
 import Link from "next/link";
 import { ArrowRight, CalendarClock } from "lucide-react";
 import type { Address } from "viem";
@@ -7,7 +8,7 @@ import { button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { dueLabel, isDueSoon, runTotal, useRuns } from "@/lib/veil/runs";
 
-const usd = (n: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(n);
+const usd = (n: number) => formatDisplay(n);
 
 /** Reminder card: scheduled payments that are due within three days, or overdue. Renders nothing otherwise. */
 export function DueRuns({ owner }: { owner: Address }) {

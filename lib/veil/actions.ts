@@ -1,4 +1,4 @@
-import { BaseError, ContractFunctionRevertedError, isAddress, type Abi, type Address } from "viem";
+import { BaseError, ContractFunctionRevertedError, isAddress, parseAbi, parseEventLogs, type Abi, type Address } from "viem";
 import { ERROR_COPY, cusdcAbi, payrollAbi, usdcAbi } from "./abi";
 import { getWalletClient, publicClient } from "./clients";
 import { PAYROLL_ADDRESS, TOKENS } from "./config";
@@ -194,4 +194,38 @@ export function grantPaymentAudit(account: Address, id: number, auditor: string)
 export function grantPolicyAudit(account: Address, id: number, auditor: string): Promise<Tx> {
   if (!isAddress(auditor)) throw new Error("Enter a valid wallet address to share with.");
   return send(account, { address: payroll(), abi: payrollAbi, functionName: "grantPolicyAudit", args: [BigInt(id), auditor] });
+}
+
+// ------------------------------------------------------- quick send (no spending rule)
+
+const transferAbi = parseAbi([
+  "function confidentialTransfer(address to, bytes32 encryptedAmount, bytes inputProof) returns (bytes32)",
+  "event ConfidentialTransfer(address indexed from, address indexed to, bytes32 indexed amount)",
+]);
+
+export type DirectResult = Tx & { handle?: `0x${string}` };
+
+/**
+ * Send private money straight from your balance, with no spending rule involved. The amount is encrypted in the
+ * browser. If your balance is too low the token moves zero, so the result handle is read back to tell you which.
+ */
+export async function sendDirect(account: Address, to: Address, amount: bigint): Promise<DirectResult> {
+  if (!isAddress(to)) throw new Error("Enter a valid wallet address.");
+  const enc = await encryptUint64([amount], TOKENS.cusdc, account);
+  const wallet = getWalletClient(account);
+  try {
+    setStage("signing");
+    const hash = await wallet.writeContract({
+      address: TOKENS.cusdc, abi: transferAbi, functionName: "confidentialTransfer",
+      args: [to, enc.handles[0], enc.proof], account, chain: wallet.chain,
+    } as never);
+    setStage("confirming");
+    const receipt = await publicClient.waitForTransactionReceipt({ hash });
+    if (receipt.status !== "success") throw new Error("The transaction failed onchain.");
+    const log = parseEventLogs({ abi: transferAbi, eventName: "ConfidentialTransfer", logs: receipt.logs })
+      .find((l) => l.args.from?.toLowerCase() === account.toLowerCase() && l.args.to?.toLowerCase() === to.toLowerCase());
+    return { hash, handle: log?.args.amount as `0x${string}` | undefined };
+  } finally {
+    setStage(null);
+  }
 }

@@ -1,4 +1,5 @@
 "use client";
+import { formatDisplay } from "@/lib/currency-store";
 import { useMemo, useState } from "react";
 import { KeyRound, Loader2, Pencil } from "lucide-react";
 import { formatUnits, type Address } from "viem";
@@ -15,7 +16,7 @@ import { useTokenState } from "@/lib/veil/token-state";
 import { isUnset } from "@/lib/veil/zama";
 import { cn } from "@/lib/utils";
 
-const usd = (n: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(n);
+const usd = (n: number) => formatDisplay(n);
 const DAY = 86_400;
 
 /** How long your balance lasts at your current pace, and how this month compares with a budget you set. */

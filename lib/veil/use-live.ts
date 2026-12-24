@@ -16,8 +16,9 @@ export function useLive() {
   const w = useWallet();
   const reason: LiveReason = !PAYROLL_ADDRESS ? "no-contract" : !w.live ? "no-wallet" : !w.onNetwork ? "wrong-network" : null;
   return {
-    ready: w.ready,
-    live: w.ready && reason === null,
+    /** False until the app knows whether a saved wallet is back, so sample data never flashes first. */
+    ready: w.ready && !w.resolving,
+    live: w.ready && !w.resolving && reason === null,
     reason,
     address: w.live ? (w.address as Address) : undefined,
     wallet: w,

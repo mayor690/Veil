@@ -17,8 +17,10 @@ import { usePendingApprovals } from "@/lib/veil/pending";
 import { useRevealed } from "@/lib/veil/revealed";
 import { useTokenState } from "@/lib/veil/token-state";
 import { usePayroll } from "@/lib/veil/use-live";
+import { useDirectSends } from "@/lib/veil/direct-sends";
+import { Veiled } from "@/components/privacy";
 import { PortfolioCard } from "./portfolio-card";
-import { Secret } from "./secret";
+import { Secret, money } from "./secret";
 
 function PaymentStatus({ sent, pending, resolved }: { sent: string; pending: string; resolved: boolean }) {
   const clear = useRevealed();
@@ -50,7 +52,7 @@ function NeedsOk({ count }: { count: number }) {
 function GetStarted({ hasMoney, hasSent, hasPayees, onAdd }: { hasMoney: boolean; hasSent: boolean; hasPayees: boolean; onAdd: () => void }) {
   const steps = [
     { done: hasMoney, title: "Add money", note: "Put some test money in your private balance.", icon: Wallet },
-    { done: hasSent, title: "Send your first payment", note: "Pick someone and an amount. We set up your spending rule.", icon: Send },
+    { done: hasSent, title: "Send your first payment", note: "Pick someone and an amount. No setup needed.", icon: Send },
     { done: hasPayees, title: "Save the people you pay", note: "Names and @handles make sending faster.", icon: Users },
   ];
   const next = steps.findIndex((x) => !x.done);
@@ -95,78 +97,60 @@ function GetStarted({ hasMoney, hasSent, hasPayees, onAdd }: { hasMoney: boolean
   );
 }
 
-/** The people you paid most recently, one tap to pay them again. */
-function SendAgain({ payments }: { payments: LivePayment[] }) {
-  const clear = useRevealed();
-  const { find } = usePayees(payments[0]?.owner);
-  const people: Address[] = [];
-  for (const p of payments) {
-    const paid = (clear[p.sent] ?? 0n) > 0n; // only payments that went through
-    if (!paid || people.some((a) => a.toLowerCase() === p.recipient.toLowerCase())) continue;
-    people.push(p.recipient);
-    if (people.length === 4) break;
-  }
-  if (people.length === 0) return null;
-  return (
-    <section className="mt-6" aria-label="Send again">
-      <h2 className="mb-3 px-1 text-sm font-medium">Send again</h2>
-      <ul className="grid grid-cols-4 gap-2">
-        {people.map((a) => {
-          const payee = find(a);
-          const label = payee?.handle ? displayHandle(payee.handle) : payee?.name || shortAddress(a);
-          return (
-            <li key={a}>
-              <Link href={`/payouts?again=${a}`} className="group flex flex-col items-center gap-2 rounded-3xl bg-card p-3 text-center shadow-[var(--shadow-soft)] transition active:scale-[0.97] hover:bg-muted/60" aria-label={`Send to ${label} again`}>
-                <Avatar name={payee?.name} address={a} className="size-12 text-sm" />
-                <span className="w-full truncate text-xs font-medium">{label}</span>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-    </section>
-  );
-}
-
 export function LiveDashboard() {
   const { address, snap, busy, run } = usePayroll();
   const { state: t, shielded } = useTokenState(address);
   const [sheet, setSheet] = useState<"add" | "withdraw">();
   const { nameOf, find, payees } = usePayees(address);
   const { held } = usePendingApprovals();
+  const { sends } = useDirectSends(address);
+  const clear = useRevealed();
   if (!address) return null;
 
   const policies = snap?.policies ?? [];
   const payments = snap?.payments ?? [];
   const ready = shielded && !!t?.operator;
 
+  // Rule payments and quick sends in one calm list, newest first.
+  type Row = { key: string; at: number; to: Address; sub: string; amount: React.ReactNode; status: React.ReactNode };
+  const rows: Row[] = [
+    ...payments.map((p): Row => ({
+      key: `p${p.id}`, at: p.submittedAt * 1000, to: p.recipient,
+      sub: policies.find((x) => x.id === p.policyId)?.label ?? COPY.rule,
+      amount: <Secret handle={p.sent} />, status: <PaymentStatus sent={p.sent} pending={p.pending} resolved={p.resolved} />,
+    })),
+    ...sends.map((d): Row => {
+      const moved = d.handle ? clear[d.handle] : undefined;
+      return {
+        key: `d${d.hash}`, at: d.at, to: d.to, sub: "Quick send",
+        amount: <Veiled width="5ch">{money(BigInt(d.units))}</Veiled>,
+        status: moved === undefined ? <Badge>Sent</Badge> : moved > 0n ? <Badge tone="success">{COPY.paid}</Badge> : <Badge tone="warning">{COPY.notSent}</Badge>,
+      };
+    }),
+  ].sort((a, b) => b.at - a.at);
+  const recent = rows.slice(0, 4);
+
   return (
     <>
       <PortfolioCard address={address} onAddMoney={() => setSheet("add")} onWithdraw={() => setSheet("withdraw")} />
       <NeedsOk count={held.length} />
-      {(!ready || payments.length === 0 || payees.length === 0) && t && payments.length < 3 && <GetStarted hasMoney={ready} hasSent={payments.length > 0} hasPayees={payees.length > 0} onAdd={() => setSheet("add")} />}
-      <SendAgain payments={payments} />
+      {(!ready || payments.length + sends.length === 0 || payees.length === 0) && t && payments.length + sends.length < 3 && <GetStarted hasMoney={ready} hasSent={payments.length + sends.length > 0} hasPayees={payees.length > 0} onAdd={() => setSheet("add")} />}
 
       <Card className="mt-6 min-w-0 overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4 md:px-6 md:py-5">
           <h2 className="font-medium">Recent activity</h2>
           <Link href="/activity" className={button("ghost", "px-3 py-1.5")}>See all</Link>
         </div>
-        {payments.length ? (
+        {recent.length ? (
           <ul>
-            {payments.slice(0, 4).map((p) => (
-              <li key={p.id} className="flex items-center gap-4 border-t border-border px-5 py-3.5 md:px-6">
-                <Avatar name={find(p.recipient)?.name} address={p.recipient} className="size-10 text-xs" />
+            {recent.map((r) => (
+              <li key={r.key} className="flex items-center gap-4 border-t border-border px-5 py-3.5 md:px-6">
+                <Avatar name={find(r.to)?.name} address={r.to} className="size-10 text-xs" />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium">{nameOf(p.recipient)}</span>
-                  <span className="block truncate text-xs text-muted-foreground">
-                    {policies.find((x) => x.id === p.policyId)?.label ?? COPY.rule}
-                  </span>
+                  <span className="block truncate text-sm font-medium">{nameOf(r.to)}</span>
+                  <span className="block truncate text-xs text-muted-foreground">{r.sub}</span>
                 </span>
-                <span className="flex flex-col items-end gap-1 text-sm">
-                  <Secret handle={p.sent} />
-                  <PaymentStatus sent={p.sent} pending={p.pending} resolved={p.resolved} />
-                </span>
+                <span className="flex flex-col items-end gap-1 text-sm">{r.amount}{r.status}</span>
               </li>
             ))}
           </ul>

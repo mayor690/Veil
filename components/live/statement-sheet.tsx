@@ -1,4 +1,5 @@
 "use client";
+import { formatDisplay } from "@/lib/currency-store";
 import { useMemo, useState } from "react";
 import { Download, KeyRound, Loader2, Printer } from "lucide-react";
 import { formatUnits, type Address } from "viem";
@@ -11,7 +12,7 @@ import { PAYROLL_ADDRESS, TOKENS } from "@/lib/veil/config";
 import type { LivePayment, LivePolicy } from "@/lib/veil/reads";
 import { reveal, useRevealed } from "@/lib/veil/revealed";
 
-const usd = (n: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(n);
+const usd = (n: number) => formatDisplay(n);
 const monthKey = (t: number) => { const d = new Date(t * 1000); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
 const monthLabel = (k: string) => new Date(`${k}-01T00:00:00`).toLocaleDateString(undefined, { month: "long", year: "numeric" });
 

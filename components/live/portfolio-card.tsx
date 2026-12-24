@@ -1,9 +1,12 @@
 "use client";
 import type { Address } from "viem";
-import { ArrowDownToLine, Lock, Plus, Send } from "lucide-react";
+import { useState } from "react";
+import { ArrowDownToLine, ChevronDown, Lock, Plus, Send } from "lucide-react";
 import Link from "next/link";
 import { usePrivacy } from "@/components/privacy";
 import { COPY } from "@/lib/copy";
+import { CurrencySheet } from "@/components/currency-sheet";
+import { formatDisplay, useCurrency } from "@/lib/currency-store";
 import { TOKENS } from "@/lib/veil/config";
 import { requestReveal, useRevealed, useRevealStatus } from "@/lib/veil/revealed";
 import { useTokenState } from "@/lib/veil/token-state";
@@ -38,6 +41,8 @@ export function PortfolioCard({
   onWithdraw: () => void;
 }) {
   const { state: t, shielded } = useTokenState(address);
+  const { currency, active, source } = useCurrency();
+  const [currencyOpen, setCurrencyOpen] = useState(false);
   const clear = useRevealed();
   const status = useRevealStatus();
   const { revealed, setRevealed } = usePrivacy();
@@ -49,12 +54,18 @@ export function PortfolioCard({
     <section className="relative overflow-hidden rounded-[2rem] bg-gradient-to-b from-[var(--hero-from)] to-[var(--hero-to)] text-white shadow-[var(--shadow-pop)]">
       <div aria-hidden className="pointer-events-none absolute -right-10 -top-16 size-52 rounded-full bg-white/10 blur-3xl" />
       <div className="relative px-6 pb-6 pt-6 sm:px-8 sm:pt-8">
-        <p className="text-sm text-white/75">{COPY.privateBalance}</p>
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-sm text-white/75">{COPY.privateBalance}</p>
+          <button type="button" onClick={() => setCurrencyOpen(true)} aria-label={`Display currency: ${currency.code}. Change`}
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-white/16 px-3 text-xs font-medium text-white ring-1 ring-white/15 transition hover:bg-white/24 active:scale-95">
+            <span aria-hidden className="text-base leading-none">{currency.flag}</span>{active}<ChevronDown className="size-3.5 opacity-80" />
+          </button>
+        </div>
         <p className="mt-2 text-[2.6rem] font-medium leading-none tracking-tight tabular-nums sm:text-6xl">
           {!t ? (
             <span className="text-white/50">…</span>
           ) : !shielded ? (
-            "$0.00"
+            formatDisplay(0, { digits: 2 })
           ) : (
             <span className="[&_.veil-bar]:from-white/40 [&_.veil-bar]:via-white/15 [&_.veil-bar]:to-white/40">
               <Secret handle={t.cusdcHandle} width="9ch" />
@@ -63,6 +74,7 @@ export function PortfolioCard({
         </p>
         <div className="mt-3 flex min-h-6 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-white/75">
           <span className="inline-flex items-center gap-1.5"><Lock className="size-3.5" />{COPY.onlyYou}</span>
+          {active !== "USD" && source && <span className="text-white/60">≈ rate via {source}</span>}
           {t && shielded && !known && status !== "working" && (
             <button
               type="button"
@@ -95,6 +107,7 @@ export function PortfolioCard({
           <span className="font-medium text-white">{COPY.movePrivate}</span>
         </button>
       )}
+      {currencyOpen && <CurrencySheet onClose={() => setCurrencyOpen(false)} />}
     </section>
   );
 }

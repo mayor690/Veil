@@ -1,4 +1,4 @@
-import type { Address } from "viem";
+import { parseAbiItem, type Address } from "viem";
 import { payrollAbi, cusdcAbi, usdcAbi } from "./abi";
 import { publicClient } from "./clients";
 import { PAYROLL_ADDRESS, TOKENS } from "./config";
@@ -193,4 +193,33 @@ export function loadTokenStateCached(owner: Address, maxAgeMs = 0): Promise<Toke
     .finally(() => { tokInflight.delete(key); });
   tokInflight.set(key, p);
   return p;
+}
+
+// ------------------------------------------------- quick sends sent to you
+
+const transferEvent = parseAbiItem("event ConfidentialTransfer(address indexed from, address indexed to, bytes32 indexed amount)");
+
+export type InboundDirect = { hash: `0x${string}`; from: Address; handle: Handle; at: number };
+
+/**
+ * Quick sends (no spending rule) that reached `me`, from the last ~20,000 blocks. Transfers made by VeilPayroll
+ * and wraps are left out, because those show up in the payments list already.
+ */
+export async function loadInboundDirect(me: Address): Promise<InboundDirect[]> {
+  const head = await publicClient.getBlockNumber();
+  const STEP = 5_000n;
+  const ranges = [0n, 1n, 2n, 3n].map((i) => ({ to: head - i * STEP, from: head - (i + 1n) * STEP + 1n })).filter((r) => r.to > 0n).map((r) => ({ ...r, from: r.from < 0n ? 0n : r.from }));
+  const chunks = await Promise.all(
+    ranges.map((r) => publicClient.getLogs({ address: TOKENS.cusdc, event: transferEvent, args: { to: me }, fromBlock: r.from, toBlock: r.to }).catch(() => [])),
+  );
+  const logs = chunks.flat().filter((l) => l.args.from && l.args.from !== "0x0000000000000000000000000000000000000000").sort((a, b) => Number(b.blockNumber! - a.blockNumber!)).slice(0, 20);
+  const payrollAddr = PAYROLL_ADDRESS?.toLowerCase();
+  const out = await Promise.all(
+    logs.map(async (l) => {
+      const [tx, block] = await Promise.all([publicClient.getTransaction({ hash: l.transactionHash! }), publicClient.getBlock({ blockNumber: l.blockNumber! })]);
+      if (payrollAddr && tx.to?.toLowerCase() === payrollAddr) return undefined;
+      return { hash: l.transactionHash!, from: l.args.from!, handle: l.args.amount as Handle, at: Number(block.timestamp) * 1000 } satisfies InboundDirect;
+    }),
+  );
+  return out.filter((x): x is InboundDirect => !!x);
 }

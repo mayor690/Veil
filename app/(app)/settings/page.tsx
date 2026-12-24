@@ -9,7 +9,9 @@ import { ACTIVE_NETWORK as net, PLANNED_NETWORKS } from "@/lib/chains";
 import { useWallet } from "@/lib/use-wallet";
 import { explorerAddress, shortAddress } from "@/lib/wallet";
 import { Badge } from "@/components/ui/badge";
-import { LogOut } from "lucide-react";
+import { ChevronRight, LogOut } from "lucide-react";
+import { CurrencySheet } from "@/components/currency-sheet";
+import { useCurrency } from "@/lib/currency-store";
 import { PermissionCard } from "@/components/payouts/permission-card";
 import { Avatar } from "@/components/ui/avatar";
 import { ThemeSwitch } from "@/components/theme-switch";
@@ -45,6 +47,8 @@ export default function Settings() {
   const [draft, setDraft] = useState<{ name: string; description: string }>();
   const [note, setNote] = useState("");
   const w = useWallet();
+  const { currency } = useCurrency();
+  const [currencyOpen, setCurrencyOpen] = useState(false);
   const [profile, updateProfile] = useProfile(w.address || undefined);
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => { document.title = "Settings · Veil"; }, []);
@@ -82,6 +86,17 @@ export default function Settings() {
       <RecoveryCard />
 
       <NotificationsCard />
+
+      <Card className="p-5 md:p-6">
+        <h2 className="mb-1 font-medium">Display currency</h2>
+        <p className="mb-4 text-xs text-muted-foreground">See balances and amounts in your own currency. Your money stays in USDC.</p>
+        <button type="button" onClick={() => setCurrencyOpen(true)} className="flex min-h-14 w-full items-center gap-3.5 rounded-2xl bg-muted px-4 text-left transition hover:bg-muted/70">
+          <span aria-hidden className="text-2xl leading-none">{currency.flag}</span>
+          <span className="min-w-0 flex-1"><span className="block text-sm font-medium">{currency.code}</span><span className="block truncate text-xs text-muted-foreground">{currency.name}</span></span>
+          <ChevronRight className="size-4 text-muted-foreground" />
+        </button>
+        {currencyOpen && <CurrencySheet onClose={() => setCurrencyOpen(false)} />}
+      </Card>
 
       <Card className="p-5 md:p-6">
         <h2 className="mb-1 font-medium">Appearance</h2>

@@ -7,11 +7,14 @@ import { button } from "@/components/ui/button";
 import { friendlyError } from "@/lib/veil/actions";
 import { TOKENS } from "@/lib/veil/config";
 import { hideAll, reveal, useRevealed } from "@/lib/veil/revealed";
+import { formatDisplay, useCurrency } from "@/lib/currency-store";
 
-export const money = (v: bigint) =>
-  new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(
-    Number(formatUnits(v, TOKENS.decimals)),
-  );
+/** The same amount in plain USD. Use next to inputs, where the person typed dollars. */
+export const usdMoney = (v: bigint) =>
+  new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(Number(formatUnits(v, TOKENS.decimals)));
+
+/** An amount in the display currency the person picked. Money itself stays USDC. */
+export const money = (v: bigint) => formatDisplay(Number(formatUnits(v, TOKENS.decimals)));
 
 /**
  * Shows an amount only when it has been unlocked this session and the eye is on.
@@ -20,6 +23,7 @@ export const money = (v: bigint) =>
 export function Secret({ handle, width = "6ch", maxIsOff }: { handle: string; width?: string; maxIsOff?: boolean }) {
   const clear = useRevealed();
   const { revealed } = usePrivacy();
+  useCurrency(); // re-render when the display currency or rates change
   const value = clear[handle];
   if (value === undefined || !revealed) return <Veiled show={false} width={width}>{null}</Veiled>;
   if (maxIsOff && value === 2n ** 64n - 1n) return <span className="veil-in">Off</span>;

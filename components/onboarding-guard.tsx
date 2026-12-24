@@ -2,7 +2,8 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useStore } from "@/lib/store";
-import { PageSkeleton } from "@/components/ui/page";
+import { Page, PageSkeleton } from "@/components/ui/page";
+import { AppLoader } from "@/components/ui/app-loader";
 
 export function OnboardingGuard({ children }: { children: React.ReactNode }) {
   const [state] = useStore();
@@ -10,5 +11,5 @@ export function OnboardingGuard({ children }: { children: React.ReactNode }) {
   // A connected wallet goes straight in; first-time visitors without one get the short intro.
   const isNew = state && !state.onboarded && state.policies.length === 0 && !state.wallet?.startsWith("0x");
   useEffect(() => { if (isNew) router.replace("/onboarding"); }, [isNew, router]);
-  return !state || isNew ? <PageSkeleton /> : <>{children}</>;
+  return !state ? <Page><AppLoader /></Page> : isNew ? <PageSkeleton /> : <>{children}</>;
 }

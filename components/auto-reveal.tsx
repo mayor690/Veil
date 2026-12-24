@@ -3,6 +3,7 @@ import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { PAYROLL_ADDRESS, TOKENS } from "@/lib/veil/config";
 import { peekSnapshot, subscribeSnapshots } from "@/lib/veil/reads";
 import { autoReveal, resetReveal } from "@/lib/veil/revealed";
+import { useDirectSends } from "@/lib/veil/direct-sends";
 import { useTokenState } from "@/lib/veil/token-state";
 import { useLive } from "@/lib/veil/use-live";
 import type { Ref } from "@/lib/veil/zama";
@@ -17,6 +18,7 @@ const RECENT = 20;
 export function AutoReveal() {
   const { live, address } = useLive();
   const { state: tokens } = useTokenState(address);
+  const { sends } = useDirectSends(address);
   const snap = useSyncExternalStore(
     subscribeSnapshots,
     () => (live && address ? peekSnapshot(address) : undefined),
@@ -34,12 +36,13 @@ export function AutoReveal() {
     for (const p of snap.payments.slice(0, RECENT)) {
       out.push({ handle: p.sent, contract: PAYROLL_ADDRESS }, { handle: p.pending, contract: PAYROLL_ADDRESS });
     }
+    for (const d of sends.slice(0, RECENT)) if (d.handle) out.push({ handle: d.handle as `0x${string}`, contract: TOKENS.cusdc });
     for (const pol of snap.policies.slice(0, RECENT)) {
       const h = pol.handles;
       for (const handle of [h.daily, h.weekly, h.threshold, h.spentDay, h.spentWeek]) out.push({ handle, contract: PAYROLL_ADDRESS });
     }
     return out;
-  }, [live, tokens, snap]);
+  }, [live, tokens, snap, sends]);
 
   const key = refs.map((r) => r.handle).join(",");
   useEffect(() => {
