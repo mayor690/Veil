@@ -12,6 +12,8 @@ import { requestReveal, useRevealed, useRevealStatus } from "@/lib/veil/revealed
 import { useTokenState } from "@/lib/veil/token-state";
 import { isUnset } from "@/lib/veil/zama";
 import { Secret, money, usdMoney } from "./secret";
+import { readLastBalance } from "@/lib/veil/last-balance";
+import { useEffect } from "react";
 
 function Action({ icon: Icon, label, onClick, href }: { icon: typeof Plus; label: string; onClick?: () => void; href?: string }) {
   const cls = "flex flex-1 flex-col items-center gap-2 text-xs font-medium text-white/90 transition active:scale-95";
@@ -43,6 +45,8 @@ export function PortfolioCard({
   const { state: t, shielded } = useTokenState(address);
   const { currency, active } = useCurrency();
   const [currencyOpen, setCurrencyOpen] = useState(false);
+  const [last, setLast] = useState<bigint>();
+  useEffect(() => { setLast(readLastBalance(address)?.value); }, [address]);
   const clear = useRevealed();
   const status = useRevealStatus();
   const { revealed, setRevealed } = usePrivacy();
@@ -71,9 +75,14 @@ export function PortfolioCard({
           ) : !shielded ? (
             formatDisplay(0, { digits: 2 })
           ) : (
-            <span className="[&_.veil-bar]:from-white/40 [&_.veil-bar]:via-white/15 [&_.veil-bar]:to-white/40">
-              <Secret handle={t.cusdcHandle} width="9ch" />
-            </span>
+            known || last === undefined || !revealed ? (
+              <span className="[&_.veil-bar]:from-white/40 [&_.veil-bar]:via-white/15 [&_.veil-bar]:to-white/40">
+                <Secret handle={t.cusdcHandle} width="9ch" />
+              </span>
+            ) : (
+              // The newest balance is still being unlocked: show the last one this device saw, softened.
+              <span className="opacity-60" title="Last known balance">{money(last)}</span>
+            )
           )}
         </p>
         <div className="mt-3 flex min-h-6 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-white/75">

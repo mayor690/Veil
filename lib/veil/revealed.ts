@@ -125,19 +125,21 @@ export async function autoReveal(user: Address, refs: Ref[]): Promise<void> {
   try {
     // Small batches, most important first, so the balance and newest payments appear quickly and one slow
     // or unreadable handle cannot hold the rest back.
-    for (let pass = 0; pass < 12; pass++) {
+    for (let pass = 0; pass < 14; pass++) {
       const waiting = pending();
-      // The first handle is the balance. It is read on its own, because right after a transaction the network can
-      // need a minute before it can read the newest balance, and that must not hold up everything else.
+      // The first handle is the balance. Right after a transaction the privacy network can need a minute or more
+      // before it can read the newest balance, so everything else is read first and the balance gets its own
+      // long wait at the end. A slow balance never holds up the rest.
       const first = wanted[0];
-      const lead = first && waiting.some((r) => r.handle === first.handle) ? [first] : [];
-      const todo = lead.length ? lead : waiting.slice(0, CHUNK);
+      const rest = waiting.filter((r) => r.handle !== first?.handle);
+      const lead = !rest.length && first && waiting.some((r) => r.handle === first.handle) ? [first] : [];
+      const todo = lead.length ? lead : rest.slice(0, CHUNK);
       if (!todo.length) break;
       try {
-        await reveal(user, todo, lead.length ? { timeoutMs: 15_000 } : { retry: true });
+        await reveal(user, todo, lead.length ? { timeoutMs: 80_000 } : { retry: true });
       } catch (e) {
         if (isDecline(e)) { setStatus("declined"); return; }
-        if (isTimeout(e) || lead.length) { todo.forEach((r) => failedAt.set(r.handle, Date.now())); if (lead.length) continue; break; }
+        if (isTimeout(e) || lead.length) { todo.forEach((r) => failedAt.set(r.handle, Date.now())); if (lead.length) break; continue; }
         for (const r of todo.slice(0, 12)) {
           try { await reveal(user, [r]); } catch (e2) {
             if (isDecline(e2)) { setStatus("declined"); return; }

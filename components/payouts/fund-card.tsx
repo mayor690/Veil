@@ -195,13 +195,18 @@ export function WithdrawSheet({ address, run, busy, onClose }: { address: Addres
             {balance !== undefined ? (
               <span className="text-foreground tabular-nums">{money(balance)}</span>
             ) : status === "working" ? (
-              "checking"
+              <span className="animate-pulse">updating…</span>
             ) : (
               <button type="button" className="text-primary underline" onClick={() => void requestReveal(address, [{ handle: handle!, contract: TOKENS.cusdc }])}>
                 {COPY.showAmount}
               </button>
             )}
           </p>
+          {balance === undefined && (
+            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+              Right after a payment the privacy network can take a minute to read your newest balance. You can still withdraw. If it asks you to wait, it will try again by itself.
+            </p>
+          )}
           <div className="mt-3">
             <AmountInput
               value={amount}

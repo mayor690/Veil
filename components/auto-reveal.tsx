@@ -2,7 +2,8 @@
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { PAYROLL_ADDRESS, TOKENS } from "@/lib/veil/config";
 import { peekSnapshot, subscribeSnapshots } from "@/lib/veil/reads";
-import { autoReveal, resetReveal } from "@/lib/veil/revealed";
+import { autoReveal, resetReveal, useRevealed } from "@/lib/veil/revealed";
+import { saveLastBalance } from "@/lib/veil/last-balance";
 import { useDirectSends } from "@/lib/veil/direct-sends";
 import { useTokenState } from "@/lib/veil/token-state";
 import { useLive } from "@/lib/veil/use-live";
@@ -19,6 +20,13 @@ export function AutoReveal() {
   const { live, address } = useLive();
   const { state: tokens } = useTokenState(address);
   const { sends } = useDirectSends(address);
+  const clear = useRevealed();
+  const balance = tokens ? clear[tokens.cusdcHandle] : undefined;
+
+  // Remember the last balance seen, so Home has something calm to show while the network catches up.
+  useEffect(() => {
+    if (address && balance !== undefined) saveLastBalance(address, balance);
+  }, [address, balance]);
   const snap = useSyncExternalStore(
     subscribeSnapshots,
     () => (live && address ? peekSnapshot(address) : undefined),
