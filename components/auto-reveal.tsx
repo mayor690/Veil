@@ -32,12 +32,18 @@ export function AutoReveal() {
 
   const refs = useMemo<Ref[]>(() => {
     if (!live || !PAYROLL_ADDRESS || !tokens || !snap) return [];
+    // Most important first: your balance, then the newest payments, then everything else.
     const out: Ref[] = [{ handle: tokens.cusdcHandle, contract: TOKENS.cusdc }];
-    for (const p of snap.payments.slice(0, RECENT)) {
-      out.push({ handle: p.sent, contract: PAYROLL_ADDRESS }, { handle: p.pending, contract: PAYROLL_ADDRESS });
+    const recent = snap.payments.slice(0, 6);
+    for (const p of recent) out.push({ handle: p.sent, contract: PAYROLL_ADDRESS }, { handle: p.pending, contract: PAYROLL_ADDRESS });
+    for (const d of sends.slice(0, 6)) if (d.handle) out.push({ handle: d.handle as `0x${string}`, contract: TOKENS.cusdc });
+    for (const pol of snap.policies.slice(0, 6)) {
+      const h = pol.handles;
+      for (const handle of [h.daily, h.weekly, h.threshold, h.spentDay, h.spentWeek]) out.push({ handle, contract: PAYROLL_ADDRESS });
     }
-    for (const d of sends.slice(0, RECENT)) if (d.handle) out.push({ handle: d.handle as `0x${string}`, contract: TOKENS.cusdc });
-    for (const pol of snap.policies.slice(0, RECENT)) {
+    for (const p of snap.payments.slice(6, RECENT)) out.push({ handle: p.sent, contract: PAYROLL_ADDRESS }, { handle: p.pending, contract: PAYROLL_ADDRESS });
+    for (const d of sends.slice(6, RECENT)) if (d.handle) out.push({ handle: d.handle as `0x${string}`, contract: TOKENS.cusdc });
+    for (const pol of snap.policies.slice(6, RECENT)) {
       const h = pol.handles;
       for (const handle of [h.daily, h.weekly, h.threshold, h.spentDay, h.spentWeek]) out.push({ handle, contract: PAYROLL_ADDRESS });
     }

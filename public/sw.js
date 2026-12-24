@@ -1,7 +1,6 @@
-/* Veil service worker: lets the app be installed and shows notifications. It caches nothing. */
+/* Veil service worker: lets the app be installed and shows notifications.
+   It does not touch network requests and caches nothing. */
 self.addEventListener("install", () => self.skipWaiting());
-self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
-self.addEventListener("fetch", () => {});
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const url = (event.notification.data && event.notification.data.url) || "/dashboard";

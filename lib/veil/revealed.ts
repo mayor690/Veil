@@ -2,6 +2,7 @@
 import { useSyncExternalStore } from "react";
 import type { Address } from "viem";
 import { setStage } from "./stage";
+import { isTimeout } from "./timeout";
 import { decryptValues, type Ref } from "./zama";
 
 /**
@@ -42,7 +43,7 @@ export function reveal(user: Address, refs: Ref[], opts: { retry?: boolean } = {
     if (!todo.length) return;
     setStage("decrypting");
     try {
-      const waits = opts.retry ? [0, 2500, 5000] : [0];
+      const waits = opts.retry ? [0, 2500] : [0];
       let last: unknown;
       for (const wait of waits) {
         if (wait) await sleep(wait);
@@ -53,7 +54,7 @@ export function reveal(user: Address, refs: Ref[], opts: { retry?: boolean } = {
           return;
         } catch (e) {
           last = e;
-          if (isDecline(e)) throw e;
+          if (isDecline(e) || isTimeout(e)) throw e; // a slow network or a declined prompt will not fix itself in seconds
         }
       }
       throw last;
@@ -104,6 +105,7 @@ export function resetReveal() {
 }
 
 const RETRY_AFTER_MS = 15_000;
+const CHUNK = 24;
 const pending = () => wanted.filter((r) => !(r.handle in snapshot) && Date.now() - (failedAt.get(r.handle) ?? 0) > RETRY_AFTER_MS);
 
 /**
@@ -121,14 +123,17 @@ export async function autoReveal(user: Address, refs: Ref[]): Promise<void> {
 
   setStatus("working");
   try {
-    for (let pass = 0; pass < 4; pass++) {
-      const todo = pending();
+    // Small batches, most important first, so the balance and newest payments appear quickly and one slow
+    // or unreadable handle cannot hold the rest back.
+    for (let pass = 0; pass < 12; pass++) {
+      const todo = pending().slice(0, CHUNK);
       if (!todo.length) break;
       try {
         await reveal(user, todo, { retry: true });
       } catch (e) {
         if (isDecline(e)) { setStatus("declined"); return; }
-        for (const r of todo.slice(0, 30)) {
+        if (isTimeout(e)) { todo.forEach((r) => failedAt.set(r.handle, Date.now())); break; }
+        for (const r of todo.slice(0, 12)) {
           try { await reveal(user, [r]); } catch (e2) {
             if (isDecline(e2)) { setStatus("declined"); return; }
             failedAt.set(r.handle, Date.now());

@@ -8,6 +8,7 @@ import { PRIVY_APP_ID, clearPrivyRequest, getPrivyPhase, markPrivyLaunched, setP
 import { attachWalletListeners, refreshWallet } from "@/lib/use-wallet";
 import { disconnectWallet, rememberedWalletId, setActiveProvider, setSignOutHook, type Eth } from "@/lib/wallet";
 import { invalidateTokens } from "@/lib/veil/token-state";
+import { resetSdk } from "@/lib/veil/zama";
 
 /** Connects the signed-in Privy wallet to the rest of the app, and brings it back after a reload. */
 function Bridge() {
@@ -56,7 +57,11 @@ function Bridge() {
     if (!ready || !walletsReady || !authenticated || !embedded) return;
     const remembered = rememberedWalletId() === "privy";
     if (!wanted && !remembered) return;
-    if (done.current === embedded.address) return;
+    if (done.current === embedded.address) {
+      // Already connected: make sure the app uses the wallet's current connection, not a stale one.
+      void embedded.getEthereumProvider().then((p) => { setActiveProvider(p as unknown as Eth, "privy"); resetSdk(); }).catch(() => {});
+      return;
+    }
     done.current = embedded.address;
     void (async () => {
       try {

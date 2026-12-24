@@ -1,5 +1,7 @@
 import type { Address } from "viem";
 import { publicClient, getWalletClient } from "./clients";
+import { withTimeout } from "./timeout";
+import { getEth } from "@/lib/wallet";
 
 /**
  * Zama SDK access. Everything here runs in the browser: the FHE runtime is WASM and the
@@ -7,11 +9,16 @@ import { publicClient, getWalletClient } from "./clients";
  */
 type Sdk = import("@zama-fhe/sdk").ZamaSDK;
 
-let cached: { account: string; sdk: Promise<Sdk> } | undefined;
+let cached: { account: string; eth: unknown; sdk: Promise<Sdk> } | undefined;
+
+/** Forget the cached SDK, for example when the wallet connection was replaced. */
+export const resetSdk = () => { cached = undefined; };
 
 export function getSdk(account: Address): Promise<Sdk> {
-  if (cached?.account === account.toLowerCase()) return cached.sdk;
-  const sdk = (async () => {
+  // The SDK holds on to the wallet connection it was built with, so rebuild it if the wallet connection changed.
+  const eth = getEth();
+  if (cached?.account === account.toLowerCase() && cached.eth === eth) return cached.sdk;
+  const sdk = withTimeout((async () => {
     const [{ ZamaSDK }, { createConfig }, { web }, { bscTestnet }] = await Promise.all([
       import("@zama-fhe/sdk"),
       import("@zama-fhe/sdk/viem"),
@@ -26,8 +33,8 @@ export function getSdk(account: Address): Promise<Sdk> {
         relayers: { [bscTestnet.id]: web() },
       }),
     );
-  })();
-  cached = { account: account.toLowerCase(), sdk };
+  })(), 60_000, "The privacy network is taking too long to start. Check your connection and try again.");
+  cached = { account: account.toLowerCase(), eth, sdk };
   sdk.catch(() => { cached = undefined; });
   return sdk;
 }
@@ -37,11 +44,11 @@ export type EncryptedBatch = { handles: `0x${string}`[]; proof: `0x${string}` };
 /** Encrypt uint64 values for `contract`, bound to `user`. One proof covers the whole batch. */
 export async function encryptUint64(values: bigint[], contract: Address, user: Address): Promise<EncryptedBatch> {
   const sdk = await getSdk(user);
-  const out = await sdk.encrypt({
+  const out = await withTimeout(sdk.encrypt({
     values: values.map((value) => ({ value, type: "euint64" as const })),
     contractAddress: contract,
     userAddress: user,
-  });
+  }), 60_000, "Making your amount private took too long. Check your connection and try again.");
   return { handles: out.encryptedValues.map((h) => toHex(h)), proof: toHex(out.inputProof) };
 }
 
@@ -59,7 +66,11 @@ export async function decryptValues(user: Address, refs: Ref[]): Promise<Record<
   const live = refs.filter((r) => (isUnset(r.handle) ? ((result[r.handle] = 0n), false) : true));
   if (!live.length) return result;
   const sdk = await getSdk(user);
-  const clear = await sdk.decryption.decryptValues(live.map((r) => ({ encryptedValue: r.handle, contractAddress: r.contract })));
+  const clear = await withTimeout(
+    sdk.decryption.decryptValues(live.map((r) => ({ encryptedValue: r.handle, contractAddress: r.contract }))),
+    45_000,
+    "Showing your amounts took too long. If your wallet asked you to approve, do that and try again.",
+  );
   for (const r of live) {
     const v = (clear as Record<string, unknown>)[r.handle];
     result[r.handle] = typeof v === "bigint" ? v : BigInt(Number(v ?? 0));

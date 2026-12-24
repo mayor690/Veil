@@ -66,8 +66,8 @@ export function usePayroll() {
     try {
       const tx = await fn();
       if (tx) setLastTx(tx);
-      await refresh();
       invalidateTokens();
+      void refresh(); // update lists in the background so the result shows at once
       notify({ tone: "success", title: success, ...(tx ? { href: explorerTx(tx.hash), linkLabel: "View on BscScan" } : {}) });
       return true;
     } catch (e) {

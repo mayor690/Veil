@@ -3,6 +3,7 @@ import { ERROR_COPY, cusdcAbi, payrollAbi, usdcAbi } from "./abi";
 import { getWalletClient, publicClient } from "./clients";
 import { PAYROLL_ADDRESS, TOKENS } from "./config";
 import { setStage } from "./stage";
+import { withTimeout } from "./timeout";
 import { encryptUint64 as encrypt, getSdk } from "./zama";
 
 export type Tx = { hash: `0x${string}` };
@@ -37,13 +38,26 @@ async function encryptUint64(values: bigint[], contract: Address, user: Address)
   try { return await encrypt(values, contract, user); } finally { setStage(null); }
 }
 
+/** Long enough for a person to read and approve a wallet prompt, short enough that a stuck wallet is noticed. */
+const WALLET_MS = 120_000;
+const WALLET_MSG = "Your wallet didn’t respond. If a confirmation window is open, approve it, or close it and try again.";
+
+/** Wait for a transaction to be mined, polling quickly. A slow network ends with a clear message instead of an endless spinner. */
+async function waitReceipt(hash: `0x${string}`) {
+  return withTimeout(
+    publicClient.waitForTransactionReceipt({ hash, pollingInterval: 1_000, timeout: 110_000 }),
+    115_000,
+    "BNB Chain is slow right now. Your transaction may still go through. Check Activity in a minute.",
+  );
+}
+
 async function send(account: Address, request: { address: Address; abi: Abi; functionName: string; args?: readonly unknown[] }): Promise<Tx> {
   const wallet = getWalletClient(account);
   try {
     setStage("signing");
-    const hash = await wallet.writeContract({ ...request, account, chain: wallet.chain } as never);
+    const hash = await withTimeout(wallet.writeContract({ ...request, account, chain: wallet.chain } as never), WALLET_MS, WALLET_MSG);
     setStage("confirming");
-    const receipt = await publicClient.waitForTransactionReceipt({ hash });
+    const receipt = await waitReceipt(hash);
     if (receipt.status !== "success") throw new Error("The transaction failed onchain.");
     return { hash };
   } finally {
@@ -84,11 +98,11 @@ export async function unshield(account: Address, amount: bigint): Promise<Tx> {
 
   setStage("unwrapping");
   try {
-    const result = await wrapped.unshield(amount, {
+    const result = await withTimeout(wrapped.unshield(amount, {
       onUnwrapSubmitted: () => setStage("confirming"),
       onFinalizing: () => setStage("finalizing"),
       onFinalizeSubmitted: () => setStage("confirming"),
-    });
+    }), 300_000, "The withdrawal is taking longer than expected. It may still finish. Check your balance in a minute.");
     const hash = (result.txHash ?? result.hash) as `0x${string}` | undefined;
     if (!hash?.startsWith("0x")) throw new Error("The withdrawal finished without a confirmation. Refresh to see your balance.");
     return { hash };
@@ -215,12 +229,12 @@ export async function sendDirect(account: Address, to: Address, amount: bigint):
   const wallet = getWalletClient(account);
   try {
     setStage("signing");
-    const hash = await wallet.writeContract({
+    const hash = await withTimeout(wallet.writeContract({
       address: TOKENS.cusdc, abi: transferAbi, functionName: "confidentialTransfer",
       args: [to, enc.handles[0], enc.proof], account, chain: wallet.chain,
-    } as never);
+    } as never), WALLET_MS, WALLET_MSG);
     setStage("confirming");
-    const receipt = await publicClient.waitForTransactionReceipt({ hash });
+    const receipt = await waitReceipt(hash);
     if (receipt.status !== "success") throw new Error("The transaction failed onchain.");
     const log = parseEventLogs({ abi: transferAbi, eventName: "ConfidentialTransfer", logs: receipt.logs })
       .find((l) => l.args.from?.toLowerCase() === account.toLowerCase() && l.args.to?.toLowerCase() === to.toLowerCase());
