@@ -7,7 +7,7 @@ const heading = "text-2xl font-medium md:text-3xl";
 export function TrustStrip() {
   const items: [LucideIcon, string, string][] = [
     [EyeOff, "Only you see your balance", "Amounts are private by default, even on a public network."],
-    [KeyRound, "No account needed", "Use your own wallet, with no email. Veil never holds your money."],
+    [KeyRound, "Sign in your way", "Use Google or email, or bring your own wallet. Veil never holds your money."],
     [FileCheck2, "Share proof when you choose", "Show one payment to someone you trust. Nothing else."],
   ];
   return (
@@ -63,7 +63,7 @@ export function ClosingBand({ children }: { children: React.ReactNode }) {
       <div className="relative grid items-center gap-8 md:grid-cols-[1.3fr_1fr]">
         <div>
           <h2 className="max-w-lg text-balance text-3xl font-medium md:text-5xl">Spend with rules, not with worry.</h2>
-          <p className="mt-4 max-w-md text-sm leading-relaxed text-white/80">Try it in under a minute with sample data. No account, no email, test money only.</p>
+          <p className="mt-4 max-w-md text-sm leading-relaxed text-white/80">Try it in under a minute with sample data. Sign in when you are ready. Test money only.</p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">{children}</div>
         </div>
         <div className="relative hidden md:block">

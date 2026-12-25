@@ -27,7 +27,7 @@ When `NEXT_PUBLIC_PRIVY_APP_ID` is set, the sign-in sheet also offers "Continue 
 - Your balance and amounts are still private onchain. Nothing here changes what other people can see.
 - Embedded-wallet signing is silent (no extra confirmation window), because the app asks you first with its own buttons.
 
-Connecting your own wallet needs no account or email and is the default path.
+Connecting your own wallet keeps your identity out of it: nothing links it to an email or a Google account. That is the most private path. Google and email sign-in is the easier one.
 
 ## Roles
 
@@ -74,11 +74,11 @@ A normal contract reverts when a payment is too large. A revert is public, so it
 
 ## Connecting a wallet
 
-Veil asks for no account, email or login. Your own wallet signs everything, including decryption permits, so the only party who can decrypt is whoever controls that wallet.
+Veil has no accounts of its own. Whichever wallet you sign in with signs everything, including decryption permits, so the only party who can decrypt is whoever controls that wallet. With your own wallet that is only you. With Google or email, it is you, plus whoever can recover that Google or email account, plus the wallet provider (Privy).
 
 - **Browser wallets** talk to Veil directly. No third party is involved.
 - **WalletConnect** (phones) relays end-to-end encrypted messages between Veil and your wallet app. The relay can see connection metadata such as timing and IP address, but not your keys or what you sign.
-- **Social login and embedded wallets** are deliberately not supported. A provider holding the keys, or linking an email to a wallet, could also sign a decryption permit or tie your identity to your payroll address. That would weaken the model above, so it needs its own threat analysis before it is offered, and likely stays out of any mainnet release.
+- **Social login and embedded wallets** are optional (see above). A provider that holds or can recover the wallet can also sign a decryption permit, and it can tie an email or Google identity to your payroll activity. Use your own wallet if that matters to you.
 
 ## Honest limits
 

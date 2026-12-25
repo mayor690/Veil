@@ -42,7 +42,7 @@ export default function Landing() {
               <DemoButton className={secondary} />
             </div>
             <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted-foreground">
-              {["No account or email", "Your wallet, your money", "Test money only"].map((t) => (
+              {["Sign in with Google, email or a wallet", "Veil never holds your money", "Test money only"].map((t) => (
                 <li key={t} className="flex items-center gap-2"><span className="size-1.5 rounded-full bg-success" aria-hidden />{t}</li>
               ))}
             </ul>
