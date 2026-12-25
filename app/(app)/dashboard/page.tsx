@@ -46,7 +46,7 @@ function DemoDashboard() {
         </Link>
       )}
 
-      <p className="mb-4 min-h-9 px-1 text-[1.35rem] font-medium leading-9 tracking-tight">{hello}</p>
+      <p className="mb-3 min-h-8 px-1 text-sm font-normal leading-8 text-muted-foreground">{hello}</p>
       <section className="relative overflow-hidden rounded-[2rem] bg-gradient-to-b from-[var(--hero-from)] to-[var(--hero-to)] text-white shadow-[var(--shadow-pop)]">
         <div aria-hidden className="pointer-events-none absolute -right-10 -top-16 size-52 rounded-full bg-white/10 blur-3xl" />
         <div className="relative px-6 pb-6 pt-6 sm:px-8 sm:pt-8">

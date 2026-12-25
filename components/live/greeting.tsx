@@ -56,15 +56,15 @@ export function Greeting({ address }: { address: Address }) {
   const name = profile.name.trim();
   return (
     <>
-      <div className="mb-4 flex min-h-9 items-center gap-2.5 px-1">
+      <div className="mb-3 flex min-h-8 items-center gap-2 px-1">
         {text && (
-          <p className="min-w-0 truncate text-[1.35rem] font-medium leading-tight tracking-tight text-foreground">
+          <p className="min-w-0 truncate text-sm font-normal leading-tight text-muted-foreground">
             {text}{name ? <>, <span>{name}</span></> : ""}
           </p>
         )}
         <button type="button" onClick={() => setOpen(true)} aria-label={name ? "Change your name" : "Add your name"}
-          className="inline-flex size-8 shrink-0 items-center justify-center gap-1 rounded-full bg-muted text-muted-foreground transition hover:text-foreground active:scale-95 data-[wide=true]:w-auto data-[wide=true]:px-3 data-[wide=true]:text-xs" data-wide={!name}>
-          <Pencil className="size-3.5" />{name ? "" : <span className="text-xs font-medium">Add your name</span>}
+          className="inline-flex size-7 shrink-0 items-center justify-center gap-1 rounded-full bg-muted text-muted-foreground transition hover:text-foreground active:scale-95 data-[wide=true]:w-auto data-[wide=true]:px-3 data-[wide=true]:text-xs" data-wide={!name}>
+          <Pencil className="size-3" />{name ? "" : <span className="text-xs font-medium">Add your name</span>}
         </button>
       </div>
       {open && <NameSheet address={address} onClose={() => setOpen(false)} />}

@@ -15,11 +15,12 @@ import { Secret, money, usdMoney } from "./secret";
 import { readLastBalance } from "@/lib/veil/last-balance";
 import { useEffect } from "react";
 
-function Action({ icon: Icon, label, onClick, href }: { icon: typeof Plus; label: string; onClick?: () => void; href?: string }) {
+function Action({ icon: Icon, label, onClick, href, dot }: { icon: typeof Plus; label: string; onClick?: () => void; href?: string; /** A small dot, with words for screen readers, when there is something waiting here. */ dot?: string }) {
   const cls = "flex flex-1 flex-col items-center gap-2 text-xs font-medium text-white/90 transition active:scale-95";
   const circle = (
-    <span className="grid size-12 place-items-center rounded-full bg-white/18 ring-1 ring-white/20 transition group-hover:bg-white/28">
+    <span className="relative grid size-12 place-items-center rounded-full bg-white/18 ring-1 ring-white/20 transition group-hover:bg-white/28">
       <Icon className="size-5" strokeWidth={2.2} />
+      {dot && <><span aria-hidden className="absolute -right-0.5 -top-0.5 size-3 rounded-full bg-amber-300 ring-2 ring-[var(--hero-to)]" /><span className="sr-only">{dot}</span></>}
     </span>
   );
   return href ? (
@@ -109,7 +110,7 @@ export function PortfolioCard({
         </div>
 
         <div className="mt-7 flex items-start justify-between gap-2">
-          <Action icon={Plus} label={COPY.addMoney} onClick={onAddMoney} />
+          <Action icon={Plus} label={COPY.addMoney} onClick={onAddMoney} dot={publicBalance > 0n ? "You have public money you can move to your private balance" : undefined} />
           <Action icon={Send} label={COPY.send} href="/payouts" />
           <Action icon={ArrowDownToLine} label={COPY.withdraw} onClick={onWithdraw} />
         </div>

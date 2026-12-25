@@ -1,7 +1,7 @@
 "use client";
 import { isTestnet } from "@/lib/chains";
 import { useState } from "react";
-import { Check, ChevronRight, Loader2 } from "lucide-react";
+import { ArrowLeftRight, Check, ChevronRight, CreditCard, Loader2, Wallet } from "lucide-react";
 import { Receipt } from "@/components/ui/receipt";
 import { formatUnits, parseUnits, type Address } from "viem";
 import { usdMoney as money } from "@/components/live/secret";
@@ -53,9 +53,47 @@ function Progress({ items }: { items: { label: string; state: "todo" | "active" 
   );
 }
 
+type Source = "wallet" | "card" | "network";
+const SOURCES: { id: Source; label: string; icon: typeof Wallet; soon?: boolean }[] = [
+  { id: "wallet", label: "My wallet", icon: Wallet },
+  { id: "card", label: "Card or bank", icon: CreditCard, soon: true },
+  { id: "network", label: "Other network", icon: ArrowLeftRight, soon: true },
+];
+
+/** Where the money comes from. Only your own wallet works today. The others are labelled, never faked. */
+function SourceTabs({ value, onChange, disabled }: { value: Source; onChange: (s: Source) => void; disabled?: boolean }) {
+  return (
+    <div role="tablist" aria-label="Where is the money coming from?" className="mb-5 grid grid-cols-3 gap-2">
+      {SOURCES.map(({ id, label, icon: Icon, soon }) => (
+        <button key={id} role="tab" type="button" aria-selected={value === id} disabled={disabled} onClick={() => onChange(id)}
+          className={cn("relative flex min-h-[4.25rem] flex-col items-center justify-center gap-1.5 rounded-2xl border px-2 py-2.5 text-xs font-medium transition active:scale-[0.98] disabled:opacity-50",
+            value === id ? "border-primary bg-primary/10 text-foreground" : "border-border text-muted-foreground hover:border-border-strong hover:text-foreground")}>
+          <Icon className={cn("size-[18px]", value === id && "text-primary")} />
+          {label}
+          {soon && <span className="absolute right-1.5 top-1.5 rounded-full bg-muted px-1.5 py-px text-[9px] font-medium uppercase tracking-wide text-muted-foreground">Soon</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function SoonPanel({ source, onBack }: { source: Source; onBack: () => void }) {
+  const copy = source === "card"
+    ? { title: "Buy with a card or bank", body: "This will open a payment partner that checks your identity and sends USDC to your wallet, ready to move to private. It needs a partner that supports your country and network, so it isn’t switched on yet." }
+    : { title: "Bring money from another network", body: "This will move USDC from another network into your wallet in one step, then into your private balance. It isn’t switched on yet." };
+  return (
+    <div className="rounded-3xl bg-muted p-5">
+      <p className="font-medium">{copy.title}</p>
+      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{copy.body}</p>
+      <button type="button" className={button("secondary", "mt-4")} onClick={onBack}>Use my wallet instead</button>
+    </div>
+  );
+}
+
 /** One flow to put money into your private balance. Steps that are already done are skipped. */
 export function AddMoneySheet({ address, run, busy, onClose }: { address: Address; run: Run; busy: string; onClose: () => void }) {
   const [token, setToken] = useState<VeilToken>(DEFAULT_TOKEN);
+  const [source, setSource] = useState<Source>("wallet");
   const { state: t } = useTokenState(address, token);
   const stage = useStage();
   const [amount, setAmount] = useState("100");
@@ -99,9 +137,9 @@ export function AddMoneySheet({ address, run, busy, onClose }: { address: Addres
         added ? (
           <button type="button" className={button("primary", "w-full py-3")} onClick={onClose}>Done</button>
         ) : (
-          <button type="button" className={button("primary", "w-full py-3")} disabled={!!busy || !valid || !t || notEnough} onClick={submit}>
+          <button type="button" className={button("primary", "w-full py-3")} disabled={!!busy || !valid || !t || notEnough || source !== "wallet"} onClick={submit}>
             {working && <Loader2 className="size-4 animate-spin" />}
-            {working ? stage?.label ?? "Working" : valid ? `Add ${money(units!)}` : COPY.addMoney}
+            {source !== "wallet" ? "Coming soon" : working ? stage?.label ?? "Working" : valid ? `Add ${money(units!)}` : COPY.addMoney}
           </button>
         )
       }
@@ -120,6 +158,9 @@ export function AddMoneySheet({ address, run, busy, onClose }: { address: Addres
           />
         </div>
       ) : (
+        <>
+          <SourceTabs value={source} onChange={setSource} disabled={!!busy} />
+          {source !== "wallet" ? <SoonPanel source={source} onBack={() => setSource("wallet")} /> : (
         <>
           <TokenPicker value={token} onChange={setToken} />
           {t && t.usdc > 0n && (
@@ -145,6 +186,8 @@ export function AddMoneySheet({ address, run, busy, onClose }: { address: Addres
           <p className="mt-5 text-xs text-muted-foreground">
             You may be asked to confirm each step. Only you can see your private balance.
           </p>
+        </>
+          )}
         </>
       )}
     </Sheet>
