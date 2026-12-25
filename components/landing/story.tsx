@@ -9,7 +9,7 @@ export function TrustStrip() {
   const items: [LucideIcon, string, string][] = [
     [EyeOff, "Only you see your balance", "Amounts are private by default, even on a public network."],
     privyEnabled
-      ? [KeyRound, "Sign in your way", "Use Google or email, or bring your own wallet. Veil never holds your money."]
+      ? [KeyRound, "Sign in your way", "Use a wallet, or sign in with email/Google. Veil never holds your money."]
       : [KeyRound, "Your wallet, your keys", "Sign in with a wallet you already own. Veil never holds your money."],
     [FileCheck2, "Share proof when you choose", "Show one payment to someone you trust. Nothing else."],
   ];

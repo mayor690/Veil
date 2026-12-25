@@ -80,28 +80,8 @@ export function ConnectSheet() {
         <Mark className="size-14 shadow-[0_12px_30px_-12px_color-mix(in_oklab,var(--color-primary)_60%,transparent)]" />
       </div>
 
-      {privyEnabled && (
-        <div>
-          <button type="button" disabled={!!pending} onClick={() => { closeConnect(); requestPrivyLogin(); }}
-            className={button("primary", "min-h-14 w-full rounded-2xl text-base")}>
-            <Mail className="size-5" />Continue with Google or email
-          </button>
-          <p className="mt-2.5 text-center text-xs leading-relaxed text-muted-foreground">
-            The easiest start. Your email or Google account is linked to this wallet.
-          </p>
-        </div>
-      )}
-
-      {privyEnabled && hasWalletRows && (
-        <div className="my-6 flex items-center gap-3" role="separator" aria-label="or">
-          <span className="h-px flex-1 bg-border" />
-          <span className="text-xs text-muted-foreground">or use your own wallet</span>
-          <span className="h-px flex-1 bg-border" />
-        </div>
-      )}
-
       {hasWalletRows && (
-        <ul className={cn("divide-y divide-border overflow-hidden rounded-3xl border border-border bg-card shadow-[var(--shadow-soft)]", !privyEnabled && "mt-1")}>
+        <ul className={cn("divide-y divide-border overflow-hidden rounded-3xl border border-border bg-card shadow-[var(--shadow-soft)]", "mt-1")}>
           {injected.map((w) => (
             <li key={w.id}>
               <ListRow title={w.name} note="Installed in this browser" busy={pending === w.id} disabled={!!pending} onClick={() => pick(w)}
@@ -118,6 +98,25 @@ export function ConnectSheet() {
             <li key={l.name}><ListRow href={l.url} title={`Open in ${l.name}`} note="Opens Veil inside the app" icon={<Smartphone className="size-5 text-primary" />} /></li>
           ))}
         </ul>
+      )}
+
+      {privyEnabled && (
+        <div className={hasWalletRows ? "mt-6" : ""}>
+          {hasWalletRows && (
+            <div className="mb-4 flex items-center gap-3" role="separator" aria-label="or">
+              <span className="h-px flex-1 bg-border" />
+              <span className="text-xs text-muted-foreground">or sign in with email or Google</span>
+              <span className="h-px flex-1 bg-border" />
+            </div>
+          )}
+          <button type="button" disabled={!!pending} onClick={() => { closeConnect(); requestPrivyLogin(); }}
+            className={button(hasWalletRows ? "secondary" : "primary", "min-h-14 w-full rounded-2xl text-base")}>
+            <Mail className="size-5" />Continue with Google or email
+          </button>
+          <p className="mt-2.5 text-center text-xs leading-relaxed text-muted-foreground">
+            Easier to start, but your email or Google account is linked to the wallet it creates.
+          </p>
+        </div>
       )}
 
       {none && !walletConnectEnabled && !privyEnabled && !mobile && (

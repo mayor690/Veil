@@ -38,10 +38,12 @@ export function PortfolioCard({
   address,
   onAddMoney,
   onWithdraw,
+  onSendOut,
 }: {
   address: Address;
   onAddMoney: () => void;
   onWithdraw: () => void;
+  onSendOut: () => void;
 }) {
   const { state: t, shielded } = useTokenState(address);
   const { currency, active } = useCurrency();
@@ -117,14 +119,13 @@ export function PortfolioCard({
         </div>
       </div>
       {t && publicBalance > 0n && (
-        <button
-          type="button"
-          onClick={onAddMoney}
-          className="relative flex w-full items-center justify-between gap-3 border-t border-white/15 bg-black/10 px-6 py-3.5 text-left text-xs text-white/85 transition hover:bg-black/15 sm:px-8"
-        >
+        <div className="relative flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-white/15 bg-black/10 px-6 py-3 text-xs text-white/85 sm:px-8">
           <span>{COPY.publicBalance}: <span className="font-medium tabular-nums text-white">{money(publicBalance)}</span></span>
-          <span className="font-medium text-white">{COPY.movePrivate}</span>
-        </button>
+          <span className="flex items-center gap-1.5">
+            <button type="button" onClick={onSendOut} className="min-h-9 rounded-full px-3 font-medium text-white transition hover:bg-white/12 active:scale-95">Send out</button>
+            <button type="button" onClick={onAddMoney} className="min-h-9 rounded-full bg-white/16 px-3.5 font-medium text-white transition hover:bg-white/24 active:scale-95">{COPY.movePrivate}</button>
+          </span>
+        </div>
       )}
       {currencyOpen && <CurrencySheet onClose={() => setCurrencyOpen(false)} />}
     </section>

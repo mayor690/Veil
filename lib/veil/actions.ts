@@ -5,6 +5,7 @@ import { PAYROLL_ADDRESS, TOKENS } from "./config";
 import { setStage } from "./stage";
 import { withTimeout } from "./timeout";
 import { deviceName, logSecurity } from "./security-log";
+import { isTestnet } from "@/lib/chains";
 import { isSelf, SELF_MESSAGE } from "@/lib/veil/self";
 import { DEFAULT_TOKEN, type VeilToken } from "./tokens";
 import { encryptUint64 as encrypt, getSdk } from "./zama";
@@ -76,6 +77,14 @@ async function send(account: Address, request: { address: Address; abi: Abi; fun
 }
 
 // ---------------------------------------------------------------- funding
+
+/** Send public USDC from your wallet to any address: an exchange deposit address, another wallet. Not private. */
+export async function sendPublic(account: Address, to: Address, amount: bigint, token: VeilToken = DEFAULT_TOKEN): Promise<Tx> {
+  if (!isAddress(to)) throw new Error("Enter a valid wallet address.");
+  if (amount <= 0n) throw new Error("Enter an amount above $0.");
+  if (isSelf(to, account)) throw new Error(SELF_MESSAGE);
+  return send(account, { address: token.underlying, abi: usdcAbi, functionName: "transfer", args: [to, amount] });
+}
 
 /** USDCMock has a public mint, so anyone can get test funds. */
 export const mintTestUsdc = (account: Address, amount: bigint, token: VeilToken = DEFAULT_TOKEN) =>
@@ -151,7 +160,7 @@ export async function addMoney(account: Address, amount: bigint, onStep?: (s: Ad
   if (amount <= 0n) throw new Error("Enter an amount above $0.");
   const balance = await publicClient.readContract({ address: token.underlying, abi: usdcAbi, functionName: "balanceOf", args: [account] });
   if (balance < amount) {
-    if (!token.mintable) throw new Error(`You need ${token.symbol} in your wallet first. Veil can only create test money for some tokens.`);
+    if (!token.mintable || !isTestnet) throw new Error(`You need ${token.symbol} in your wallet first. Add some to your wallet, then try again.`);
     onStep?.("mint");
     await mintTestUsdc(account, amount - balance, token);
   }

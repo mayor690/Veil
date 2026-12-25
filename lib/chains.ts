@@ -13,6 +13,8 @@ export type Network = {
   logsRpc?: string[];
   explorer: string;
   faucet: string;
+  /** Test networks have free test money. Real networks do not, and the app never offers test money there. */
+  testnet: boolean;
 };
 
 export const BNB_TESTNET: Network = {
@@ -25,8 +27,19 @@ export const BNB_TESTNET: Network = {
   logsRpc: ["https://bsc-testnet-rpc.publicnode.com"],
   explorer: "https://testnet.bscscan.com",
   faucet: "https://www.bnbchain.org/en/testnet-faucet",
+  testnet: true,
 };
 
+/**
+ * Every network this build knows about, by name. `NEXT_PUBLIC_NETWORK` picks one.
+ * A real-money network is deliberately NOT listed: add it here only after the contracts, addresses and chain settings
+ * have had an independent review and an audit.
+ */
+export const NETWORKS: Record<string, Network> = { "bnb-testnet": BNB_TESTNET };
+
 /** The network the app runs on right now. */
-export const ACTIVE_NETWORK = BNB_TESTNET;
+export const ACTIVE_NETWORK: Network = NETWORKS[process.env.NEXT_PUBLIC_NETWORK?.trim() ?? ""] ?? BNB_TESTNET;
+
+/** True while the app runs on a test network with free test money. */
+export const isTestnet = ACTIVE_NETWORK.testnet;
 

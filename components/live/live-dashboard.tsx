@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { AddMoneySheet, WithdrawSheet } from "@/components/payouts/fund-card";
+import { SendOutSheet } from "@/components/money/send-out-sheet";
 import { COPY } from "@/lib/copy";
 import { displayHandle, usePayees } from "@/lib/veil/book";
 import { cn } from "@/lib/utils";
@@ -101,7 +102,7 @@ function GetStarted({ hasMoney, hasSent, hasPayees, onAdd }: { hasMoney: boolean
 export function LiveDashboard() {
   const { address, snap, busy, run } = usePayroll();
   const { state: t, shielded } = useTokenState(address);
-  const [sheet, setSheet] = useState<"add" | "withdraw">();
+  const [sheet, setSheet] = useState<"add" | "withdraw" | "sendout" | "withdraw-other">();
   const [detail, setDetail] = useState<Detail>();
   const { nameOf, find, payees } = usePayees(address);
   const { held } = usePendingApprovals();
@@ -135,7 +136,7 @@ export function LiveDashboard() {
 
   return (
     <>
-      <PortfolioCard address={address} onAddMoney={() => setSheet("add")} onWithdraw={() => setSheet("withdraw")} />
+      <PortfolioCard address={address} onAddMoney={() => setSheet("add")} onWithdraw={() => setSheet("withdraw")} onSendOut={() => setSheet("sendout")} />
       <NeedsOk count={held.length} />
       {(!ready || payments.length + sends.length === 0 || payees.length === 0) && t && payments.length + sends.length < 3 && <GetStarted hasMoney={ready} hasSent={payments.length + sends.length > 0} hasPayees={payees.length > 0} onAdd={() => setSheet("add")} />}
 
@@ -168,7 +169,9 @@ export function LiveDashboard() {
 
       {detail && <TransactionSheet owner={address} detail={detail} policies={policies} onClose={() => setDetail(undefined)} />}
       {sheet === "add" && <AddMoneySheet address={address} run={run} busy={busy} onClose={() => setSheet(undefined)} />}
-      {sheet === "withdraw" && <WithdrawSheet address={address} run={run} busy={busy} onClose={() => setSheet(undefined)} />}
+      {sheet === "withdraw" && <WithdrawSheet address={address} run={run} busy={busy} onToOther={() => setSheet("withdraw-other")} onClose={() => setSheet(undefined)} />}
+      {sheet === "sendout" && <SendOutSheet address={address} run={run} busy={busy} onClose={() => setSheet(undefined)} />}
+      {sheet === "withdraw-other" && <SendOutSheet address={address} run={run} busy={busy} fromPrivate onClose={() => setSheet(undefined)} />}
     </>
   );
 }

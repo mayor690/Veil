@@ -1,6 +1,7 @@
 "use client";
+import { isTestnet } from "@/lib/chains";
 import { useState } from "react";
-import { Check, Loader2 } from "lucide-react";
+import { Check, ChevronRight, Loader2 } from "lucide-react";
 import { Receipt } from "@/components/ui/receipt";
 import { parseUnits, type Address } from "viem";
 import { usdMoney as money } from "@/components/live/secret";
@@ -63,7 +64,10 @@ export function AddMoneySheet({ address, run, busy, onClose }: { address: Addres
 
   const units = toUnits(amount, token.decimals);
   const valid = !!units && units > 0n;
-  const needsMint = !!t && valid && t.usdc < units;
+  const short = !!t && valid && t.usdc < units;
+  // Free test money only exists on a test network. Anywhere else the money has to come from your wallet.
+  const needsMint = short && isTestnet;
+  const notEnough = short && !isTestnet;
   const working = busy === "add";
 
   const steps = [
@@ -89,13 +93,13 @@ export function AddMoneySheet({ address, run, busy, onClose }: { address: Addres
   return (
     <Sheet
       title={COPY.addMoney}
-      subtitle={COPY.testnet}
+      subtitle={isTestnet ? COPY.testnet : "This is real money. Transactions can’t be undone."}
       onClose={onClose}
       footer={
         added ? (
           <button type="button" className={button("primary", "w-full py-3")} onClick={onClose}>Done</button>
         ) : (
-          <button type="button" className={button("primary", "w-full py-3")} disabled={!!busy || !valid || !t} onClick={submit}>
+          <button type="button" className={button("primary", "w-full py-3")} disabled={!!busy || !valid || !t || notEnough} onClick={submit}>
             {working && <Loader2 className="size-4 animate-spin" />}
             {working ? stage?.label ?? "Working" : valid ? `Add ${money(units!)}` : COPY.addMoney}
           </button>
@@ -122,7 +126,7 @@ export function AddMoneySheet({ address, run, busy, onClose }: { address: Addres
             value={amount}
             onChange={setAmount}
             chips={["100", "500", "1000"]}
-            hint={t ? `${money(t.usdc)} of public balance is used first. Anything extra is topped up with test money.` : undefined}
+            hint={t ? (isTestnet ? `${money(t.usdc)} of public balance is used first. Anything extra is topped up with test money.` : notEnough ? `Your wallet has ${money(t.usdc)}. Add more USDC to your wallet first, or enter a smaller amount.` : `Moves up to ${money(t.usdc)} from your wallet to your private balance.`) : undefined}
             disabled={!!busy}
             size="lg"
             autoFocus
@@ -138,7 +142,7 @@ export function AddMoneySheet({ address, run, busy, onClose }: { address: Addres
 }
 
 /** Move money from your private balance back to your public wallet balance. */
-export function WithdrawSheet({ address, run, busy, onClose }: { address: Address; run: Run; busy: string; onClose: () => void }) {
+export function WithdrawSheet({ address, run, busy, onToOther, onClose }: { address: Address; run: Run; busy: string; /** Opens the "withdraw to another wallet or exchange" flow. */ onToOther?: () => void; onClose: () => void }) {
   const [token, setToken] = useState<VeilToken>(DEFAULT_TOKEN);
   const { state: t } = useTokenState(address, token);
   const clear = useRevealed();
@@ -227,6 +231,12 @@ export function WithdrawSheet({ address, run, busy, onClose }: { address: Addres
           <p className="mt-5 text-xs text-muted-foreground">
             Your wallet may ask you to confirm twice. Your balance updates when it finishes.
           </p>
+          {onToOther && (
+            <button type="button" disabled={!!busy} onClick={onToOther} className="mt-4 flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl bg-muted px-4 text-left text-sm transition hover:bg-muted/70">
+              <span><span className="block font-medium">Cash out to another wallet or exchange</span><span className="block text-xs text-muted-foreground">Withdraw and send it on in one go</span></span>
+              <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+            </button>
+          )}
         </>
       )}
     </Sheet>

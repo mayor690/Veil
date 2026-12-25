@@ -22,7 +22,7 @@ export function ModeBanner() {
     return (
       <div className="mb-6 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-success/20 bg-success/[0.05] px-4 py-3 text-sm">
         <Badge tone="success"><Radio className="size-3" />Live</Badge>
-        <span className="text-muted-foreground">Private on {ACTIVE_NETWORK.short} Testnet.</span>
+        <span className="text-muted-foreground">Private on {ACTIVE_NETWORK.short}{ACTIVE_NETWORK.testnet ? " Testnet" : ""}.</span>
         <a href={explorerAddress(PAYROLL_ADDRESS)} target="_blank" rel="noopener noreferrer" className="ml-auto inline-flex items-center gap-1.5 font-mono text-xs text-ring hover:underline">
           {shortAddress(PAYROLL_ADDRESS)}<ExternalLink className="size-3" />
         </a>

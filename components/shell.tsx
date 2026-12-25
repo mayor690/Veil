@@ -11,6 +11,8 @@ import { Sheet } from "./ui/sheet";
 import { CommandPalette, openPalette } from "./command-palette";
 import { AssistantFab } from "./assistant/fab";
 import { AutoReveal } from "./auto-reveal";
+import { isTestnet } from "@/lib/chains";
+import { NetworkBanner } from "@/components/network-banner";
 import { BackupSync } from "@/components/backup-sync";
 import { NoticeWatcher } from "./notice-watcher";
 import { PwaPrompt } from "./pwa-prompt";
@@ -220,10 +222,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
             </nav>
             <div className="mt-auto space-y-3">
               <SideWallet />
-              <p className="px-1 text-[11px] leading-relaxed text-muted-foreground">{COPY.testnet} Sample data shows until you connect a wallet.</p>
+              <p className="px-1 text-[11px] leading-relaxed text-muted-foreground">{isTestnet ? COPY.testnet : "Real money. Transactions can’t be undone."} Sample data shows until you connect a wallet.</p>
             </div>
           </aside>
           <div className="min-w-0">
+            <NetworkBanner />
             <Header />
             <WalletNotice />
             <CurrencyKeyed>{children}</CurrencyKeyed>
