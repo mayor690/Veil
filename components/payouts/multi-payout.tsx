@@ -1,4 +1,5 @@
 "use client";
+import { isSelf } from "@/lib/veil/self";
 import { useMemo, useState } from "react";
 import { FileUp, Lock, Save, X } from "lucide-react";
 import { formatUnits, parseUnits, type Address } from "viem";
@@ -41,8 +42,8 @@ export function MultiPayout({ owner, policy, ready, onAddFunds, refresh }: {
   // Everyone on the rule, plus anyone added or imported here. New people join the rule when you send.
   const everyone = useMemo(() => {
     const seen = new Set<string>();
-    return [...policy.recipients, ...selected].filter((a) => (seen.has(a.toLowerCase()) ? false : (seen.add(a.toLowerCase()), true)));
-  }, [policy.recipients, selected]);
+    return [...policy.recipients, ...selected].filter((a) => !isSelf(a, owner) && (seen.has(a.toLowerCase()) ? false : (seen.add(a.toLowerCase()), true)));
+  }, [policy.recipients, selected, owner]);
 
   const lines = useMemo(() => {
     if (custom) return sel.map((to) => ({ to, amount: custom[to.toLowerCase()] ?? "" }));
@@ -59,7 +60,7 @@ export function MultiPayout({ owner, policy, ready, onAddFunds, refresh }: {
   const total = lines.reduce((n, l) => n + (Number(l.amount) || 0), 0);
   const usd = (n: number) => `$${n.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
 
-  const toggle = (a: Address) => setSelected((s) => (s.some((x) => x.toLowerCase() === a.toLowerCase()) ? s.filter((x) => x.toLowerCase() !== a.toLowerCase()) : [...s, a]));
+  const toggle = (a: Address) => isSelf(a, owner) ? undefined : setSelected((s) => (s.some((x) => x.toLowerCase() === a.toLowerCase()) ? s.filter((x) => x.toLowerCase() !== a.toLowerCase()) : [...s, a]));
   const editLine = (to: Address, v: string) => setCustom({ ...Object.fromEntries(lines.map((l) => [l.to.toLowerCase(), l.amount])), [to.toLowerCase()]: v });
   const adhoc: PayRun = { id: "adhoc", name: `Payment to ${lines.length} people`, cadence: "once", nextDue: toISODate(new Date()), policyId: policy.id, lines };
 

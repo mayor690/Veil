@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { LifeBuoy, CalendarClock, Copy, CornerDownLeft, Eye, LayoutGrid, Plus, Search, Send, Settings, ShieldCheck, Users, Activity, type LucideIcon } from "lucide-react";
 import { usePrivacy } from "@/components/privacy";
 import { notify } from "@/lib/toast";
+import { isSelf } from "@/lib/veil/self";
 import { APPLY_REQUEST, parseRequestInput, requestToQuery } from "@/lib/share";
 import { useWallet } from "@/lib/use-wallet";
 import { cn } from "@/lib/utils";
@@ -76,6 +77,7 @@ export function CommandPaletteImpl() {
     hint: pasted.to.slice(0, 6) + "…" + pasted.to.slice(-4),
     icon: Send,
     run: () => {
+      if (isSelf(pasted.to, w.address)) { notify({ tone: "error", title: "That’s your own address", body: "You can’t send money to yourself." }); return; }
       if (path === "/payouts") window.dispatchEvent(new CustomEvent(APPLY_REQUEST, { detail: pasted }));
       else router.push(`/payouts?${requestToQuery(pasted)}`);
     },

@@ -24,6 +24,7 @@ import { cn } from "@/lib/utils";
 import Link from "next/link";
 import { MultiPayout } from "./multi-payout";
 import { APPLY_REQUEST, readRequest, type PayRequest } from "@/lib/share";
+import { isSelf, SELF_MESSAGE, SELF_REQUEST_MESSAGE } from "@/lib/veil/self";
 import { PasteRequest } from "@/components/payouts/paste-request";
 import { RecipientPicker } from "./recipient-picker";
 
@@ -114,6 +115,7 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
   const [phase, setPhase] = useState("");
   const [request, setRequest] = useState<PayRequest>();
   const [pasteOpen, setPasteOpen] = useState(false);
+  const [requestError, setRequestError] = useState("");
   const requestApplied = useRef(false);
   const { nameOf, find } = usePayees(address);
 
@@ -125,7 +127,7 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
     const wantedPolicy = Number(params.get("policy"));
     const wantedTo = (params.get("to") ?? "").toLowerCase();
     if (wantedPolicy) setPolicyId(wantedPolicy);
-    if (wantedTo) {
+    if (wantedTo && !isSelf(wantedTo, address)) {
       const hit = policies.find((p) => p.active && p.recipients.some((r) => r.toLowerCase() === wantedTo));
       if (hit) {
         setPolicyId(hit.id);
@@ -138,6 +140,7 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
   useEffect(() => {
     const r = readRequest(window.location.search);
     if (!r) return;
+    if (isSelf(r.to, address)) { setRequestError(SELF_REQUEST_MESSAGE); return; }
     setRequest(r);
     if (r.amount) setAmount(r.amount);
     if (!requestApplied.current) { requestApplied.current = true; setRecipient(r.to); }
@@ -145,6 +148,8 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
 
   // A request pasted into the Send screen, or sent here from the search box while Send is already open.
   const applyRequest = (r: PayRequest) => {
+    if (isSelf(r.to, address)) { setRequestError(SELF_REQUEST_MESSAGE); setPasteOpen(false); return; }
+    setRequestError("");
     setRequest(r);
     setRecipient(r.to);
     setAmount(r.amount ?? "");
@@ -177,12 +182,13 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
   }, [directs, payments, address]);
 
   const policy = usable.find((p) => p.id === policyId) ?? usable[0];
-  const to = recipient as Address | "";
+  const to = (isSelf(recipient, address) ? "" : recipient) as Address | "";
   const onRule = !!policy && !!to && policy.recipients.some((r) => r.toLowerCase() === to.toLowerCase());
 
   let units: bigint | undefined;
   try { units = amount ? parseUnits(amount, token.decimals) : undefined; } catch { units = undefined; }
-  const valid = !!to && !!units && units > 0n && units <= MAX_AMOUNT;
+  const selfPick = isSelf(to, address);
+  const valid = !!to && !selfPick && !!units && units > 0n && units <= MAX_AMOUNT;
 
   const shielded = !!t && !!t.cusdcHandle && !/^0x0+$/.test(t.cusdcHandle);
   const balance = t ? clear[t.cusdcHandle] : undefined;
@@ -267,10 +273,16 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
         )
       ) : (
       <form onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+        {requestError && (
+          <div role="alert" className="mb-5 flex items-start justify-between gap-3 rounded-2xl bg-warning/10 p-4 text-sm text-warning">
+            <span>{requestError}</span>
+            <button type="button" aria-label="Dismiss" className="-mr-1 -mt-1 grid size-8 shrink-0 place-items-center rounded-full hover:bg-warning/10" onClick={() => setRequestError("")}><X className="size-4" /></button>
+          </div>
+        )}
         {!request && (
           <div className="mb-5">
             {pasteOpen ? (
-              <PasteRequest autoFocus onApply={applyRequest} />
+              <PasteRequest autoFocus self={address} onApply={applyRequest} />
             ) : (
               <button type="button" onClick={() => setPasteOpen(true)} className="flex min-h-11 w-full items-center gap-3 rounded-2xl bg-muted px-4 text-left text-sm text-muted-foreground transition hover:text-foreground">
                 <ClipboardPaste className="size-4 shrink-0 text-primary" />Got a payment request? Paste the link
@@ -307,7 +319,7 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
               })}
             </div>
           )}
-          <RecipientPicker owner={address} allowed={useRule ? policy?.recipients ?? [] : []} value={to} onChange={(a) => setRecipient(a)} />
+          <RecipientPicker owner={address} allowed={useRule ? policy?.recipients ?? [] : []} value={selfPick ? "" : to} onChange={(a) => setRecipient(a)} />
         </fieldset>
 
         <div className="mt-7">

@@ -1,4 +1,5 @@
 "use client";
+import { isSelf } from "@/lib/veil/self";
 import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Bot, Check, CircleDashed, ExternalLink, Loader2, Wallet, X } from "lucide-react";
 import { parseUnits, type Address } from "viem";
@@ -47,8 +48,9 @@ export function RunExecutor({ owner, run, policies, refresh, onClose, onComplete
       if (!policy.active) out.push(`“${policy.label}” is paused. Resume it in Spending rules.`);
     }
     if (token && !shielded) out.push("Your private balance is empty. Open Home, then Add money.");
+    if (run.lines.some((l) => isSelf(l.to, owner))) out.push("This schedule pays your own wallet. Remove yourself from it first.");
     return out;
-  }, [policy, run.lines, token, shielded, nameOf]);
+  }, [policy, run.lines, token, shielded, nameOf, owner]);
 
   // People not yet on the spending rule are added to it first, with your wallet, before anything is sent.
   const missing = useMemo(

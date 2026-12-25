@@ -1,4 +1,5 @@
 "use client";
+import { isSelf, SELF_MESSAGE } from "@/lib/veil/self";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Check, Search } from "lucide-react";
@@ -33,7 +34,7 @@ export function RecipientPicker({
     const bookAddrs = new Set(fromBook.map((p) => p.address.toLowerCase()));
     const extras: Payee[] = [];
     for (const a of allowed) {
-      if (bookAddrs.has(a.toLowerCase())) continue;
+      if (bookAddrs.has(a.toLowerCase()) || isSelf(a, owner)) continue;
       const p = find(a);
       if (p) extras.push(p);
       else extras.push({ id: a, name: "", address: a, role: "Other" });
@@ -42,12 +43,13 @@ export function RecipientPicker({
     const filteredExtras = qq
       ? extras.filter((p) => `${p.name} ${p.handle ?? ""} ${p.address}`.toLowerCase().includes(qq))
       : extras;
-    const merged = [...fromBook];
+    const merged = fromBook.filter((p) => !isSelf(p.address, owner));
     for (const e of filteredExtras) if (!merged.some((m) => m.address.toLowerCase() === e.address.toLowerCase())) merged.push(e);
     return merged.slice(0, 12);
-  }, [q, search, allowed, find]);
+  }, [q, search, allowed, find, owner]);
 
   const pick = (address: Address) => {
+    if (isSelf(address, owner)) { onChange(""); setQ(""); setOpen(false); setHint(SELF_MESSAGE); return; }
     onChange(address);
     setQ("");
     setHint("");
@@ -143,7 +145,7 @@ export function RecipientPicker({
 
       {allowed.length > 0 && !open && (
         <div className="flex flex-wrap gap-2">
-          {allowed.slice(0, 6).map((r) => {
+          {allowed.filter((a) => !isSelf(a, owner)).slice(0, 6).map((r) => {
             const p = find(r);
             const on = selected?.toLowerCase() === r.toLowerCase();
             return (

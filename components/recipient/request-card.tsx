@@ -51,12 +51,12 @@ function CreateRequest({ address, onClose }: { address: Address; onClose: () => 
 }
 
 /** Paste a request you were sent, and carry straight on to paying it. */
-function PayRequest({ onClose }: { onClose: () => void }) {
+function PayRequest({ me, onClose }: { me: Address; onClose: () => void }) {
   const router = useRouter();
   return (
     <Sheet title="Pay a request" subtitle="Paste the link you were sent. Veil fills in the rest." onClose={onClose}>
       <div className="space-y-3 pb-2">
-        <PasteRequest autoFocus onApply={(r) => { onClose(); router.push(`/payouts?${requestToQuery(r)}`); }} />
+        <PasteRequest autoFocus self={me} onApply={(r) => { onClose(); router.push(`/payouts?${requestToQuery(r)}`); }} />
         <p className="text-xs leading-relaxed text-muted-foreground">You can also paste a wallet address. You will review everything on the Send screen before anything is sent.</p>
       </div>
     </Sheet>
@@ -73,7 +73,7 @@ export function RequestCard({ address }: { address: Address }) {
         <Tile icon={ClipboardPaste} title="Pay a request" note="Paste a link you were sent" onClick={() => setOpen("pay")} />
       </div>
       {open === "create" && <CreateRequest address={address} onClose={() => setOpen(undefined)} />}
-      {open === "pay" && <PayRequest onClose={() => setOpen(undefined)} />}
+      {open === "pay" && <PayRequest me={address} onClose={() => setOpen(undefined)} />}
     </>
   );
 }

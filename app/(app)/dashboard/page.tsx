@@ -13,6 +13,7 @@ import { COPY } from "@/lib/copy";
 import { treasury } from "@/lib/mock-data";
 import { useStore } from "@/lib/store";
 import { usd } from "@/lib/utils";
+import { useGreeting } from "@/components/live/greeting";
 import { LiveDashboard } from "@/components/live/live-dashboard";
 import { useLive } from "@/lib/veil/use-live";
 
@@ -27,6 +28,7 @@ function DemoAction({ icon: Icon, label }: { icon: typeof Plus; label: string })
 
 function DemoDashboard() {
   const [state] = useStore();
+  const hello = useGreeting();
   useEffect(() => { document.title = "Home · Veil"; }, []);
   const payments = resolve(events, state?.decisions).filter((e) => e.kind === "payment");
   const pending = payments.filter((e) => e.pending).length;
@@ -47,6 +49,7 @@ function DemoDashboard() {
       <section className="relative overflow-hidden rounded-[2rem] bg-gradient-to-b from-[var(--hero-from)] to-[var(--hero-to)] text-white shadow-[var(--shadow-pop)]">
         <div aria-hidden className="pointer-events-none absolute -right-10 -top-16 size-52 rounded-full bg-white/10 blur-3xl" />
         <div className="relative px-6 pb-6 pt-6 sm:px-8 sm:pt-8">
+          <p className="mb-4 min-h-7 text-[15px] font-medium leading-7 text-white">{hello}</p>
           <div className="flex items-center justify-between gap-3">
             <p className="text-sm text-white/75">{COPY.privateBalance}</p>
             <span className="rounded-full bg-white/18 px-2.5 py-1 text-xs">Sample data</span>

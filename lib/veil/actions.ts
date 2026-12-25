@@ -5,6 +5,7 @@ import { PAYROLL_ADDRESS, TOKENS } from "./config";
 import { setStage } from "./stage";
 import { withTimeout } from "./timeout";
 import { deviceName, logSecurity } from "./security-log";
+import { isSelf, SELF_MESSAGE } from "@/lib/veil/self";
 import { DEFAULT_TOKEN, type VeilToken } from "./tokens";
 import { encryptUint64 as encrypt, getSdk } from "./zama";
 
@@ -219,6 +220,7 @@ export const setPaused = (account: Address, value: boolean) =>
 
 /** Encrypt the amount in the browser, then submit it. Only the ciphertext goes onchain. */
 export async function pay(account: Address, owner: Address, policyId: number, recipient: Address, amount: bigint): Promise<Tx> {
+  if (isSelf(recipient, owner) || isSelf(recipient, account)) throw new Error(SELF_MESSAGE);
   const enc = await encryptUint64([amount], payroll(), account);
   return send(account, {
     address: payroll(), abi: payrollAbi, functionName: "pay",
@@ -263,6 +265,7 @@ export type DirectResult = Tx & { handle?: `0x${string}` };
  */
 export async function sendDirect(account: Address, to: Address, amount: bigint, token: VeilToken = DEFAULT_TOKEN): Promise<DirectResult> {
   if (!isAddress(to)) throw new Error("Enter a valid wallet address.");
+  if (isSelf(to, account)) throw new Error(SELF_MESSAGE);
   const enc = await encryptUint64([amount], token.confidential, account);
   const wallet = getWalletClient(account);
   try {

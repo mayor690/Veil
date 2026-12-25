@@ -66,13 +66,15 @@ function PayConfirm({ intent, ctx, sent, onSent, onDismiss }: { intent: Extract<
   try { units = intent.amount ? parseUnits(intent.amount, TOKENS.decimals) : undefined; } catch { units = undefined; }
   const amountOk = !!units && units > 0n && units <= MAX_AMOUNT;
   const before = r ? (ctx.snap?.payments ?? []).filter((p) => p.recipient.toLowerCase() === r.address.toLowerCase()) : [];
+  const self = !!r && r.address.toLowerCase() === ctx.owner.toLowerCase();
   const checks = [
     { ok: !!policy?.active, text: policy ? `Spending rule “${policy.label}” is ${policy.active ? "active" : "paused"}` : "A spending rule covers this payee" },
     { ok: ctx.shielded, text: ctx.shielded ? "Private balance has money" : "Your private balance is empty. Add money first." },
     { ok: !ctx.snap?.paused, text: ctx.snap?.paused ? "All payments are paused" : "Payments are running" },
     { ok: amountOk, text: amountOk ? "Amount is valid" : "Enter an amount above $0" },
+    { ok: !self, text: self ? "That is your own wallet. You can’t send money to yourself." : "Paying someone else" },
   ];
-  const blocked = !!intent.error || !r || !policy;
+  const blocked = !!intent.error || !r || !policy || self;
   const ready = !blocked && checks.every((c) => c.ok);
   const qs = r ? new URLSearchParams({ to: r.address, amount: intent.amount, ...(policy ? { policy: String(policy.id) } : {}) }).toString() : "";
 

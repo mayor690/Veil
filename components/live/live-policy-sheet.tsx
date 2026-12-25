@@ -47,6 +47,7 @@ function RecipientsInput({ value, onChange, me }: { value: string[]; onChange: (
     const rejected: string[] = [];
     for (const t of tokens) {
       if (!isAddress(t)) rejected.push(t);
+      else if (me && t.toLowerCase() === me.toLowerCase()) rejected.push(t);
       else if (!next.some((x) => x.toLowerCase() === t.toLowerCase())) next.push(t);
     }
     onChange(next.slice(0, 50));
@@ -81,9 +82,6 @@ function RecipientsInput({ value, onChange, me }: { value: string[]; onChange: (
           </li>
         ))}
       </ul>
-      {me && !value.some((a) => a.toLowerCase() === me.toLowerCase()) && (
-        <button type="button" onClick={() => take(me)} className="mt-3 text-xs text-ring hover:underline">Add my wallet for testing</button>
-      )}
       {importing && me && <CsvImport owner={me} people onClose={() => setImporting(false)} onAdd={(rows) => take(rows.map((r) => r.to).join(" "))} />}
     </div>
   );

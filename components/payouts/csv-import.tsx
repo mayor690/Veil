@@ -1,4 +1,5 @@
 "use client";
+import { isSelf, SELF_MESSAGE } from "@/lib/veil/self";
 import { useMemo, useState } from "react";
 import { AlertTriangle, Check, FileUp } from "lucide-react";
 import type { Address } from "viem";
@@ -18,7 +19,7 @@ export function CsvImport({ owner, allowed, people, onAdd, onClose }: {
   const { resolve, nameOf, find } = usePayees(owner);
   const [text, setText] = useState("");
   const allowedSet = useMemo(() => new Set((allowed ?? []).map((a) => a.toLowerCase())), [allowed]);
-  const rows = useMemo(() => parsePayoutText(text, resolve, { amount: !people }), [text, resolve, people]);
+  const rows = useMemo(() => parsePayoutText(text, resolve, { amount: !people }).map((r) => (isSelf(r.to, owner) ? { ...r, error: SELF_MESSAGE } : r)), [text, resolve, people, owner]);
   const isNew = (to?: Address) => !!to && !!allowed && !allowedSet.has(to.toLowerCase());
   const good = rows.filter((r) => !r.error && r.to && (people || r.amount));
 

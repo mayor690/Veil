@@ -214,6 +214,7 @@ export async function runAgentPayroll(opts: RunOptions = {}): Promise<RunResult>
   await Promise.all(config.lines.map(async (line, idx) => {
     if (!isAddress(line.recipient)) { results[idx] = { recipient: line.recipient as Address, amount: line.amount, status: "failed", error: "Invalid recipient" }; return; }
     const recipient = line.recipient as Address;
+    if (recipient.toLowerCase() === owner.toLowerCase()) { results[idx] = { recipient, amount: line.amount, status: "failed", error: "You can’t pay your own wallet" }; return; }
     let amount: bigint;
     try {
       amount = parseUnits(line.amount, TOKENS.decimals);

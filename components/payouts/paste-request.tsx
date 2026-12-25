@@ -3,9 +3,10 @@ import { useRef, useState } from "react";
 import { ClipboardPaste, X } from "lucide-react";
 import { button } from "@/components/ui/button";
 import { parseRequestInput, type PayRequest } from "@/lib/share";
+import { isSelf, SELF_REQUEST_MESSAGE } from "@/lib/veil/self";
 
 /** Paste a payment request link (or a wallet address). It checks the text and hands back what it found. */
-export function PasteRequest({ onApply, autoFocus }: { onApply: (r: PayRequest) => void; autoFocus?: boolean }) {
+export function PasteRequest({ onApply, autoFocus, self }: { onApply: (r: PayRequest) => void; autoFocus?: boolean; /** Your own address: a request to pay yourself is refused. */ self?: string }) {
   const [text, setText] = useState("");
   const [error, setError] = useState("");
   const input = useRef<HTMLInputElement>(null);
@@ -13,6 +14,7 @@ export function PasteRequest({ onApply, autoFocus }: { onApply: (r: PayRequest) 
   function read(value: string) {
     setText(value);
     const r = parseRequestInput(value);
+    if (r && isSelf(r.to, self)) { setText(""); setError(SELF_REQUEST_MESSAGE); return; }
     if (r) { setError(""); setText(""); onApply(r); return; }
     setError(value.trim().length > 6 ? "That doesn’t look like a Veil payment request or a wallet address." : "");
   }
