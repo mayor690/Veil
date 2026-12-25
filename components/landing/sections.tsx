@@ -73,7 +73,7 @@ export function Roadmap() {
     <section id="roadmap" className="scroll-mt-24 border-t border-border py-16 md:py-24">
       <p className="text-xs uppercase tracking-[0.1em] text-primary">Status</p>
       <h2 className={`mt-3 max-w-xl ${heading}`}>What works today, and what doesn’t.</h2>
-      <p className="mt-3 max-w-xl text-sm text-muted-foreground">Veil runs on BNB Chain Testnet with test tokens only. Until you connect a wallet and deploy the contract, the app shows labelled sample data.</p>
+      <p className="mt-3 max-w-xl text-sm text-muted-foreground">Veil runs on BNB Chain Testnet with test tokens only. Until you sign in, the app shows labelled sample data.</p>
       <div className="mt-10 grid gap-4 md:grid-cols-2">
         <Card className="p-6"><div className="flex items-center justify-between"><h3 className="font-medium">Working today</h3><Badge tone="success">Testnet</Badge></div><List items={now} done /></Card>
         <Card className="p-6"><div className="flex items-center justify-between"><h3 className="font-medium">Up next</h3><Badge>Planned</Badge></div><List items={next} /></Card>

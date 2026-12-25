@@ -1,3 +1,4 @@
+import { privyEnabled } from "@/lib/privy-flag";
 import { ModeBanner } from "@/components/landing/mode-banner-lazy";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
@@ -42,7 +43,7 @@ export default function Landing() {
               <DemoButton className={secondary} />
             </div>
             <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted-foreground">
-              {["Sign in with Google, email or a wallet", "Veil never holds your money", "Test money only"].map((t) => (
+              {[privyEnabled ? "Sign in with Google, email or a wallet" : "Sign in with your own wallet", "Veil never holds your money", "Test money only"].map((t) => (
                 <li key={t} className="flex items-center gap-2"><span className="size-1.5 rounded-full bg-success" aria-hidden />{t}</li>
               ))}
             </ul>
