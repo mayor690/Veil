@@ -62,6 +62,7 @@ export function TransactionSheet({ owner, detail, policies, onClose }: { owner: 
           tone={failed || status.label === COPY.waiting ? "warning" : "success"}
           amount={amountText}
           amountUsd={usdValue}
+          secondary="usd"
           status={status}
           person={{ name: find(to)?.name, address: to, label: name }}
           rows={[

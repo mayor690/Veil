@@ -7,52 +7,61 @@ import { Sheet } from "@/components/ui/sheet";
 import { registerWorker } from "@/lib/browser-notify";
 
 type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> };
+type Kind = "native" | "ios" | "manual";
+
 const SNOOZE = "veil:install-snooze";
-const DAYS = 14;
+const INSTALLED = "veil:installed";
+const DAYS = 7;
 
 const standalone = () =>
   window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
-const snoozed = () => { try { return Date.now() < Number(localStorage.getItem(SNOOZE) ?? 0); } catch { return false; } };
-const snooze = () => { try { localStorage.setItem(SNOOZE, String(Date.now() + DAYS * 86_400_000)); } catch { /* storage blocked */ } };
+const read = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
+const write = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* storage blocked */ } };
+const snoozed = () => Date.now() < Number(read(SNOOZE) ?? 0);
+const snooze = () => write(SNOOZE, String(Date.now() + DAYS * 86_400_000));
+const markInstalled = () => write(INSTALLED, "1");
 
 /**
  * A calm card above the tab bar on Home, on phones only, offering to add Veil to the Home Screen.
- * Android and Chrome use the real install prompt. iPhone gets the two steps in Safari.
+ * It shows by itself a few seconds after Home opens until the app is installed. After that it never shows again.
+ * Android and Chrome use the real install prompt. iPhone and other browsers get the steps.
  */
 export function PwaPrompt() {
   const path = usePathname();
   const [event, setEvent] = useState<InstallEvent | null>(null);
-  const [ios, setIos] = useState(false);
+  const [kind, setKind] = useState<Kind>();
   const [show, setShow] = useState(false);
   const [help, setHelp] = useState(false);
 
   useEffect(() => {
     void registerWorker();
+    // Opened from the Home Screen: it's installed. Remember that, so the browser tab stops asking too.
+    if (standalone()) markInstalled();
     const ua = navigator.userAgent;
-    const isIos = /iPhone|iPad|iPod/.test(ua);
-    const safari = /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua);
-    setIos(isIos && safari);
-    const onPrompt = (e: Event) => { e.preventDefault(); setEvent(e as InstallEvent); };
-    const onInstalled = () => { setShow(false); setEvent(null); };
+    if (/iPhone|iPad|iPod/.test(ua)) setKind("ios");
+    else if (/Android/.test(ua)) setKind("manual"); // upgraded to "native" if the browser offers a real prompt
+    const onPrompt = (e: Event) => { e.preventDefault(); setEvent(e as InstallEvent); setKind("native"); };
+    const onInstalled = () => { markInstalled(); setShow(false); setEvent(null); };
     window.addEventListener("beforeinstallprompt", onPrompt);
     window.addEventListener("appinstalled", onInstalled);
     return () => { window.removeEventListener("beforeinstallprompt", onPrompt); window.removeEventListener("appinstalled", onInstalled); };
   }, []);
 
-  // Show it a few seconds after landing on Home, never inside the installed app, and never twice in two weeks.
+  // Show a few seconds after landing on Home. Never inside the installed app, never once installed, and not again for a week after "Not now".
   useEffect(() => {
-    if (path !== "/dashboard" || standalone() || snoozed() || !(event || ios)) { setShow(false); return; }
-    const t = window.setTimeout(() => setShow(true), 6000);
+    if (path !== "/dashboard" || !kind || standalone() || read(INSTALLED) || snoozed()) { setShow(false); return; }
+    // A real install prompt can arrive a moment late, so wait a little longer before falling back to the steps.
+    const t = window.setTimeout(() => setShow(true), 5000);
     return () => window.clearTimeout(t);
-  }, [path, event, ios]);
+  }, [path, kind]);
 
-  if (!show) return null;
+  if (!show || !kind) return null;
 
   async function add() {
     if (event) {
       await event.prompt();
       const choice = await event.userChoice.catch(() => undefined);
-      if (choice?.outcome === "dismissed") snooze();
+      if (choice?.outcome === "accepted") markInstalled(); else snooze();
       setEvent(null);
       setShow(false);
     } else setHelp(true);
@@ -72,15 +81,24 @@ export function PwaPrompt() {
         </div>
         <div className="mt-3.5 grid grid-cols-2 gap-2">
           <button type="button" onClick={dismiss} className="min-h-11 rounded-2xl text-sm text-muted-foreground transition hover:bg-muted">Not now</button>
-          <button type="button" onClick={add} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-primary text-sm font-medium text-primary-foreground shadow-[0_8px_20px_-10px_color-mix(in_oklab,var(--color-primary)_70%,transparent)] transition active:scale-[0.98]"><Plus className="size-4" />Add</button>
+          <button type="button" onClick={add} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-primary text-sm font-medium text-primary-foreground shadow-[0_8px_20px_-10px_color-mix(in_oklab,var(--color-primary)_70%,transparent)] transition active:scale-[0.98]"><Plus className="size-4" />{event ? "Add" : "Show me how"}</button>
         </div>
       </div>
 
       {help && (
-        <Sheet title="Add to Home Screen" subtitle="Two taps in Safari." onClose={() => { setHelp(false); snooze(); setShow(false); }}>
+        <Sheet title="Add to Home Screen" subtitle={kind === "ios" ? "Two taps." : "Two taps in your browser menu."} onClose={() => { setHelp(false); snooze(); setShow(false); }}>
           <ol className="space-y-3 pt-2">
-            <li className="flex items-center gap-3.5 rounded-2xl bg-muted p-4 text-sm"><span className="grid size-10 shrink-0 place-items-center rounded-full bg-card text-primary"><Share className="size-[18px]" /></span>Tap the <b className="font-medium">Share</b> button at the bottom of Safari.</li>
-            <li className="flex items-center gap-3.5 rounded-2xl bg-muted p-4 text-sm"><span className="grid size-10 shrink-0 place-items-center rounded-full bg-card text-primary"><SquarePlus className="size-[18px]" /></span>Choose <b className="font-medium">Add to Home Screen</b>, then <b className="font-medium">Add</b>.</li>
+            {kind === "ios" ? (
+              <>
+                <li className="flex items-center gap-3.5 rounded-2xl bg-muted p-4 text-sm"><span className="grid size-10 shrink-0 place-items-center rounded-full bg-card text-primary"><Share className="size-[18px]" /></span>Tap the <b className="font-medium">Share</b> button in your browser.</li>
+                <li className="flex items-center gap-3.5 rounded-2xl bg-muted p-4 text-sm"><span className="grid size-10 shrink-0 place-items-center rounded-full bg-card text-primary"><SquarePlus className="size-[18px]" /></span>Choose <b className="font-medium">Add to Home Screen</b>, then <b className="font-medium">Add</b>.</li>
+              </>
+            ) : (
+              <>
+                <li className="flex items-center gap-3.5 rounded-2xl bg-muted p-4 text-sm"><span className="grid size-10 shrink-0 place-items-center rounded-full bg-card text-primary text-base font-semibold">⋮</span>Open your browser menu (the three dots).</li>
+                <li className="flex items-center gap-3.5 rounded-2xl bg-muted p-4 text-sm"><span className="grid size-10 shrink-0 place-items-center rounded-full bg-card text-primary"><SquarePlus className="size-[18px]" /></span>Choose <b className="font-medium">Install app</b> or <b className="font-medium">Add to Home screen</b>.</li>
+              </>
+            )}
           </ol>
         </Sheet>
       )}
