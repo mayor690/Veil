@@ -30,5 +30,3 @@ export const BNB_TESTNET: Network = {
 /** The network the app runs on right now. */
 export const ACTIVE_NETWORK = BNB_TESTNET;
 
-/** Networks on the roadmap. Shown as "Planned", never as selectable. */
-export const PLANNED_NETWORKS = ["Arc", "Stellar"] as const;

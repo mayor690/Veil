@@ -1,7 +1,7 @@
 import { CheckCircle2, Circle, EyeOff, FileCheck2, ScrollText, ShieldCheck, Sparkles, Wallet } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { ACTIVE_NETWORK, PLANNED_NETWORKS } from "@/lib/chains";
+import { ACTIVE_NETWORK } from "@/lib/chains";
 
 const heading = "text-2xl font-medium md:text-3xl";
 
@@ -81,7 +81,6 @@ export function Roadmap() {
       <div className="mt-4 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
         <span className="mr-1">Networks:</span>
         <Badge tone="success">{ACTIVE_NETWORK.short} Testnet, live</Badge>
-        {PLANNED_NETWORKS.map((n) => <Badge key={n}>{n}, planned</Badge>)}
       </div>
     </section>
   );

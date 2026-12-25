@@ -16,7 +16,7 @@ import { NotificationsCard } from "@/components/notifications-card";
 import { SecurityCard } from "@/components/security-card";
 import { ThemeSwitch } from "@/components/theme-switch";
 import { CopyButton, Line, Section, Switch } from "@/components/settings/parts";
-import { ACTIVE_NETWORK as net, PLANNED_NETWORKS } from "@/lib/chains";
+import { ACTIVE_NETWORK as net } from "@/lib/chains";
 import { useCurrency } from "@/lib/currency-store";
 import { reset, useStore } from "@/lib/store";
 import { notify } from "@/lib/toast";
@@ -237,7 +237,6 @@ export default function Settings() {
                     <a href={explorerAddress(c.address)} target="_blank" rel="noopener noreferrer" aria-label={`View ${c.label} on BscScan`} className="grid size-8 place-items-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground"><ExternalLink className="size-4" /></a>
                   </Line>
                 ))}
-                <Line title="More networks coming">{PLANNED_NETWORKS.map((n) => <Badge key={n}>{n}</Badge>)}</Line>
               </Section>
 
               <Section title="Help">
