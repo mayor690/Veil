@@ -3,7 +3,7 @@ import { isTestnet } from "@/lib/chains";
 import { useState } from "react";
 import { Check, ChevronRight, Loader2 } from "lucide-react";
 import { Receipt } from "@/components/ui/receipt";
-import { parseUnits, type Address } from "viem";
+import { formatUnits, parseUnits, type Address } from "viem";
 import { usdMoney as money } from "@/components/live/secret";
 import { AmountInput } from "@/components/ui/amount-input";
 import { button } from "@/components/ui/button";
@@ -122,6 +122,16 @@ export function AddMoneySheet({ address, run, busy, onClose }: { address: Addres
       ) : (
         <>
           <TokenPicker value={token} onChange={setToken} />
+          {t && t.usdc > 0n && (
+            <div className="mb-4 flex items-center justify-between gap-3 rounded-2xl bg-muted px-4 py-3">
+              <span className="min-w-0">
+                <span className="block text-xs text-muted-foreground">{COPY.publicBalance}</span>
+                <span className="block text-sm font-medium tabular-nums">{money(t.usdc)}</span>
+              </span>
+              <button type="button" disabled={!!busy} onClick={() => setAmount(formatUnits(t.usdc, token.decimals))}
+                className="min-h-9 shrink-0 rounded-full bg-card px-3.5 text-xs font-medium shadow-[var(--shadow-soft)] ring-1 ring-border transition active:scale-95 disabled:opacity-50">Use all</button>
+            </div>
+          )}
           <AmountInput
             value={amount}
             onChange={setAmount}
@@ -142,7 +152,7 @@ export function AddMoneySheet({ address, run, busy, onClose }: { address: Addres
 }
 
 /** Move money from your private balance back to your public wallet balance. */
-export function WithdrawSheet({ address, run, busy, onToOther, onClose }: { address: Address; run: Run; busy: string; /** Opens the "withdraw to another wallet or exchange" flow. */ onToOther?: () => void; onClose: () => void }) {
+export function WithdrawSheet({ address, run, busy, onToOther, onSendOut, onClose }: { address: Address; run: Run; busy: string; /** Opens the "withdraw to another wallet or exchange" flow. */ onToOther?: () => void; /** Opens "Send out" for your public balance. */ onSendOut?: () => void; onClose: () => void }) {
   const [token, setToken] = useState<VeilToken>(DEFAULT_TOKEN);
   const { state: t } = useTokenState(address, token);
   const clear = useRevealed();
@@ -165,6 +175,17 @@ export function WithdrawSheet({ address, run, busy, onToOther, onClose }: { addr
     const ok = await run("withdraw", async () => { const tx = await act.unshield(address, units, token); hash = tx.hash.length > 2 ? tx.hash : undefined; return tx; }, "Money moved to your public balance");
     if (ok) setDone({ units, hash, at: new Date() });
   };
+
+  const publicStrip = t && t.usdc > 0n && onSendOut ? (
+    <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl bg-muted px-4 py-3">
+      <span className="min-w-0">
+        <span className="block text-xs text-muted-foreground">{COPY.publicBalance}</span>
+        <span className="block text-sm font-medium tabular-nums">{money(t.usdc)}</span>
+      </span>
+      <button type="button" disabled={!!busy} onClick={onSendOut}
+        className="min-h-9 shrink-0 rounded-full bg-card px-3.5 text-xs font-medium shadow-[var(--shadow-soft)] ring-1 ring-border transition active:scale-95 disabled:opacity-50">Send out</button>
+    </div>
+  ) : null;
 
   return (
     <Sheet
@@ -196,7 +217,10 @@ export function WithdrawSheet({ address, run, busy, onToOther, onClose }: { addr
           />
         </div>
       ) : !hasPrivate ? (
-        <p className="py-6 text-sm text-muted-foreground">Your private balance is empty. Add money first.</p>
+        <div className="py-2">
+          <p className="py-4 text-sm text-muted-foreground">Your private balance is empty. Add money first.</p>
+          {publicStrip}
+        </div>
       ) : (
         <>
           <TokenPicker value={token} onChange={setToken} />
@@ -231,6 +255,7 @@ export function WithdrawSheet({ address, run, busy, onToOther, onClose }: { addr
           <p className="mt-5 text-xs text-muted-foreground">
             Your wallet may ask you to confirm twice. Your balance updates when it finishes.
           </p>
+          {publicStrip}
           {onToOther && (
             <button type="button" disabled={!!busy} onClick={onToOther} className="mt-4 flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl bg-muted px-4 text-left text-sm transition hover:bg-muted/70">
               <span><span className="block font-medium">Cash out to another wallet or exchange</span><span className="block text-xs text-muted-foreground">Withdraw and send it on in one go</span></span>

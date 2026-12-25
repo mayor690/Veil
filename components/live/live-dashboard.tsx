@@ -8,6 +8,7 @@ import { button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { AddMoneySheet, WithdrawSheet } from "@/components/payouts/fund-card";
 import { SendOutSheet } from "@/components/money/send-out-sheet";
+import { Greeting } from "@/components/live/greeting";
 import { COPY } from "@/lib/copy";
 import { displayHandle, usePayees } from "@/lib/veil/book";
 import { cn } from "@/lib/utils";
@@ -136,7 +137,8 @@ export function LiveDashboard() {
 
   return (
     <>
-      <PortfolioCard address={address} onAddMoney={() => setSheet("add")} onWithdraw={() => setSheet("withdraw")} onSendOut={() => setSheet("sendout")} />
+      <Greeting address={address} />
+      <PortfolioCard address={address} onAddMoney={() => setSheet("add")} onWithdraw={() => setSheet("withdraw")} />
       <NeedsOk count={held.length} />
       {(!ready || payments.length + sends.length === 0 || payees.length === 0) && t && payments.length + sends.length < 3 && <GetStarted hasMoney={ready} hasSent={payments.length + sends.length > 0} hasPayees={payees.length > 0} onAdd={() => setSheet("add")} />}
 
@@ -169,7 +171,7 @@ export function LiveDashboard() {
 
       {detail && <TransactionSheet owner={address} detail={detail} policies={policies} onClose={() => setDetail(undefined)} />}
       {sheet === "add" && <AddMoneySheet address={address} run={run} busy={busy} onClose={() => setSheet(undefined)} />}
-      {sheet === "withdraw" && <WithdrawSheet address={address} run={run} busy={busy} onToOther={() => setSheet("withdraw-other")} onClose={() => setSheet(undefined)} />}
+      {sheet === "withdraw" && <WithdrawSheet address={address} run={run} busy={busy} onToOther={() => setSheet("withdraw-other")} onSendOut={() => setSheet("sendout")} onClose={() => setSheet(undefined)} />}
       {sheet === "sendout" && <SendOutSheet address={address} run={run} busy={busy} onClose={() => setSheet(undefined)} />}
       {sheet === "withdraw-other" && <SendOutSheet address={address} run={run} busy={busy} fromPrivate onClose={() => setSheet(undefined)} />}
     </>

@@ -6,7 +6,6 @@ import Link from "next/link";
 import { usePrivacy } from "@/components/privacy";
 import { COPY } from "@/lib/copy";
 import { CurrencySheet } from "@/components/currency-sheet";
-import { Greeting } from "@/components/live/greeting";
 import { formatDisplay, useCurrency } from "@/lib/currency-store";
 import { TOKENS } from "@/lib/veil/config";
 import { requestReveal, useRevealed, useRevealStatus } from "@/lib/veil/revealed";
@@ -38,12 +37,10 @@ export function PortfolioCard({
   address,
   onAddMoney,
   onWithdraw,
-  onSendOut,
 }: {
   address: Address;
   onAddMoney: () => void;
   onWithdraw: () => void;
-  onSendOut: () => void;
 }) {
   const { state: t, shielded } = useTokenState(address);
   const { currency, active } = useCurrency();
@@ -65,7 +62,6 @@ export function PortfolioCard({
     <section className="relative isolate overflow-hidden rounded-[2rem] bg-gradient-to-b from-[var(--hero-from)] to-[var(--hero-to)] text-white shadow-[var(--shadow-pop)]">
       <div aria-hidden className="pointer-events-none absolute -right-10 -top-16 size-52 rounded-full bg-white/10 blur-3xl" />
       <div className="relative px-6 pb-6 pt-6 sm:px-8 sm:pt-8">
-        <Greeting address={address} />
         <div className="flex items-center justify-between gap-3">
           <p className="text-sm text-white/75">{COPY.privateBalance}</p>
           <button type="button" onClick={() => setCurrencyOpen(true)} aria-label={`Display currency: ${currency.code}. Change`}
@@ -118,15 +114,7 @@ export function PortfolioCard({
           <Action icon={ArrowDownToLine} label={COPY.withdraw} onClick={onWithdraw} />
         </div>
       </div>
-      {t && publicBalance > 0n && (
-        <div className="relative flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-white/15 bg-black/10 px-6 py-3 text-xs text-white/85 sm:px-8">
-          <span>{COPY.publicBalance}: <span className="font-medium tabular-nums text-white">{money(publicBalance)}</span></span>
-          <span className="flex items-center gap-1.5">
-            <button type="button" onClick={onSendOut} className="min-h-9 rounded-full px-3 font-medium text-white transition hover:bg-white/12 active:scale-95">Send out</button>
-            <button type="button" onClick={onAddMoney} className="min-h-9 rounded-full bg-white/16 px-3.5 font-medium text-white transition hover:bg-white/24 active:scale-95">{COPY.movePrivate}</button>
-          </span>
-        </div>
-      )}
+
       {currencyOpen && <CurrencySheet onClose={() => setCurrencyOpen(false)} />}
     </section>
   );
