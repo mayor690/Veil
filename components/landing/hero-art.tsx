@@ -1,19 +1,16 @@
+import Image from "next/image";
 import { ArrowDownToLine, BellRing, Check, Lock, Plus, Send } from "lucide-react";
-import { Person, PEOPLE } from "./people";
 
-/** Hero picture: a person, a phone showing the app, and two small notifications. Sample data only. */
+/** Hero picture: a real person using their phone, the app on top, and two small notifications. Sample data only. */
 export function HeroArt() {
   return (
     <div className="relative mx-auto w-full max-w-[34rem]">
-      <div className="relative aspect-[5/6] overflow-hidden rounded-[2.5rem] bg-gradient-to-br from-[var(--hero-from)] to-[var(--hero-to)] shadow-[var(--shadow-pop)]">
-        <div aria-hidden className="absolute -right-16 -top-16 size-72 rounded-full bg-white/10 blur-2xl" />
-        <div aria-hidden className="absolute -bottom-24 -left-10 size-80 rounded-full bg-white/10" />
-        <div aria-hidden className="absolute bottom-0 left-[8%] h-[62%] w-[56%] rounded-t-[999px] bg-white/10" />
+      <div className="relative isolate aspect-[5/6] overflow-hidden rounded-[2.5rem] bg-[var(--hero-to)] shadow-[var(--shadow-pop)] [clip-path:inset(0_round_2.5rem)]">
+        <Image src="/people/hero.jpg" alt="A smiling man in a navy suit checking his phone beside a window" fill priority sizes="(min-width: 1024px) 34rem, 92vw" className="object-cover" />
+        {/* a soft violet wash so the app card always reads, in light and dark */}
+        <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-[var(--hero-to)]/80 via-[var(--hero-to)]/10 to-transparent" />
 
-        <Person {...PEOPLE.amara} className="absolute -bottom-3 left-[2%] w-[66%]" />
-
-        {/* phone */}
-        <div className="float-slow absolute bottom-[7%] right-[5%] w-[46%] rounded-[2rem] border border-white/40 bg-card p-3 shadow-[var(--shadow-pop)]">
+        <div className="float-slow absolute bottom-[6%] left-[6%] w-[52%] rounded-[2rem] border border-white/40 bg-card p-3 shadow-[var(--shadow-pop)] sm:w-[46%]">
           <div className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-border-strong" aria-hidden />
           <div className="rounded-[1.4rem] bg-gradient-to-b from-[var(--hero-from)] to-[var(--hero-to)] p-3.5 text-white">
             <p className="text-[10px] text-white/75">Private balance</p>
@@ -27,15 +24,6 @@ export function HeroArt() {
               ))}
             </div>
           </div>
-          <ul className="mt-2.5 space-y-2 px-0.5 pb-0.5">
-            {[["Amara", "w-10"], ["Studio", "w-14"]].map(([n, w]) => (
-              <li key={n} className="flex items-center gap-2 text-[10px]">
-                <span className="size-5 rounded-full bg-primary/15" aria-hidden />
-                <span className="flex-1 truncate font-medium">{n}</span>
-                <span aria-hidden className={`h-2 rounded-full bg-muted-foreground/25 ${w}`} />
-              </li>
-            ))}
-          </ul>
         </div>
       </div>
 

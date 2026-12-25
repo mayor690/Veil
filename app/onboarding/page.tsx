@@ -11,7 +11,7 @@ import { useStore } from "@/lib/store";
 import { cn, usd } from "@/lib/utils";
 import { ChainBadge } from "@/components/chain-badge";
 import { Logo } from "@/components/logo";
-import { Person, PEOPLE } from "@/components/landing/people";
+import Image from "next/image";
 import { shortAddress } from "@/lib/wallet";
 
 const STEPS = ["Sign in", "Set a limit", "All set"];
@@ -65,7 +65,8 @@ export default function Onboarding() {
               <div className="mt-8 space-y-4">
                 <div className="relative isolate mx-auto h-44 w-full max-w-xs overflow-hidden rounded-[2rem] [clip-path:inset(0_round_2rem)] bg-gradient-to-b from-[var(--hero-from)] to-[var(--hero-to)]">
                   <div aria-hidden className="absolute -right-8 -top-10 size-40 rounded-full bg-white/10 blur-2xl" />
-                  <Person {...PEOPLE.amara} className="absolute -bottom-3 left-1/2 w-40 -translate-x-1/2" />
+                  <Image src="/people/team.jpg" alt="A smiling woman holding her phone" fill priority sizes="20rem" className="object-cover object-[50%_28%]" />
+                  <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-[var(--hero-to)]/55 to-transparent" />
                   <span className="absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-medium text-[var(--hero-to)]"><Lock className="size-3" />Private</span>
                 </div>
                 <ul className="mx-auto grid max-w-xs gap-2.5 py-2 text-sm text-muted-foreground">

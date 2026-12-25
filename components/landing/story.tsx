@@ -1,5 +1,5 @@
 import { EyeOff, FileCheck2, KeyRound, type LucideIcon } from "lucide-react";
-import { Person, PEOPLE, type PersonProps } from "./people";
+import Image from "next/image";
 
 const heading = "text-2xl font-medium md:text-3xl";
 
@@ -25,20 +25,12 @@ export function TrustStrip() {
   );
 }
 
-function Avatar({ person }: { person: Omit<PersonProps, "className"> }) {
-  return (
-    <span className="relative block size-20 shrink-0 overflow-hidden rounded-full bg-gradient-to-br from-primary/20 to-primary/5 ring-4 ring-card">
-      <Person {...person} className="absolute inset-x-0 -bottom-1 mx-auto w-[92%]" />
-    </span>
-  );
-}
-
-/** Everyday situations, told with illustrated people. These are sample scenarios, not customers. */
+/** Everyday situations, shown with real photos. These are sample scenarios, not customers. */
 export function UseCases() {
   const cases = [
-    { person: PEOPLE.amara, who: "Amara", role: "Runs a small studio", title: "Pay your team on schedule", body: "Set up auto-pay once. Salaries go out on time, inside limits you choose, and the amounts stay private." },
-    { person: PEOPLE.daniel, who: "Daniel", role: "Freelance designer", title: "Get paid without the spotlight", body: "Share a payment link. Anyone can see that you were paid, but never how much." },
-    { person: PEOPLE.mei, who: "Mei", role: "Accountant", title: "See exactly what you need", body: "Your client shares proof of one payment with you. You see that payment and nothing else of their finances." },
+    { photo: "/people/team.jpg", alt: "A smiling woman with curly hair and headphones holding her phone", role: "Studio owner", title: "Pay your team on schedule", body: "Set up auto-pay once. Salaries go out on time, inside limits you choose, and the amounts stay private." },
+    { photo: "/people/freelancer.jpg", alt: "A smiling young woman checking her phone in a cafe", role: "Freelancer", title: "Get paid without the spotlight", body: "Share your wallet or a payment request. Anyone can see that you were paid, but never how much." },
+    { photo: "/people/accountant.jpg", alt: "A smiling man in conversation, holding his phone", role: "Accountant", title: "See exactly what you need", body: "Your client shares proof of one payment with you. You see that payment and nothing else of their finances." },
   ];
   return (
     <section id="people" className="scroll-mt-24 py-16 md:py-24">
@@ -46,25 +38,24 @@ export function UseCases() {
       <h2 className={`mt-3 max-w-xl ${heading}`}>Simple enough for everyone. Private enough for anyone.</h2>
       <ul className="mt-10 grid gap-4 md:grid-cols-3">
         {cases.map((c) => (
-          <li key={c.who} className="rounded-3xl border border-border bg-card p-6 shadow-[var(--shadow-soft)]">
-            <div className="flex items-center gap-4">
-              <Avatar person={c.person} />
-              <div>
-                <p className="font-medium">{c.who}</p>
-                <p className="text-sm text-muted-foreground">{c.role}</p>
-              </div>
+          <li key={c.title} className="overflow-hidden rounded-3xl border border-border bg-card shadow-[var(--shadow-soft)]">
+            <div className="relative isolate aspect-[4/3] overflow-hidden">
+              <Image src={c.photo} alt={c.alt} fill sizes="(min-width: 768px) 22rem, 92vw" className="object-cover" />
+              <span className="absolute bottom-3 left-3 rounded-full bg-black/55 px-3 py-1 text-xs font-medium text-white backdrop-blur-sm">{c.role}</span>
             </div>
-            <h3 className="mt-6 font-medium">{c.title}</h3>
-            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{c.body}</p>
+            <div className="p-6">
+              <h3 className="font-medium">{c.title}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{c.body}</p>
+            </div>
           </li>
         ))}
       </ul>
-      <p className="mt-4 text-xs text-muted-foreground">Illustrations and sample scenarios.</p>
+      <p className="mt-4 text-xs leading-relaxed text-muted-foreground">Stock photos of real people, with sample scenarios. They are not Veil customers. Photos by Gustavo Fring, Anna Tarazevich, Ketut Subiyanto and Sóc Năng Động on Pexels.</p>
     </section>
   );
 }
 
-/** Closing call to action with a person on it. */
+/** Closing call to action with a real photo. */
 export function ClosingBand({ children }: { children: React.ReactNode }) {
   return (
     <section className="relative my-8 overflow-hidden rounded-[2.5rem] bg-gradient-to-br from-[var(--hero-from)] to-[var(--hero-to)] px-6 py-14 text-white md:px-14 md:py-16">
@@ -75,9 +66,10 @@ export function ClosingBand({ children }: { children: React.ReactNode }) {
           <p className="mt-4 max-w-md text-sm leading-relaxed text-white/80">Try it in under a minute with sample data. No account, no email, test money only.</p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">{children}</div>
         </div>
-        <div aria-hidden className="relative hidden h-56 md:block">
-          <span className="absolute bottom-0 right-4 block h-48 w-48 rounded-full bg-white/12" />
-          <Person {...PEOPLE.zuri} className="absolute -bottom-2 right-6 w-52" />
+        <div className="relative hidden md:block">
+          <div className="relative isolate ml-auto aspect-square w-60 overflow-hidden rounded-[2rem] [clip-path:inset(0_round_2rem)]">
+            <Image src="/people/team.jpg" alt="" fill sizes="15rem" className="object-cover" />
+          </div>
         </div>
       </div>
     </section>
