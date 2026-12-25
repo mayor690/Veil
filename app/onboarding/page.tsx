@@ -13,6 +13,8 @@ import { ChainBadge } from "@/components/chain-badge";
 import { Logo } from "@/components/logo";
 import Image from "next/image";
 import { shortAddress } from "@/lib/wallet";
+import { usePrivyRequested } from "@/lib/privy-ui";
+import { AppLoader } from "@/components/ui/app-loader";
 
 const STEPS = ["Sign in", "Set a limit", "All set"];
 const TITLES = ["Welcome to Veil", "Set a spending limit", "You’re all set"];
@@ -32,16 +34,28 @@ export default function Onboarding() {
   const [policy, setPolicy] = useState<Policy>();
   const [error, setError] = useState("");
 
-  const finish = (policies: Policy[]) => { update({ policies, wallet, onboarded: true }); router.push("/dashboard"); };
+  // Keep the wallet that was just connected. (The local `wallet` stays empty on the real sign-in path, and saving it would sign you out.)
+  const finish = (policies: Policy[], connected = state?.wallet || wallet) => { update({ policies, wallet: connected, onboarded: true }); router.push("/dashboard"); };
+  const signingIn = usePrivyRequested();
+  const connectedNow = Boolean(state?.wallet?.startsWith("0x"));
 
   function connect() { setError(""); openConnect(); }
 
   // The connect sheet saves the account; carry on as soon as a real wallet is connected.
   useEffect(() => {
     // A real wallet goes straight to Home. A spending rule is set up for you on your first payment.
-    if (step === 0 && state?.wallet?.startsWith("0x")) finish([]);
+    if (step === 0 && state?.wallet?.startsWith("0x")) finish([], state.wallet);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state?.wallet]);
+
+  // Signing in (a wallet, or Google or email coming back): show one calm loader, never the welcome page or sample data.
+  if (step === 0 && (connectedNow || signingIn)) {
+    return (
+      <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center px-5">
+        <AppLoader label={connectedNow ? "Signing you in" : "Finishing sign-in"} />
+      </main>
+    );
+  }
 
   return (
     <MotionConfig reducedMotion="user">

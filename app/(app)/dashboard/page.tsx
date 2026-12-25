@@ -74,7 +74,7 @@ function DemoDashboard() {
 }
 
 export default function Dashboard() {
-  const { ready, live } = useLive();
-  if (!ready) return <Page><AppLoader /></Page>;
+  const { ready, live, wallet } = useLive();
+  if (!ready) return <Page><AppLoader label={wallet.signingIn ? "Signing you in" : "Opening your account"} /></Page>;
   return live ? <Page><LiveDashboard /></Page> : <DemoDashboard />;
 }

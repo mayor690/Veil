@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { ACTIVE_NETWORK } from "./chains";
 import { useStore } from "./store";
 import { openConnect } from "./connect-ui";
-import { privyEnabled } from "./privy-ui";
+import { privyEnabled, usePrivyRequested } from "./privy-ui";
 import {
   clearActiveProvider,
   disconnectWallet,
@@ -113,7 +113,18 @@ export function useWallet() {
     const t = window.setTimeout(() => setGaveUp(true), 9000);
     return () => window.clearTimeout(t);
   }, [live, address]);
-  const resolving = live && chainId === null && !gaveUp;
+  // A Google or email sign-in is in progress (it can leave the page and come back). Treat that like a wallet coming back,
+  // so sample data never flashes before the real account.
+  const privyPending = usePrivyRequested();
+  const [pendingGaveUp, setPendingGaveUp] = useState(false);
+  useEffect(() => {
+    setPendingGaveUp(false);
+    if (!privyPending) return;
+    const t = window.setTimeout(() => setPendingGaveUp(true), 120_000);
+    return () => window.clearTimeout(t);
+  }, [privyPending]);
+  const signingIn = privyPending && !live && !pendingGaveUp;
+  const resolving = (live && chainId === null && !gaveUp) || signingIn;
 
   // On load, quietly bring back the wallet the user last connected. Never connects a wallet they did not pick.
   useEffect(() => {
@@ -165,6 +176,7 @@ export function useWallet() {
     ready: !!state,
     /** True while a saved wallet is still reconnecting. */
     resolving,
+    signingIn,
     address,
     live,
     demo: !!address && !live,
