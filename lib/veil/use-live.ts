@@ -68,7 +68,7 @@ export function usePayroll() {
       if (tx) setLastTx(tx);
       invalidateTokens();
       void refresh(); // update lists in the background so the result shows at once
-      notify({ tone: "success", title: success, ...(tx ? { href: explorerTx(tx.hash), linkLabel: "View on BscScan" } : {}) });
+      notify({ tone: "success", title: success, ...(tx && tx.hash.length > 2 ? { href: explorerTx(tx.hash), linkLabel: "View on BscScan" } : {}) });
       return true;
     } catch (e) {
       const message = friendlyError(e);

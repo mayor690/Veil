@@ -5,11 +5,13 @@ import { PAYROLL_ADDRESS, TOKENS } from "./config";
 import { setStage } from "./stage";
 import { withTimeout } from "./timeout";
 import { deviceName, logSecurity } from "./security-log";
+import { DEFAULT_TOKEN, type VeilToken } from "./tokens";
 import { encryptUint64 as encrypt, getSdk } from "./zama";
 
 export type Tx = { hash: `0x${string}` };
 
 /** The privacy network has not finished processing a recent transaction yet. It clears by itself within a minute or two. */
+export const ALREADY_DONE = /already finalized|funds were delivered|UnshieldAlreadyFinalized/i;
 export const NOT_READY = /readiness_check_timed_out|Ciphertext not ready|not ready for decryption/i;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -75,21 +77,21 @@ async function send(account: Address, request: { address: Address; abi: Abi; fun
 // ---------------------------------------------------------------- funding
 
 /** USDCMock has a public mint, so anyone can get test funds. */
-export const mintTestUsdc = (account: Address, amount: bigint) =>
-  send(account, { address: TOKENS.usdc, abi: usdcAbi, functionName: "mint", args: [account, amount] });
+export const mintTestUsdc = (account: Address, amount: bigint, token: VeilToken = DEFAULT_TOKEN) =>
+  send(account, { address: token.underlying, abi: usdcAbi, functionName: "mint", args: [account, amount] });
 
 /** Shield public USDCMock into confidential cUSDCMock: approve, then wrap. */
-export async function shield(account: Address, amount: bigint): Promise<Tx> {
-  const allowance = await publicClient.readContract({ address: TOKENS.usdc, abi: usdcAbi, functionName: "allowance", args: [account, TOKENS.cusdc] });
-  if (allowance < amount) await send(account, { address: TOKENS.usdc, abi: usdcAbi, functionName: "approve", args: [TOKENS.cusdc, amount] });
-  return send(account, { address: TOKENS.cusdc, abi: cusdcAbi, functionName: "wrap", args: [account, amount] });
+export async function shield(account: Address, amount: bigint, token: VeilToken = DEFAULT_TOKEN): Promise<Tx> {
+  const allowance = await publicClient.readContract({ address: token.underlying, abi: usdcAbi, functionName: "allowance", args: [account, token.confidential] });
+  if (allowance < amount) await send(account, { address: token.underlying, abi: usdcAbi, functionName: "approve", args: [token.confidential, amount] });
+  return send(account, { address: token.confidential, abi: cusdcAbi, functionName: "wrap", args: [account, amount] });
 }
 
 /**
  * Unshield confidential cUSDC back to public Mock USDC.
  * Uses Zama WrappedToken.unshield (unwrap → public decryption → finalizeUnwrap).
  */
-export async function unshield(account: Address, amount: bigint): Promise<Tx> {
+export async function unshield(account: Address, amount: bigint, token: VeilToken = DEFAULT_TOKEN): Promise<Tx> {
   if (amount <= 0n) throw new Error("Enter an amount above $0.");
 
   const sdk = await getSdk(account);
@@ -98,7 +100,7 @@ export async function unshield(account: Address, amount: bigint): Promise<Tx> {
     throw new Error("Withdrawing is not available right now. Please try again later.");
   }
 
-  const wrapped = create.call(sdk, TOKENS.cusdc);
+  const wrapped = create.call(sdk, token.confidential);
   if (typeof wrapped?.unshield !== "function") {
     throw new Error("Withdrawing is not available right now. Please try again later.");
   }
@@ -108,17 +110,21 @@ export async function unshield(account: Address, amount: bigint): Promise<Tx> {
     // Right after another transaction the privacy network can need a minute before it can read your balance.
     // Nothing has been sent yet at that point, so it is safe to wait and try again.
     let submitted = false;
+    let unwrapHash: `0x${string}` | undefined;
     let result: { txHash?: string; hash?: string } | undefined;
     for (let attempt = 0; ; attempt++) {
       try {
         result = await withTimeout(wrapped.unshield(amount, {
-          onUnwrapSubmitted: () => { submitted = true; setStage("confirming"); },
+          onUnwrapSubmitted: (h: `0x${string}`) => { submitted = true; unwrapHash = h; setStage("confirming"); },
           onFinalizing: () => setStage("finalizing"),
           onFinalizeSubmitted: () => setStage("confirming"),
         }), 300_000, "The withdrawal is taking longer than expected. It may still finish. Check your balance in a minute.");
         break;
       } catch (e) {
         const text = e instanceof Error ? e.message : String(e);
+        // The withdrawal was already finished (for example by a retry, or by someone completing it for you):
+        // the money arrived, so this is a success, not an error.
+        if (ALREADY_DONE.test(text)) { result = { hash: unwrapHash }; break; }
         if (submitted || !NOT_READY.test(text) || attempt >= 3) throw e;
         setStage("syncing");
         await sleep(8_000 * (attempt + 1));
@@ -126,8 +132,8 @@ export async function unshield(account: Address, amount: bigint): Promise<Tx> {
       }
     }
     const hash = (result?.txHash ?? result?.hash) as `0x${string}` | undefined;
-    if (!hash?.startsWith("0x")) throw new Error("The withdrawal finished without a confirmation. Refresh to see your balance.");
-    return { hash };
+    // A finished withdrawal always counts as done, even if the SDK did not hand back a transaction hash.
+    return { hash: hash?.startsWith("0x") ? hash : ("0x" as `0x${string}`) };
   } finally {
     setStage(null);
   }
@@ -140,15 +146,16 @@ export type AddMoneyStep = "mint" | "move";
  * then move it to private. Steps that are already done are skipped. Sending permission is not asked for here:
  * quick sends do not need it, and spending rules ask for it the first time they are used.
  */
-export async function addMoney(account: Address, amount: bigint, onStep?: (s: AddMoneyStep | "done") => void): Promise<Tx> {
+export async function addMoney(account: Address, amount: bigint, onStep?: (s: AddMoneyStep | "done") => void, token: VeilToken = DEFAULT_TOKEN): Promise<Tx> {
   if (amount <= 0n) throw new Error("Enter an amount above $0.");
-  const balance = await publicClient.readContract({ address: TOKENS.usdc, abi: usdcAbi, functionName: "balanceOf", args: [account] });
+  const balance = await publicClient.readContract({ address: token.underlying, abi: usdcAbi, functionName: "balanceOf", args: [account] });
   if (balance < amount) {
+    if (!token.mintable) throw new Error(`You need ${token.symbol} in your wallet first. Veil can only create test money for some tokens.`);
     onStep?.("mint");
-    await mintTestUsdc(account, amount - balance);
+    await mintTestUsdc(account, amount - balance, token);
   }
   onStep?.("move");
-  const last = await shield(account, amount);
+  const last = await shield(account, amount, token);
   onStep?.("done");
   return last;
 }
@@ -254,14 +261,14 @@ export type DirectResult = Tx & { handle?: `0x${string}` };
  * Send private money straight from your balance, with no spending rule involved. The amount is encrypted in the
  * browser. If your balance is too low the token moves zero, so the result handle is read back to tell you which.
  */
-export async function sendDirect(account: Address, to: Address, amount: bigint): Promise<DirectResult> {
+export async function sendDirect(account: Address, to: Address, amount: bigint, token: VeilToken = DEFAULT_TOKEN): Promise<DirectResult> {
   if (!isAddress(to)) throw new Error("Enter a valid wallet address.");
-  const enc = await encryptUint64([amount], TOKENS.cusdc, account);
+  const enc = await encryptUint64([amount], token.confidential, account);
   const wallet = getWalletClient(account);
   try {
     setStage("signing");
     const hash = await withTimeout(wallet.writeContract({
-      address: TOKENS.cusdc, abi: transferAbi, functionName: "confidentialTransfer",
+      address: token.confidential, abi: transferAbi, functionName: "confidentialTransfer",
       args: [to, enc.handles[0], enc.proof], account, chain: wallet.chain,
     } as never), WALLET_MS, WALLET_MSG);
     setStage("confirming");

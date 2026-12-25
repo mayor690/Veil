@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import { Check, Search } from "lucide-react";
 import { Sheet } from "@/components/ui/sheet";
-import { CURRENCIES } from "@/lib/currency";
+import { CURRENCIES, symbolOf } from "@/lib/currency";
 import { useCurrency } from "@/lib/currency-store";
 import { cn } from "@/lib/utils";
 
@@ -35,7 +35,7 @@ export function CurrencySheet({ onClose }: { onClose: () => void }) {
                 className={cn("flex min-h-14 w-full items-center gap-3.5 px-4 text-left transition hover:bg-muted disabled:opacity-40", code === c.code && "bg-primary/8")}>
                 <span aria-hidden className="text-2xl leading-none">{c.flag}</span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-medium">{c.code}</span>
+                  <span className="block text-sm font-medium">{c.code} <span className="font-normal text-muted-foreground">{symbolOf(c.code)}</span></span>
                   <span className="block truncate text-xs text-muted-foreground">{c.name}{r && c.code !== "USD" ? ` · via ${r.source}` : ""}{unavailable ? " · rate unavailable" : ""}</span>
                 </span>
                 {code === c.code && <Check className="size-4 text-primary" strokeWidth={2.4} />}

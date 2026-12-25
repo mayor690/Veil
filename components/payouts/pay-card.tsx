@@ -14,6 +14,8 @@ import { MAX_AMOUNT, PAYROLL_ADDRESS, TOKENS } from "@/lib/veil/config";
 import { loadSnapshotCached, type LivePayment, type LivePolicy } from "@/lib/veil/reads";
 import { useDirectSends } from "@/lib/veil/direct-sends";
 import { useTokenState } from "@/lib/veil/token-state";
+import { TokenPicker } from "@/components/token-picker";
+import { DEFAULT_TOKEN, TOKEN_LIST, type VeilToken } from "@/lib/veil/tokens";
 import { useRevealed } from "@/lib/veil/revealed";
 import type { usePayroll } from "@/lib/veil/use-live";
 import { displayHandle, usePayees } from "@/lib/veil/book";
@@ -31,7 +33,7 @@ const EVERYDAY = { label: "Everyday spending", category: 3, daily: 10_000n * 10n
 const usd0 = (n: bigint) => `$${(Number(n) / 10 ** TOKENS.decimals).toLocaleString()}`;
 
 function SendReceipt({ payment, direct, amount, to, at, me, run, busy, lastHash, onError, onAnother }: {
-  payment?: LivePayment; direct?: { handle?: string }; amount: string; to: string; at: Date; me: Address; run: Run; busy: string; lastHash?: string; onError: (m: string) => void; onAnother: () => void;
+  payment?: LivePayment; direct?: { handle?: string; contract?: Address }; amount: string; to: string; at: Date; me: Address; run: Run; busy: string; lastHash?: string; onError: (m: string) => void; onAnother: () => void;
 }) {
   const { nameOf, find } = usePayees(me);
   const clear = useRevealed();
@@ -72,7 +74,7 @@ function SendReceipt({ payment, direct, amount, to, at, me, run, busy, lastHash,
       shareText={`Payment of ${amountText} to ${name} on ${when}. Sent privately with Veil.`}
       actions={
         <>
-          {!known && direct?.handle && <RevealButton user={me} contract={TOKENS.cusdc} handles={[direct.handle]} label="Show result" className={button("secondary", "w-full")} onError={onError} />}
+          {!known && direct?.handle && <RevealButton user={me} contract={direct.contract ?? TOKENS.cusdc} handles={[direct.handle]} label="Show result" className={button("secondary", "w-full")} onError={onError} />}
           {!known && !direct && payment && <RevealButton user={me} contract={PAYROLL_ADDRESS!} handles={[payment.sent, payment.pending]} label="Show result" className={button("secondary", "w-full")} onError={onError} />}
           {held && payment && (
             <div className="grid grid-cols-2 gap-2">
@@ -99,9 +101,12 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
   const [policyId, setPolicyId] = useState<number>();
   const [recipient, setRecipient] = useState<string>("");
   const [amount, setAmount] = useState("");
-  const [sent, setSent] = useState<{ amount: string; to: string; at: Date; direct?: { handle?: string }; hash?: string }>();
+  const [sent, setSent] = useState<{ amount: string; to: string; at: Date; direct?: { handle?: string; contract?: Address }; hash?: string }>();
   const [useRule, setUseRule] = useState(false);
-  const { state: t } = useTokenState(address);
+  const [pickedToken, setPickedToken] = useState<VeilToken>(DEFAULT_TOKEN);
+  // Spending rules only work with the token VeilPayroll was built for; quick sends can use any private token.
+  const token = useRule && !pickedToken.payroll ? DEFAULT_TOKEN : pickedToken;
+  const { state: t } = useTokenState(address, token);
   const { sends: directs, add: addDirect } = useDirectSends(address);
   const clear = useRevealed();
   const [many, setMany] = useState(false);
@@ -159,7 +164,7 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
   const onRule = !!policy && !!to && policy.recipients.some((r) => r.toLowerCase() === to.toLowerCase());
 
   let units: bigint | undefined;
-  try { units = amount ? parseUnits(amount, TOKENS.decimals) : undefined; } catch { units = undefined; }
+  try { units = amount ? parseUnits(amount, token.decimals) : undefined; } catch { units = undefined; }
   const valid = !!to && !!units && units > 0n && units <= MAX_AMOUNT;
 
   const shielded = !!t && !!t.cusdcHandle && !/^0x0+$/.test(t.cusdcHandle);
@@ -177,12 +182,12 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
       let result: act.DirectResult | undefined;
       setPhase("Sending");
       const ok = await run("pay", async () => {
-        result = await act.sendDirect(address, to, units!);
-        addDirect({ hash: result.hash, to, units: units!.toString(), at: Date.now(), handle: result.handle });
+        result = await act.sendDirect(address, to, units!, token);
+        addDirect({ hash: result.hash, to, units: units!.toString(), at: Date.now(), handle: result.handle, token: token.id });
         return result;
       }, "Payment sent");
       setPhase("");
-      if (ok) setSent({ amount, to, at: new Date(), direct: { handle: result?.handle }, hash: result?.hash });
+      if (ok) setSent({ amount, to, at: new Date(), direct: { handle: result?.handle, contract: token.confidential }, hash: result?.hash });
       return;
     }
     const ok = await run("pay", async () => {
@@ -275,6 +280,7 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
         </fieldset>
 
         <div className="mt-7">
+          <TokenPicker value={token} onChange={setPickedToken} only={useRule ? TOKEN_LIST.filter((x) => x.payroll).map((x) => x.id) : undefined} />
           <AmountEntry id="payout-amount" value={amount} onChange={setAmount} chips={["100", "500", "1000", "2500"]} />
         </div>
 

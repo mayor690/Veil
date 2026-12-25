@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useSyncExternalStore } from "react";
-import { currencyOf, type RatesPayload } from "./currency";
+import { currencyOf, symbolOf, type RatesPayload } from "./currency";
 
 const CODE_KEY = "veil:currency";
 const RATES_KEY = "veil:rates";
@@ -36,16 +36,20 @@ async function fetchRates() {
 
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 
-const fmtCache = new Map<string, Intl.NumberFormat>();
-function formatter(c: string, digits: number) {
-  const key = `${c}:${digits}`;
-  let f = fmtCache.get(key);
-  if (!f) {
-    try { f = new Intl.NumberFormat(c === "USD" ? "en-US" : undefined, { style: "currency", currency: c, maximumFractionDigits: digits, minimumFractionDigits: 0 }); }
-    catch { f = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: digits }); }
-    fmtCache.set(key, f);
-  }
-  return f;
+/** Format a number as money, using the symbol people expect (₦, €, KSh …) instead of the currency code. */
+function render(value: number, code: string, opts: Intl.NumberFormatOptions): string {
+  let parts: Intl.NumberFormatPart[];
+  try { parts = new Intl.NumberFormat(code === "USD" ? "en-US" : undefined, { style: "currency", currency: code, ...opts }).formatToParts(value); }
+  catch { parts = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", ...opts }).formatToParts(value); code = "USD"; }
+  const sym = symbolOf(code);
+  const wordLike = /[A-Za-z]$/.test(sym); // "KSh 1,000" keeps a space; "₦1,000" does not
+  let out = "";
+  parts.forEach((p, i) => {
+    if (p.type === "currency") out += sym;
+    else if (p.type === "literal" && /^\s+$/.test(p.value) && (parts[i - 1]?.type === "currency" || parts[i + 1]?.type === "currency")) out += wordLike ? "\u00a0" : "";
+    else out += p.value;
+  });
+  return out;
 }
 
 /** The rate for the chosen currency, or 1 (USD) while rates are unavailable. */
@@ -62,9 +66,9 @@ export function formatDisplay(usd: number, opts: { digits?: number; compact?: bo
   const c = converting ? code : "USD";
   const big = Math.abs(shown) >= 1000;
   if (opts.compact && Math.abs(shown) >= 100_000) {
-    try { return new Intl.NumberFormat(c === "USD" ? "en-US" : undefined, { style: "currency", currency: c, notation: "compact", maximumFractionDigits: 2 }).format(shown); } catch { /* fall through */ }
+    return render(shown, c, { notation: "compact", maximumFractionDigits: 2 });
   }
-  return formatter(c, opts.digits ?? (big ? 0 : 2)).format(shown);
+  return render(shown, c, { maximumFractionDigits: opts.digits ?? (big ? 0 : 2), minimumFractionDigits: 0 });
 }
 
 export function useCurrency() {
@@ -94,9 +98,7 @@ export function useCurrency() {
   };
 }
 
-/** The symbol for a currency, for example "₦" for NGN. Falls back to the code. */
+/** The symbol for a currency, for example "₦" for NGN. */
 export function currencySymbol(code: string): string {
-  try {
-    return new Intl.NumberFormat(undefined, { style: "currency", currency: code, currencyDisplay: "narrowSymbol" }).formatToParts(0).find((p) => p.type === "currency")?.value ?? code;
-  } catch { return code; }
+  return symbolOf(code);
 }

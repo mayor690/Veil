@@ -16,13 +16,15 @@ import { isUnset } from "@/lib/veil/zama";
 import { useStage } from "@/lib/veil/stage";
 import { COPY } from "@/lib/copy";
 import { cn } from "@/lib/utils";
+import { TokenPicker } from "@/components/token-picker";
+import { DEFAULT_TOKEN, type VeilToken } from "@/lib/veil/tokens";
 
 type Run = ReturnType<typeof usePayroll>["run"];
 type Step = act.AddMoneyStep | "done" | null;
 
-const toUnits = (v: string): bigint | undefined => {
+const toUnits = (v: string, decimals: number = TOKENS.decimals): bigint | undefined => {
   try {
-    return v ? parseUnits(v, TOKENS.decimals) : undefined;
+    return v ? parseUnits(v, decimals) : undefined;
   } catch {
     return undefined;
   }
@@ -52,13 +54,14 @@ function Progress({ items }: { items: { label: string; state: "todo" | "active" 
 
 /** One flow to put money into your private balance. Steps that are already done are skipped. */
 export function AddMoneySheet({ address, run, busy, onClose }: { address: Address; run: Run; busy: string; onClose: () => void }) {
-  const { state: t } = useTokenState(address);
+  const [token, setToken] = useState<VeilToken>(DEFAULT_TOKEN);
+  const { state: t } = useTokenState(address, token);
   const stage = useStage();
   const [amount, setAmount] = useState("100");
   const [step, setStep] = useState<Step>(null);
   const [added, setAdded] = useState<{ units: bigint; hash?: string; at: Date }>();
 
-  const units = toUnits(amount);
+  const units = toUnits(amount, token.decimals);
   const valid = !!units && units > 0n;
   const needsMint = !!t && valid && t.usdc < units;
   const working = busy === "add";
@@ -78,7 +81,7 @@ export function AddMoneySheet({ address, run, busy, onClose }: { address: Addres
     if (!units || !valid) return;
     setStep(null);
     let hash: string | undefined;
-    const ok = await run("add", async () => { const tx = await act.addMoney(address, units, (s) => setStep(s)); hash = tx.hash; return tx; }, "Money added to your private balance");
+    const ok = await run("add", async () => { const tx = await act.addMoney(address, units, (s) => setStep(s), token); hash = tx.hash; return tx; }, "Money added to your private balance");
     if (ok) setAdded({ units, hash, at: new Date() });
     else setStep(null);
   };
@@ -114,6 +117,7 @@ export function AddMoneySheet({ address, run, busy, onClose }: { address: Addres
         </div>
       ) : (
         <>
+          <TokenPicker value={token} onChange={setToken} />
           <AmountInput
             value={amount}
             onChange={setAmount}
@@ -135,7 +139,8 @@ export function AddMoneySheet({ address, run, busy, onClose }: { address: Addres
 
 /** Move money from your private balance back to your public wallet balance. */
 export function WithdrawSheet({ address, run, busy, onClose }: { address: Address; run: Run; busy: string; onClose: () => void }) {
-  const { state: t } = useTokenState(address);
+  const [token, setToken] = useState<VeilToken>(DEFAULT_TOKEN);
+  const { state: t } = useTokenState(address, token);
   const clear = useRevealed();
   const status = useRevealStatus();
   const stage = useStage();
@@ -145,7 +150,7 @@ export function WithdrawSheet({ address, run, busy, onClose }: { address: Addres
   const handle = t?.cusdcHandle;
   const hasPrivate = !!handle && !isUnset(handle);
   const balance = handle ? clear[handle] : undefined;
-  const units = toUnits(amount);
+  const units = toUnits(amount, token.decimals);
   const valid = !!units && units > 0n && hasPrivate && (balance === undefined || units <= balance);
   const over = balance !== undefined && !!units && units > balance;
   const working = busy === "withdraw";
@@ -153,7 +158,7 @@ export function WithdrawSheet({ address, run, busy, onClose }: { address: Addres
   const submit = async () => {
     if (!units) return;
     let hash: string | undefined;
-    const ok = await run("withdraw", async () => { const tx = await act.unshield(address, units); hash = tx.hash; return tx; }, "Money moved to your public balance");
+    const ok = await run("withdraw", async () => { const tx = await act.unshield(address, units, token); hash = tx.hash.length > 2 ? tx.hash : undefined; return tx; }, "Money moved to your public balance");
     if (ok) setDone({ units, hash, at: new Date() });
   };
 
@@ -190,6 +195,7 @@ export function WithdrawSheet({ address, run, busy, onClose }: { address: Addres
         <p className="py-6 text-sm text-muted-foreground">Your private balance is empty. Add money first.</p>
       ) : (
         <>
+          <TokenPicker value={token} onChange={setToken} />
           <p className="text-sm text-muted-foreground">
             {COPY.privateBalance}:{" "}
             {balance !== undefined ? (
@@ -197,7 +203,7 @@ export function WithdrawSheet({ address, run, busy, onClose }: { address: Addres
             ) : status === "working" ? (
               <span className="animate-pulse">updating…</span>
             ) : (
-              <button type="button" className="text-primary underline" onClick={() => void requestReveal(address, [{ handle: handle!, contract: TOKENS.cusdc }])}>
+              <button type="button" className="text-primary underline" onClick={() => void requestReveal(address, [{ handle: handle!, contract: token.confidential }])}>
                 {COPY.showAmount}
               </button>
             )}

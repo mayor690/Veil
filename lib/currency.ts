@@ -58,3 +58,16 @@ export type RateMap = Record<string, { rate: number; source: RateSource }>;
 export type RatesPayload = { base: "USD"; updatedAt: number; rates: RateMap };
 
 export const currencyOf = (code: string) => CURRENCIES.find((c) => c.code === code) ?? CURRENCIES[0];
+
+/**
+ * The symbol people expect to see for each currency. Where several currencies share "$" or "kr",
+ * a short prefix keeps them apart. Currencies without a widely used symbol keep their code.
+ */
+export const SYMBOLS: Record<string, string> = {
+  USD: "$", EUR: "€", GBP: "£", NGN: "₦", GHS: "GH₵", KES: "KSh", ZAR: "R", EGP: "E£", UGX: "USh", MAD: "DH", XOF: "F CFA",
+  ETB: "Br", ZMW: "ZK", BRL: "R$", MXN: "MX$", ARS: "AR$", COP: "COL$", CLP: "CLP$", PEN: "S/", CAD: "CA$", CNY: "CN¥",
+  JPY: "¥", INR: "₹", KRW: "₩", IDR: "Rp", PHP: "₱", VND: "₫", THB: "฿", SGD: "S$", HKD: "HK$", TWD: "NT$", MYR: "RM",
+  PKR: "Rs", BDT: "৳", LKR: "Rs", AED: "AED", SAR: "SAR", ILS: "₪", TRY: "₺", UAH: "₴", CHF: "CHF", SEK: "kr", NOK: "kr",
+  DKK: "kr", PLN: "zł", CZK: "Kč", HUF: "Ft", AUD: "A$", NZD: "NZ$",
+};
+export const symbolOf = (code: string) => SYMBOLS[code] ?? code;

@@ -12,6 +12,8 @@ export type DirectSend = {
   at: number;
   /** The ciphertext handle of what the token moved, used to tell "paid" from "not sent". */
   handle?: string;
+  /** Which private token it was. Missing means the default one. */
+  token?: string;
 };
 
 const store = createLocalStore<DirectSend[]>("veil:direct-sends", []);

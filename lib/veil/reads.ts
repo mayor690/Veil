@@ -2,6 +2,7 @@ import { parseAbiItem, type Address } from "viem";
 import { payrollAbi, cusdcAbi, usdcAbi } from "./abi";
 import { logsClient, publicClient } from "./clients";
 import { PAYROLL_ADDRESS, TOKENS } from "./config";
+import { DEFAULT_TOKEN, type VeilToken } from "./tokens";
 
 export type Handle = `0x${string}`;
 
@@ -126,12 +127,12 @@ export type TokenState = {
   isAgent?: boolean;
 };
 
-export async function loadTokenState(owner: Address): Promise<TokenState> {
+export async function loadTokenState(owner: Address, token: VeilToken = DEFAULT_TOKEN): Promise<TokenState> {
   const [usdc, cusdcHandle, operator] = await Promise.all([
-    publicClient.readContract({ address: TOKENS.usdc, abi: usdcAbi, functionName: "balanceOf", args: [owner] }),
-    publicClient.readContract({ address: TOKENS.cusdc, abi: cusdcAbi, functionName: "confidentialBalanceOf", args: [owner] }),
-    PAYROLL_ADDRESS
-      ? publicClient.readContract({ address: TOKENS.cusdc, abi: cusdcAbi, functionName: "isOperator", args: [owner, PAYROLL_ADDRESS] })
+    publicClient.readContract({ address: token.underlying, abi: usdcAbi, functionName: "balanceOf", args: [owner] }),
+    publicClient.readContract({ address: token.confidential, abi: cusdcAbi, functionName: "confidentialBalanceOf", args: [owner] }),
+    PAYROLL_ADDRESS && token.payroll
+      ? publicClient.readContract({ address: token.confidential, abi: cusdcAbi, functionName: "isOperator", args: [owner, PAYROLL_ADDRESS] })
       : Promise.resolve(false),
   ]);
   return { usdc, cusdcHandle, operator };
@@ -180,15 +181,16 @@ export function loadSnapshotCached(owner: Address, maxAgeMs = 0): Promise<LiveSn
 
 const tokMem = new Map<string, { s: TokenState; at: number }>();
 const tokInflight = new Map<string, Promise<TokenState>>();
-export const peekTokenState = (owner: Address) => tokMem.get(owner.toLowerCase())?.s;
+const tokKey = (owner: Address, token: VeilToken) => `${owner.toLowerCase()}:${token.id}`;
+export const peekTokenState = (owner: Address, token: VeilToken = DEFAULT_TOKEN) => tokMem.get(tokKey(owner, token))?.s;
 
-export function loadTokenStateCached(owner: Address, maxAgeMs = 0): Promise<TokenState> {
-  const key = owner.toLowerCase();
+export function loadTokenStateCached(owner: Address, maxAgeMs = 0, token: VeilToken = DEFAULT_TOKEN): Promise<TokenState> {
+  const key = tokKey(owner, token);
   const hit = tokMem.get(key);
   if (hit && maxAgeMs > 0 && Date.now() - hit.at < maxAgeMs) return Promise.resolve(hit.s);
   const pending = tokInflight.get(key);
   if (pending) return pending;
-  const p = loadTokenState(owner)
+  const p = loadTokenState(owner, token)
     .then((s) => { tokMem.set(key, { s, at: Date.now() }); return s; })
     .finally(() => { tokInflight.delete(key); });
   tokInflight.set(key, p);
