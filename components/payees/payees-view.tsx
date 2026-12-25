@@ -20,6 +20,7 @@ import {
 } from "@/lib/veil/book";
 import { usePayroll, useLive } from "@/lib/veil/use-live";
 import { shortAddress } from "@/lib/wallet";
+import { BackupCard } from "@/components/payees/backup-card";
 import { cn } from "@/lib/utils";
 
 function PayeeSheet({
@@ -205,9 +206,10 @@ function Live() {
 
   return (
     <>
-      <PageHeader title="Payees" note="Everyone you pay, with names and optional @handles. Saved in this browser only.">
+      <PageHeader title="Payees" note="Everyone you pay, with names and optional @handles. Turn on backup to keep them on any device.">
         {payees.length > 0 && add}
       </PageHeader>
+      <BackupCard />
       {unnamed.length > 0 && (
         <Card className="mb-6 p-5">
           <h2 className="text-sm font-medium">People on your spending rules without a name</h2>

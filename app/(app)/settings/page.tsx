@@ -11,6 +11,7 @@ import { ChainBadge } from "@/components/chain-badge";
 import { CurrencySheet } from "@/components/currency-sheet";
 import { PermissionCard } from "@/components/payouts/permission-card";
 import { RecoveryCard } from "@/components/recovery-card";
+import { BackupCard } from "@/components/payees/backup-card";
 import { NotificationsCard } from "@/components/notifications-card";
 import { SecurityCard } from "@/components/security-card";
 import { ThemeSwitch } from "@/components/theme-switch";
@@ -133,10 +134,12 @@ export default function Settings() {
                   <div className="px-5 py-4 md:px-6">
                     <label className="text-sm font-medium" htmlFor="profile-name">Display name</label>
                     <input id="profile-name" className={input} maxLength={40} placeholder="Your name" disabled={w.demo} value={w.demo ? "Demo" : profile.name} onChange={(e) => updateProfile(() => ({ name: e.target.value }))} />
-                    <p className="mt-2 text-xs text-muted-foreground">Your avatar is made from your name and wallet. The name stays in this browser. It is never shared or put onchain.</p>
+                    <p className="mt-2 text-xs text-muted-foreground">Your avatar is made from your name and wallet. The name stays in this browser, and in your encrypted contact backup if you turn it on. It is never put onchain.</p>
                   </div>
                 </Section>
               )}
+
+              {w.address && !w.demo && <BackupCard />}
 
               <RecoveryCard />
 

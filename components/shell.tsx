@@ -11,6 +11,7 @@ import { Sheet } from "./ui/sheet";
 import { CommandPalette, openPalette } from "./command-palette";
 import { AssistantFab } from "./assistant/fab";
 import { AutoReveal } from "./auto-reveal";
+import { BackupSync } from "@/components/backup-sync";
 import { NoticeWatcher } from "./notice-watcher";
 import { PwaPrompt } from "./pwa-prompt";
 import { AccountAvatar } from "./account-avatar";
@@ -235,6 +236,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <Warmup />
         <AutoReveal />
         <NoticeWatcher />
+        <BackupSync />
         <PwaPrompt />
       </PrivacyProvider>
       </LazyMotion>

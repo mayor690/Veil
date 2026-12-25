@@ -37,5 +37,9 @@ export function createLocalStore<T>(prefix: string, fallback: T) {
     return [value, update] as const;
   }
 
-  return { useStoreValue };
+  /** Read or write a value outside React (used by backup and restore). */
+  const get = (owner: string) => read(owner.toLowerCase());
+  const set = (owner: string, value: T) => write(owner.toLowerCase(), value);
+
+  return { useStoreValue, get, set };
 }

@@ -1,0 +1,195 @@
+"use client";
+import { useEffect, useSyncExternalStore } from "react";
+import type { Address } from "viem";
+import { getWalletClient } from "@/lib/veil/clients";
+import { BOOK_CHANGED, readMeta, touchBook, writeMeta } from "@/lib/veil/book-meta";
+import { decryptJson, encryptJson, keyFromSignature, keyMessage } from "@/lib/veil/book-crypto";
+import { payeeStore, type Payee } from "@/lib/veil/book";
+import { profileStore } from "@/lib/veil/profile";
+import { withTimeout } from "@/lib/veil/timeout";
+
+/** What a backup holds. Add fields here and old backups still load. */
+type BookData = { v: 1; updatedAt: number; payees: Payee[]; profileName: string };
+
+export type BackupPhase = "off" | "working" | "synced" | "error" | "unavailable";
+export type BackupState = { phase: BackupPhase; message?: string; at?: number };
+
+const ls = {
+  get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } },
+  set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* storage blocked */ } },
+  del: (k: string) => { try { localStorage.removeItem(k); } catch { /* storage blocked */ } },
+};
+const kOn = (o: string) => `veil:book-on:${o.toLowerCase()}`;
+const kKey = (o: string) => `veil:book-key:${o.toLowerCase()}`;
+const kTok = (o: string) => `veil:book-token:${o.toLowerCase()}`;
+export const backupEnabled = (owner: string) => ls.get(kOn(owner)) === "1";
+
+/* ---- a tiny shared status, so every screen shows the same thing ---- */
+let state: BackupState = { phase: "off" };
+const listeners = new Set<() => void>();
+const set = (s: BackupState) => { state = s; listeners.forEach((l) => l()); };
+const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
+export const useBackupState = () => useSyncExternalStore(subscribe, () => state, () => ({ phase: "off" }) as BackupState);
+
+/* ---- server calls ---- */
+let configured: boolean | undefined;
+export async function backupAvailable(): Promise<boolean> {
+  if (configured !== undefined) return configured;
+  try {
+    const res = await fetch("/api/book?status=1", { cache: "no-store" });
+    configured = res.ok && Boolean(((await res.json()) as { configured?: boolean }).configured);
+  } catch { configured = false; }
+  return configured;
+}
+
+const loginMessage = (address: string, ts: number) => `Veil contacts backup\nSign in to save and restore your contacts.\nAddress: ${address.toLowerCase()}\nTime: ${ts}`;
+const sign = (owner: Address, message: string) =>
+  withTimeout(getWalletClient(owner).signMessage({ account: owner, message }), 90_000, "Your wallet didn't respond. Try again.");
+
+async function token(owner: Address): Promise<string> {
+  try {
+    const saved = JSON.parse(ls.get(kTok(owner)) ?? "null") as { token: string; expires: number } | null;
+    if (saved && saved.expires - Date.now() > 86_400_000) return saved.token;
+  } catch { /* sign in again */ }
+  const ts = Date.now();
+  const signature = await sign(owner, loginMessage(owner, ts));
+  const res = await fetch("/api/book/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ address: owner, ts, signature }) });
+  const data = (await res.json().catch(() => ({}))) as { token?: string; expires?: number; error?: string };
+  if (!res.ok || !data.token) throw new Error(data.error ?? "Couldn't sign in to your backup.");
+  ls.set(kTok(owner), JSON.stringify({ token: data.token, expires: data.expires }));
+  return data.token;
+}
+
+async function dataKey(owner: Address): Promise<string> {
+  const saved = ls.get(kKey(owner));
+  if (saved) return saved;
+  const key = await keyFromSignature(await sign(owner, keyMessage(owner)));
+  ls.set(kKey(owner), key);
+  return key;
+}
+
+async function api(owner: Address, init?: RequestInit) {
+  const res = await fetch("/api/book", { ...init, headers: { ...(init?.headers ?? {}), Authorization: `Bearer ${await token(owner)}`, "Content-Type": "application/json" }, cache: "no-store" });
+  if (res.status === 401) { ls.del(kTok(owner)); }
+  const data = (await res.json().catch(() => ({}))) as { book?: { blob: string; updatedAt: number } | null; error?: string };
+  if (!res.ok) throw new Error(data.error ?? "Backup didn't answer.");
+  return data;
+}
+
+/* ---- merging ---- */
+const mergePayees = (primary: Payee[], other: Payee[]) => {
+  const seen = new Set(primary.map((p) => p.address.toLowerCase()));
+  return [...primary, ...other.filter((p) => !seen.has(p.address.toLowerCase()))];
+};
+
+function readLocal(owner: Address): BookData {
+  return { v: 1, updatedAt: readMeta(owner).updatedAt || Date.now(), payees: payeeStore.get(owner), profileName: profileStore.get(owner).name };
+}
+function applyLocal(owner: Address, data: Pick<BookData, "payees" | "profileName">) {
+  payeeStore.set(owner, data.payees);
+  profileStore.set(owner, { name: data.profileName });
+}
+
+/* ---- the sync itself ---- */
+let running = false;
+export async function syncNow(owner: Address): Promise<void> {
+  if (running) return;
+  running = true;
+  set({ phase: "working", message: "Syncing your contacts" });
+  try {
+    const key = await dataKey(owner);
+    const meta = readMeta(owner);
+    const { book } = await api(owner);
+    let remote: BookData | undefined;
+    if (book) {
+      try { remote = await decryptJson<BookData>(key, book.blob); }
+      catch {
+        ls.del(kKey(owner));
+        throw new Error("This wallet couldn't unlock the saved contacts. Your wallet may sign differently on this device. Use Export and Import instead.");
+      }
+    }
+    const local = readLocal(owner);
+    const localDirty = meta.updatedAt > meta.syncedAt;
+    const remoteNewer = Boolean(book && book.updatedAt > meta.syncedAt);
+    let merged: BookData | undefined;
+    if (remote && remoteNewer && !localDirty && meta.syncedAt) {
+      merged = remote; // nothing changed here, so take the newer backup
+    } else if (remote && (remoteNewer || !meta.syncedAt)) {
+      merged = { v: 1, updatedAt: Date.now(), payees: mergePayees(remote.payees, local.payees), profileName: remote.profileName || local.profileName }; // both sides changed, keep everyone
+    } else if (!remote || localDirty) {
+      merged = local; // this device is the newest
+    }
+    if (merged) {
+      if (merged !== local) applyLocal(owner, merged);
+      const stamp = Date.now();
+      const blob = await encryptJson(key, { ...merged, updatedAt: stamp });
+      if (merged !== remote || localDirty || !meta.syncedAt) await api(owner, { method: "PUT", body: JSON.stringify({ blob, updatedAt: stamp }) });
+      writeMeta(owner, { updatedAt: stamp, syncedAt: stamp });
+      set({ phase: "synced", at: stamp });
+    } else {
+      set({ phase: "synced", at: meta.syncedAt });
+    }
+  } catch (e) {
+    set({ phase: "error", message: e instanceof Error ? e.message : "Couldn't sync your contacts." });
+  } finally {
+    running = false;
+  }
+}
+
+/** Turn backup on. Checks the wallet signs the same way twice, because the key comes from that signature. */
+export async function enableBackup(owner: Address): Promise<void> {
+  set({ phase: "working", message: "Setting up your backup" });
+  try {
+    if (!(await backupAvailable())) { set({ phase: "unavailable" }); return; }
+    const first = await sign(owner, keyMessage(owner));
+    const second = await sign(owner, keyMessage(owner));
+    if (first !== second) {
+      set({ phase: "error", message: "Your wallet signs differently each time, so a backup couldn't be unlocked on another device. Use Export and Import instead." });
+      return;
+    }
+    ls.set(kKey(owner), await keyFromSignature(first));
+    ls.set(kOn(owner), "1");
+    touchBook(owner);
+    running = false;
+    await syncNow(owner);
+  } catch (e) {
+    set({ phase: "error", message: e instanceof Error ? e.message : "Couldn't turn on backup." });
+  }
+}
+
+export function disableBackup(owner: Address) {
+  ls.del(kOn(owner)); ls.del(kKey(owner)); ls.del(kTok(owner));
+  set({ phase: "off" });
+}
+
+/* ---- export and import: works anywhere, no server needed ---- */
+export function exportBook(owner: Address): string {
+  return JSON.stringify({ app: "veil", kind: "contacts", ...readLocal(owner) }, null, 2);
+}
+export function importBook(owner: Address, text: string): number {
+  const parsed = JSON.parse(text) as Partial<BookData> & { app?: string };
+  const incoming = Array.isArray(parsed.payees) ? parsed.payees.filter((p) => p && typeof p.address === "string" && typeof p.name === "string") : [];
+  if (parsed.app !== "veil" || (!incoming.length && !parsed.profileName)) throw new Error("That file isn't a Veil contacts export.");
+  const local = readLocal(owner);
+  const merged = mergePayees(local.payees, incoming.map((p) => ({ ...p, id: p.id || crypto.randomUUID(), role: p.role || "Other" })));
+  applyLocal(owner, { payees: merged, profileName: local.profileName || parsed.profileName || "" });
+  touchBook(owner);
+  return merged.length - local.payees.length;
+}
+
+/** Keeps the backup current: once when you sign in, then a few seconds after any change. Mount once. */
+export function useBackupSync(owner?: Address) {
+  useEffect(() => {
+    if (!owner) { set({ phase: "off" }); return; }
+    if (!backupEnabled(owner)) { set({ phase: "off" }); return; }
+    void syncNow(owner);
+    let timer: number | undefined;
+    const onChange = (e: Event) => {
+      if ((e as CustomEvent<string>).detail !== owner.toLowerCase() || !backupEnabled(owner)) return;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => void syncNow(owner), 2500);
+    };
+    window.addEventListener(BOOK_CHANGED, onChange);
+    return () => { window.removeEventListener(BOOK_CHANGED, onChange); window.clearTimeout(timer); };
+  }, [owner]);
+}

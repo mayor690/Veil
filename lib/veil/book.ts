@@ -3,6 +3,7 @@ import { useCallback, useMemo } from "react";
 import { isAddress, type Address } from "viem";
 import { createLocalStore } from "@/lib/local-store";
 import { shortAddress } from "@/lib/wallet";
+import { touchBook } from "@/lib/veil/book-meta";
 
 export const ROLES = ["Employee", "Contractor", "Agent", "Other"] as const;
 export type Role = (typeof ROLES)[number];
@@ -18,6 +19,8 @@ export type Payee = {
 };
 
 const store = createLocalStore<Payee[]>("veil:payees", []);
+/** Raw access for backup and restore. */
+export const payeeStore = { get: store.get, set: store.set };
 
 /** Normalize user input to a stored handle, or empty string if none. */
 export function normalizeHandle(raw: string): string {
@@ -112,9 +115,10 @@ export function usePayees(owner?: Address) {
       const next = { ...p, id, handle: handle || undefined } as Payee;
       return all.some((x) => x.id === id) ? all.map((x) => (x.id === id ? next : x)) : [...all, next];
     });
-  }, [update]);
+    touchBook(owner);
+  }, [update, owner]);
 
-  const remove = useCallback((id: string) => update((all) => all.filter((p) => p.id !== id)), [update]);
+  const remove = useCallback((id: string) => { update((all) => all.filter((p) => p.id !== id)); touchBook(owner); }, [update, owner]);
 
   return { payees, nameOf, find, findByHandle, resolve, search, save, remove };
 }
