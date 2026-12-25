@@ -21,6 +21,29 @@ export function buildRequestLink(r: PayRequest): string {
   return `${shareBase()}/payouts?${q.toString()}`;
 }
 
+/** Event the Send screen listens for, so a pasted request can fill it in without a reload. */
+export const APPLY_REQUEST = "veil:apply-request";
+export const requestToQuery = (r: PayRequest) => {
+  const q = new URLSearchParams({ to: r.to });
+  if (r.amount) q.set("amount", r.amount);
+  if (r.memo) q.set("memo", r.memo);
+  return q.toString();
+};
+
+/**
+ * Make sense of whatever was pasted: a full link, a path like /payouts?to=0x…, a bare "to=0x…&amount=5", a message that
+ * contains a link, or just a wallet address. Anything that does not check out gives undefined.
+ */
+export function parseRequestInput(input: string): PayRequest | undefined {
+  const text = input.trim();
+  if (!text) return undefined;
+  if (isAddress(text)) return { to: text as Address };
+  const link = text.match(/https?:\/\/\S+/)?.[0] ?? text;
+  const i = link.indexOf("?");
+  const search = (i >= 0 ? link.slice(i) : link.includes("to=") ? `?${link}` : "").split("#")[0];
+  return search ? readRequest(search) : undefined;
+}
+
 /** Read a request from a URL query. Anything that does not check out is ignored, never trusted. */
 export function readRequest(search: string): PayRequest | undefined {
   const q = new URLSearchParams(search);

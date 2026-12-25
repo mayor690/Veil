@@ -1,9 +1,10 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { LifeBuoy, CalendarClock, Copy, CornerDownLeft, Eye, LayoutGrid, Plus, Search, Send, Settings, ShieldCheck, Users, Activity, type LucideIcon } from "lucide-react";
 import { usePrivacy } from "@/components/privacy";
 import { notify } from "@/lib/toast";
+import { APPLY_REQUEST, parseRequestInput, requestToQuery } from "@/lib/share";
 import { useWallet } from "@/lib/use-wallet";
 import { cn } from "@/lib/utils";
 
@@ -18,6 +19,7 @@ type Cmd = { id: string; label: string; hint?: string; icon: LucideIcon; run: ()
 export function CommandPaletteImpl() {
   const isOpen = useOpen();
   const router = useRouter();
+  const path = usePathname();
   const { toggle, revealed } = usePrivacy();
   const w = useWallet();
   const [q, setQ] = useState("");
@@ -66,7 +68,19 @@ export function CommandPaletteImpl() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   ], [revealed, w.live, w.address]);
 
-  const shown = commands.filter((c) => `${c.label} ${c.hint ?? ""}`.toLowerCase().includes(q.trim().toLowerCase()));
+  // A pasted payment request (or wallet address) becomes the first result, ready to open on Send.
+  const pasted = useMemo(() => parseRequestInput(q), [q]);
+  const pasteCmd: Cmd | undefined = pasted ? {
+    id: "paste",
+    label: pasted.amount || pasted.memo ? `Pay this request${pasted.amount ? ` · $${Number(pasted.amount).toLocaleString()}` : ""}` : "Send to this address",
+    hint: pasted.to.slice(0, 6) + "…" + pasted.to.slice(-4),
+    icon: Send,
+    run: () => {
+      if (path === "/payouts") window.dispatchEvent(new CustomEvent(APPLY_REQUEST, { detail: pasted }));
+      else router.push(`/payouts?${requestToQuery(pasted)}`);
+    },
+  } : undefined;
+  const shown = pasteCmd ? [pasteCmd] : commands.filter((c) => `${c.label} ${c.hint ?? ""}`.toLowerCase().includes(q.trim().toLowerCase()));
   const choose = (c?: Cmd) => { if (!c) return; set(false); c.run(); };
 
   return (

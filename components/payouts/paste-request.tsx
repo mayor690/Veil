@@ -1,0 +1,36 @@
+"use client";
+import { useRef, useState } from "react";
+import { ClipboardPaste, X } from "lucide-react";
+import { button } from "@/components/ui/button";
+import { parseRequestInput, type PayRequest } from "@/lib/share";
+
+/** Paste a payment request link (or a wallet address). It checks the text and hands back what it found. */
+export function PasteRequest({ onApply, autoFocus }: { onApply: (r: PayRequest) => void; autoFocus?: boolean }) {
+  const [text, setText] = useState("");
+  const [error, setError] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+
+  function read(value: string) {
+    setText(value);
+    const r = parseRequestInput(value);
+    if (r) { setError(""); setText(""); onApply(r); return; }
+    setError(value.trim().length > 6 ? "That doesn’t look like a Veil payment request or a wallet address." : "");
+  }
+
+  async function paste() {
+    try { read(await navigator.clipboard.readText()); }
+    catch { input.current?.focus(); setError("Your browser blocked the clipboard. Press and hold in the box, then choose Paste."); }
+  }
+
+  return (
+    <div>
+      <div className="flex gap-2">
+        <input ref={input} autoFocus={autoFocus} className="field min-w-0 flex-1 font-mono text-xs" placeholder="Paste a request link or address" aria-label="Payment request link" autoComplete="off" autoCapitalize="off" spellCheck={false}
+          value={text} onChange={(e) => read(e.target.value)} onPaste={(e) => { const v = e.clipboardData.getData("text"); if (v) { e.preventDefault(); read(v); } }} />
+        <button type="button" className={button("secondary", "shrink-0 px-4")} onClick={paste}><ClipboardPaste className="size-4" />Paste</button>
+        {text && <button type="button" aria-label="Clear" className={button("ghost", "shrink-0 px-3")} onClick={() => { setText(""); setError(""); }}><X className="size-4" /></button>}
+      </div>
+      {error && <p role="alert" className="mt-2 text-xs text-warning">{error}</p>}
+    </div>
+  );
+}

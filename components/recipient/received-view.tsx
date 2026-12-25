@@ -162,6 +162,7 @@ export function ReceivedPanel({ address }: { address: Address }) {
   return (
     <div className="max-w-3xl">
       <RequestCard address={address} />
+      <div className="h-2" />
       <InboundList address={address} />
       <DirectInbound address={address} />
     </div>

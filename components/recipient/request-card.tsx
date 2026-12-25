@@ -1,35 +1,37 @@
 "use client";
 import { useMemo, useState } from "react";
-import { Copy, Link2, Share2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ClipboardPaste, Copy, Link2, Share2 } from "lucide-react";
 import type { Address } from "viem";
+import { PasteRequest } from "@/components/payouts/paste-request";
 import { AmountInput } from "@/components/ui/amount-input";
 import { button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { buildRequestLink } from "@/lib/share";
+import { Sheet } from "@/components/ui/sheet";
+import { buildRequestLink, requestToQuery } from "@/lib/share";
 import { notify } from "@/lib/toast";
 
-/** Ask to be paid: makes a link that opens the payer's Send screen with your address and amount filled in. */
-export function RequestCard({ address }: { address: Address }) {
+function Tile({ icon: Icon, title, note, onClick }: { icon: typeof Link2; title: string; note: string; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} className="group flex min-h-[4.5rem] items-center gap-3.5 rounded-3xl border border-border bg-card p-4 text-left shadow-[var(--shadow-soft)] transition hover:border-border-strong active:scale-[0.99]">
+      <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-primary/12 text-primary"><Icon className="size-5" /></span>
+      <span className="min-w-0"><span className="block text-sm font-medium">{title}</span><span className="mt-0.5 block text-xs leading-snug text-muted-foreground">{note}</span></span>
+    </button>
+  );
+}
+
+/** Make a link that asks to be paid. It opens in a sheet, so the Received screen stays calm. */
+function CreateRequest({ address, onClose }: { address: Address; onClose: () => void }) {
   const [amount, setAmount] = useState("");
   const [memo, setMemo] = useState("");
   const link = useMemo(() => buildRequestLink({ to: address, amount: Number(amount) > 0 ? amount : undefined, memo }), [address, amount, memo]);
   const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
-
   const copy = async () => {
     try { await navigator.clipboard.writeText(link); notify({ tone: "success", title: "Request link copied" }); }
     catch { notify({ tone: "error", title: "Couldn’t copy", body: "Select the link and copy it by hand." }); }
   };
-
   return (
-    <Card className="mt-6 p-5 md:p-6">
-      <div className="flex items-center gap-3">
-        <span className="grid size-10 place-items-center rounded-xl bg-primary/10 text-primary"><Link2 className="size-5" /></span>
-        <div>
-          <h2 className="font-medium">Request a payment</h2>
-          <p className="text-xs text-muted-foreground">Send this link to whoever pays you. It opens their Send screen, filled in.</p>
-        </div>
-      </div>
-      <div className="mt-5 space-y-4">
+    <Sheet title="Request money" subtitle="Send the link to whoever pays you." onClose={onClose}>
+      <div className="space-y-4 pb-2">
         <AmountInput label="Amount (optional)" id="request-amount" value={amount} onChange={setAmount} chips={["100", "500", "1000"]} />
         <label className="block text-sm">Note (optional)
           <input className="field mt-2" maxLength={80} placeholder="March invoice" value={memo} onChange={(e) => setMemo(e.target.value)} />
@@ -42,8 +44,36 @@ export function RequestCard({ address }: { address: Address }) {
           <button type="button" className={button("primary", "flex-1")} onClick={copy}><Copy className="size-4" />Copy link</button>
           {canShare && <button type="button" className={button("secondary", "flex-1")} onClick={() => navigator.share({ title: "Payment request", text: memo || "Pay me with Veil", url: link }).catch(() => {})}><Share2 className="size-4" />Share</button>}
         </div>
-        <p className="text-xs text-muted-foreground">The link holds only your public address, the amount and the note. Others can see who was paid, never the amount you receive.</p>
+        <p className="text-xs leading-relaxed text-muted-foreground">The link holds only your public address, the amount and the note. Others can see who was paid, never the amount you receive.</p>
       </div>
-    </Card>
+    </Sheet>
+  );
+}
+
+/** Paste a request you were sent, and carry straight on to paying it. */
+function PayRequest({ onClose }: { onClose: () => void }) {
+  const router = useRouter();
+  return (
+    <Sheet title="Pay a request" subtitle="Paste the link you were sent. Veil fills in the rest." onClose={onClose}>
+      <div className="space-y-3 pb-2">
+        <PasteRequest autoFocus onApply={(r) => { onClose(); router.push(`/payouts?${requestToQuery(r)}`); }} />
+        <p className="text-xs leading-relaxed text-muted-foreground">You can also paste a wallet address. You will review everything on the Send screen before anything is sent.</p>
+      </div>
+    </Sheet>
+  );
+}
+
+/** Two small actions: ask to be paid, or pay a request someone sent you. */
+export function RequestCard({ address }: { address: Address }) {
+  const [open, setOpen] = useState<"create" | "pay">();
+  return (
+    <>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Tile icon={Link2} title="Request money" note="Make a link and get paid" onClick={() => setOpen("create")} />
+        <Tile icon={ClipboardPaste} title="Pay a request" note="Paste a link you were sent" onClick={() => setOpen("pay")} />
+      </div>
+      {open === "create" && <CreateRequest address={address} onClose={() => setOpen(undefined)} />}
+      {open === "pay" && <PayRequest onClose={() => setOpen(undefined)} />}
+    </>
   );
 }

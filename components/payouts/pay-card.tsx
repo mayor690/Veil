@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, Loader2, Lock, X } from "lucide-react";
+import { Check, ClipboardPaste, Loader2, Lock, X } from "lucide-react";
 import { parseUnits, type Address } from "viem";
 import { RevealButton } from "@/components/live/secret";
 import { AmountEntry } from "./amount-entry";
@@ -23,7 +23,8 @@ import { COPY } from "@/lib/copy";
 import { cn } from "@/lib/utils";
 import Link from "next/link";
 import { MultiPayout } from "./multi-payout";
-import { readRequest, type PayRequest } from "@/lib/share";
+import { APPLY_REQUEST, readRequest, type PayRequest } from "@/lib/share";
+import { PasteRequest } from "@/components/payouts/paste-request";
 import { RecipientPicker } from "./recipient-picker";
 
 type Run = ReturnType<typeof usePayroll>["run"];
@@ -112,6 +113,7 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
   const [many, setMany] = useState(false);
   const [phase, setPhase] = useState("");
   const [request, setRequest] = useState<PayRequest>();
+  const [pasteOpen, setPasteOpen] = useState(false);
   const requestApplied = useRef(false);
   const { nameOf, find } = usePayees(address);
 
@@ -139,6 +141,21 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
     setRequest(r);
     if (r.amount) setAmount(r.amount);
     if (!requestApplied.current) { requestApplied.current = true; setRecipient(r.to); }
+  }, []);
+
+  // A request pasted into the Send screen, or sent here from the search box while Send is already open.
+  const applyRequest = (r: PayRequest) => {
+    setRequest(r);
+    setRecipient(r.to);
+    setAmount(r.amount ?? "");
+    setPasteOpen(false);
+    requestApplied.current = true;
+  };
+  useEffect(() => {
+    const on = (e: Event) => { const r = (e as CustomEvent<PayRequest>).detail; if (r?.to) applyRequest(r); };
+    window.addEventListener(APPLY_REQUEST, on);
+    return () => window.removeEventListener(APPLY_REQUEST, on);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // The last few different people you paid, newest first, from both quick sends and spending-rule payments.
@@ -250,9 +267,23 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
         )
       ) : (
       <form onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+        {!request && (
+          <div className="mb-5">
+            {pasteOpen ? (
+              <PasteRequest autoFocus onApply={applyRequest} />
+            ) : (
+              <button type="button" onClick={() => setPasteOpen(true)} className="flex min-h-11 w-full items-center gap-3 rounded-2xl bg-muted px-4 text-left text-sm text-muted-foreground transition hover:text-foreground">
+                <ClipboardPaste className="size-4 shrink-0 text-primary" />Got a payment request? Paste the link
+              </button>
+            )}
+          </div>
+        )}
         {request && (
           <div className="mb-6 rounded-2xl bg-primary/8 p-4 text-sm">
-            <p className="font-medium">Payment request</p>
+            <div className="flex items-start justify-between gap-3">
+              <p className="font-medium">Payment request</p>
+              <button type="button" aria-label="Remove this request" className="-mr-1.5 -mt-1.5 grid size-8 place-items-center rounded-full text-muted-foreground transition hover:bg-background/60" onClick={() => { setRequest(undefined); setRecipient(""); setAmount(""); }}><X className="size-4" /></button>
+            </div>
             <p className="mt-1 text-muted-foreground">
               From <span className="text-foreground">{nameOf(request.to)}</span>
               {request.amount ? <> for <span className="text-foreground">${Number(request.amount).toLocaleString()}</span></> : null}
