@@ -1,0 +1,144 @@
+import { createPublicClient, createWalletClient, formatEther, getAbiItem, getAddress, http, isAddress, parseAbi, parseEther, toFunctionSelector, type Abi, type AbiFunction, type Address, type Hex } from "viem";
+import { privateKeyToAccount } from "viem/accounts";
+import { ACTIVE_NETWORK } from "@/lib/chains";
+import { PAYROLL_ADDRESS } from "@/lib/veil/config";
+import { payrollAbi, cusdcAbi, usdcAbi } from "@/lib/veil/abi";
+import { TOKEN_LIST } from "@/lib/veil/tokens";
+import type { WireIntent } from "@/lib/sponsor-shared";
+import { bookConfigured, cmd, macFor } from "@/lib/server/book-store";
+import { appFee } from "@/lib/server/fee";
+
+/**
+ * Network-fee sponsorship, testnet only.
+ *
+ * A plain wallet pays the fee for its own transaction, so a server cannot pay it on the user's behalf. What Veil does
+ * instead is top the wallet up with just enough test BNB for the action it is about to sign, then the user signs and
+ * sends it as usual. Nothing here can move user funds, change policies or decrypt anything.
+ *
+ * The relayer key is separate from the auto-pay (agent) key and is only ever used to send test BNB to a user wallet.
+ */
+const sponsorKey = () => (process.env.SPONSOR_PRIVATE_KEY || process.env.RELAYER_PRIVATE_KEY || process.env.GAS_SPONSOR_PRIVATE_KEY || "").trim();
+export const sponsorshipEnabled = () =>
+  ACTIVE_NETWORK.testnet && process.env.SPONSORSHIP_ENABLED?.trim().toLowerCase() !== "false" && Boolean(sponsorKey()) && bookConfigured();
+
+export const DAILY_TX_LIMIT = Math.max(1, Number(process.env.SPONSORSHIP_DAILY_TX_LIMIT ?? 12));
+const DAILY_BUDGET_WEI = parseEther(process.env.SPONSORSHIP_DAILY_GAS_BUDGET?.trim() || "0.5");
+const MARGIN_NUM = 3n, MARGIN_DEN = 2n; // 1.5x
+const MIN_TOPUP = parseEther("0.0005");
+const MAX_INTENTS = 6;
+const rpc = () => process.env.RPC_URL?.trim() || ACTIVE_NETWORK.rpc[0];
+const pc = () => createPublicClient({ transport: http(rpc()) });
+
+const confidentialTransferAbi = parseAbi(["function confidentialTransfer(address to, bytes32 encryptedAmount, bytes inputProof) returns (bytes32)"]);
+
+/** Upper bounds on gas per call. They only size the top-up. The wallet keeps whatever it does not use. */
+const LIGHT = 300_000n, HEAVY = 2_500_000n;
+type Entry = { name: string; cap: bigint };
+let table: Map<string, Entry> | undefined;
+
+function add(map: Map<string, Entry>, to: Address, abi: Abi, name: string, cap: bigint) {
+  const item = getAbiItem({ abi, name }) as AbiFunction | undefined;
+  if (!item) return;
+  map.set(`${to.toLowerCase()}:${toFunctionSelector(item)}`, { name, cap });
+}
+
+/** Only Veil's own contracts and only the calls the app already makes. Nothing is taken from the client. */
+function allowlist(): Map<string, Entry> {
+  if (table) return table;
+  const m = new Map<string, Entry>();
+  for (const [n, cap] of [["createPolicy", HEAVY], ["updatePolicy", HEAVY], ["setPolicyActive", LIGHT], ["setRecipient", LIGHT], ["setAgent", LIGHT], ["setPaused", LIGHT],
+    ["pay", HEAVY], ["approvePayment", HEAVY], ["declinePayment", HEAVY], ["grantPaymentAudit", LIGHT], ["grantPolicyAudit", LIGHT]] as const) {
+    if (PAYROLL_ADDRESS) add(m, PAYROLL_ADDRESS, payrollAbi, n, cap);
+  }
+  for (const t of TOKEN_LIST) {
+    for (const [n, cap] of [["setOperator", LIGHT], ["wrap", HEAVY], ["unwrap", HEAVY], ["finalizeUnwrap", HEAVY]] as const) add(m, t.confidential, cusdcAbi, n, cap);
+    add(m, t.confidential, confidentialTransferAbi, "confidentialTransfer", HEAVY);
+    if (t.mintable && ACTIVE_NETWORK.testnet) add(m, t.underlying, usdcAbi, "mint", LIGHT);
+    add(m, t.underlying, usdcAbi, "approve", LIGHT);
+    add(m, t.underlying, usdcAbi, "transfer", LIGHT);
+  }
+  table = m;
+  return m;
+}
+
+export type Checked = { ok: true; cap: bigint; names: string[] } | { ok: false; error: string };
+
+/** Every intent must be an allowlisted contract and function. Native value is never part of an intent. */
+export function checkIntents(raw: unknown): Checked {
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length > MAX_INTENTS) return { ok: false, error: "That request isn’t valid." };
+  let cap = 0n; const names: string[] = [];
+  for (const i of raw as Partial<WireIntent & { value?: unknown }>[]) {
+    if (!i || typeof i.to !== "string" || !isAddress(i.to) || typeof i.selector !== "string" || !/^0x[0-9a-fA-F]{8}$/.test(i.selector)) return { ok: false, error: "That request isn’t valid." };
+    if (i.value !== undefined && i.value !== null && String(i.value) !== "0" && String(i.value) !== "0x0") return { ok: false, error: "Veil only covers fees for calls that send no value." };
+    const hit = allowlist().get(`${i.to.toLowerCase()}:${i.selector.toLowerCase()}`);
+    if (!hit) return { ok: false, error: "Veil can only cover fees for its own actions." };
+    cap += hit.cap; names.push(hit.name);
+  }
+  return { ok: true, cap, names };
+}
+
+// ---- session token: proves the wallet signed in, 24 hours, its own namespace
+export function issueSponsorToken(address: string): { token: string; expires: number } {
+  const expires = Date.now() + 24 * 3_600_000;
+  const payload = `sp.${address.toLowerCase()}.${expires}`;
+  return { token: `${payload}.${macFor(payload)}`, expires };
+}
+export function readSponsorToken(header: string | null): string | undefined {
+  const raw = header?.replace(/^Bearer\s+/i, "");
+  const [ns, address, expires, mac] = (raw ?? "").split(".");
+  if (ns !== "sp" || !address || !expires || !mac || Number(expires) < Date.now()) return undefined;
+  const expected = macFor(`sp.${address}.${expires}`);
+  return expected.length === mac.length && expected === mac ? address : undefined;
+}
+
+const day = () => new Date().toISOString().slice(0, 10);
+const addrKey = (a: string) => `veil:sp:addr:${a.toLowerCase()}:${day()}`;
+const budgetKey = () => `veil:sp:budget:${day()}`;
+const UNIT = 1_000_000_000_000n; // budget is tracked in 1e-6 test BNB
+
+export async function quota(address: string): Promise<{ limit: number; used: number; remaining: number }> {
+  const used = Number((await cmd<string | null>(["GET", addrKey(address)])) ?? 0);
+  return { limit: DAILY_TX_LIMIT, used, remaining: Math.max(0, DAILY_TX_LIMIT - used) };
+}
+
+export type FundResult =
+  | { ok: true; covered: boolean; funded: boolean; hash?: Hex; amount?: string }
+  | { ok: false; status: number; error: string; reason: "limit" | "budget" | "funds" | "error" };
+
+export async function fund(addressRaw: string, intents: Checked & { ok: true }): Promise<FundResult> {
+  const address = getAddress(addressRaw) as Address;
+  const client = pc();
+  const gasPrice = await client.getGasPrice();
+  const need = (intents.cap * gasPrice * MARGIN_NUM) / MARGIN_DEN + appFee([]);
+  const balance = await client.getBalance({ address });
+  if (balance >= need) return { ok: true, covered: true, funded: false };
+
+  const n = intents.names.length;
+  const k = addrKey(address);
+  const used = await cmd<number>(["INCRBY", k, n]);
+  if (used === n) await cmd(["EXPIRE", k, 172_800]);
+  if (used > DAILY_TX_LIMIT) { await cmd(["DECRBY", k, n]); return { ok: false, status: 429, reason: "limit", error: "You’ve used today’s free network fees. You’ll pay the fee for this one." }; }
+
+  let amount = need - balance;
+  if (amount < MIN_TOPUP) amount = MIN_TOPUP;
+  const units = Number((amount + UNIT - 1n) / UNIT);
+  const spent = await cmd<number>(["INCRBY", budgetKey(), units]);
+  if (spent === units) await cmd(["EXPIRE", budgetKey(), 172_800]);
+  const rollback = async () => { await cmd(["DECRBY", k, n]).catch(() => undefined); await cmd(["DECRBY", budgetKey(), units]).catch(() => undefined); };
+  if (BigInt(spent) * UNIT > DAILY_BUDGET_WEI) { await rollback(); return { ok: false, status: 503, reason: "budget", error: "Free network fees are used up for today. You’ll pay the fee for this one." }; }
+
+  try {
+    const account = privateKeyToAccount(sponsorKey() as Hex);
+    const have = await client.getBalance({ address: account.address });
+    if (have < amount + parseEther("0.002")) { await rollback(); return { ok: false, status: 503, reason: "funds", error: "Free network fees are paused right now. You’ll pay the fee for this one." }; }
+    const wallet = createWalletClient({ account, transport: http(rpc()) });
+    const hash = await wallet.sendTransaction({ to: address, value: amount, chain: null });
+    await client.waitForTransactionReceipt({ hash, timeout: 30_000 });
+    console.info(JSON.stringify({ sponsor: "fund", addr: `${address.slice(0, 6)}…${address.slice(-4)}`, calls: intents.names, ok: true }));
+    return { ok: true, covered: false, funded: true, hash, amount: formatEther(amount) };
+  } catch {
+    await rollback();
+    console.info(JSON.stringify({ sponsor: "fund", addr: `${address.slice(0, 6)}…${address.slice(-4)}`, calls: intents.names, ok: false }));
+    return { ok: false, status: 502, reason: "error", error: "Couldn’t cover the network fee this time. You’ll pay the fee for this one." };
+  }
+}

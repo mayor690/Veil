@@ -1,4 +1,5 @@
 "use client";
+import { FeeNote } from "@/components/ui/fee-note";
 import { ACTIVE_NETWORK, isTestnet } from "@/lib/chains";
 import { notify } from "@/lib/toast";
 import { useEffect, useState } from "react";
@@ -218,7 +219,8 @@ export function AddMoneySheet({ address, run, busy, onClose }: { address: Addres
             autoFocus
           />
           <Progress items={items} />
-          <p className="mt-5 text-xs text-muted-foreground">
+          <FeeNote address={address} className="mt-4" />
+          <p className="mt-3 text-xs text-muted-foreground">
             You may be asked to confirm each step. Only you can see your private balance.
           </p>
         </>
@@ -318,7 +320,8 @@ export function WithdrawSheet({ address, run, busy, onClose, onSendOut }: { addr
               autoFocus
             />
           </div>
-          <p className="mt-5 text-xs text-muted-foreground">
+          <FeeNote address={address} className="mt-4" />
+          <p className="mt-3 text-xs text-muted-foreground">
             Your wallet may ask you to confirm twice. Your balance updates when it finishes.
           </p>
         </>

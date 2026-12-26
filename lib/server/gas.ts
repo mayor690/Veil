@@ -8,12 +8,12 @@ import { underLimit } from "@/lib/server/handle-store";
 export const GAS_TOPUP_THRESHOLD = "0.003";
 export { gasMessage } from "@/lib/gas-message";
 
-const sponsorKey = () => process.env.GAS_SPONSOR_PRIVATE_KEY?.trim();
+const sponsorKey = () => (process.env.SPONSOR_PRIVATE_KEY || process.env.RELAYER_PRIVATE_KEY || process.env.GAS_SPONSOR_PRIVATE_KEY || "").trim();
 export const dripAmount = () => process.env.GAS_DRIP_AMOUNT?.trim() || "0.01";
 export const DAILY_CAP = Number(process.env.GAS_DAILY_CAP ?? 200);
 const rpc = () => process.env.RPC_URL?.trim() || ACTIVE_NETWORK.rpc[0];
 
-export const gasEnabled = () => ACTIVE_NETWORK.testnet && Boolean(sponsorKey()) && bookConfigured();
+export const gasEnabled = () => ACTIVE_NETWORK.testnet && process.env.SPONSORSHIP_ENABLED?.trim().toLowerCase() !== "false" && Boolean(sponsorKey()) && bookConfigured();
 
 const publicClient = () => createPublicClient({ transport: http(rpc()) });
 

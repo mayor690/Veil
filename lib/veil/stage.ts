@@ -10,6 +10,7 @@ const LABELS = {
   confirming: "Waiting for BNB Chain",
   decrypting: "Unlocking your amounts",
   syncing: "Waiting for the privacy network",
+  sponsoring: "Covering your network fee",
   unwrapping: "Starting your withdrawal",
   finalizing: "Finishing your withdrawal",
 } as const;

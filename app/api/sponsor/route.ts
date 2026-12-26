@@ -1,0 +1,36 @@
+import { NextResponse } from "next/server";
+import { isAddress } from "viem";
+import { checkIntents, fund, quota, readSponsorToken, sponsorshipEnabled, DAILY_TX_LIMIT } from "@/lib/server/sponsor";
+import { clientIp, fail, guard, noStore } from "@/lib/server/handle-http";
+
+export const runtime = "nodejs";
+export const maxDuration = 45;
+
+/** Is fee sponsorship on, and how much is left today for this wallet? No balances or other wallets are exposed. */
+export async function GET(req: Request) {
+  if (!sponsorshipEnabled()) return NextResponse.json({ enabled: false }, { headers: noStore });
+  const address = new URL(req.url).searchParams.get("address");
+  let remaining: number | undefined;
+  if (address && isAddress(address)) { try { remaining = (await quota(address)).remaining; } catch { /* store down: treat as unknown */ } }
+  return NextResponse.json({ enabled: true, limit: DAILY_TX_LIMIT, remaining }, { headers: noStore });
+}
+
+/** Top a wallet up with just enough test BNB for the actions it is about to sign. Needs a signed-in session. */
+export async function POST(req: Request) {
+  if (!sponsorshipEnabled()) return fail("Network fee sponsorship is off.", 503);
+  const limited = await guard(req, "sponsor", 60);
+  if (limited) return limited;
+  const owner = readSponsorToken(req.headers.get("authorization"));
+  if (!owner) return fail("Sign in again to cover network fees.", 401);
+  const body = (await req.json().catch(() => null)) as { intents?: unknown } | null;
+  const checked = checkIntents(body?.intents);
+  if (!checked.ok) return fail(checked.error, 400);
+  try {
+    const res = await fund(owner, checked);
+    if (!res.ok) return NextResponse.json({ error: res.error, reason: res.reason }, { status: res.status, headers: noStore });
+    return NextResponse.json({ covered: res.covered, funded: res.funded, hash: res.hash, amount: res.amount }, { headers: noStore });
+  } catch {
+    void clientIp;
+    return fail("Couldn’t cover the network fee this time.", 502);
+  }
+}

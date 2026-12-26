@@ -9,6 +9,7 @@ import { isTestnet } from "@/lib/chains";
 import { isSelf, SELF_MESSAGE } from "@/lib/veil/self";
 import { DEFAULT_TOKEN, type VeilToken } from "./tokens";
 import { encryptUint64 as encrypt, getSdk } from "./zama";
+import { sponsorFor } from "./sponsor";
 
 export type Tx = { hash: `0x${string}` };
 
@@ -30,6 +31,7 @@ export function friendlyError(e: unknown): string {
   if (/user rejected|denied/i.test(msg)) return "Request declined in your wallet.";
   if (NOT_READY.test(msg)) return "The privacy network is still catching up with your latest transaction. Give it a minute, then try again.";
   if (/Relayer API error|relayer\.|gateway chain/i.test(msg)) return "The privacy network didn’t answer just now. Please try again in a moment.";
+  if (/insufficient funds|exceeds the balance of the account|gas required exceeds/i.test(msg)) return "This wallet has no test BNB for the network fee. Tap Get free gas in the banner, or use the faucet, then try again.";
   if (/InsufficientConfidentialBalance/i.test(msg)) return "Not enough in your private balance for that amount.";
   if (/UnshieldAlreadyFinalized/i.test(msg)) return "That withdrawal already completed. Refresh to see your balance.";
   if (/createWrappedToken|unshield is not a function|is not a function/i.test(msg)) {
@@ -63,6 +65,8 @@ async function waitReceipt(hash: `0x${string}`) {
 }
 
 async function send(account: Address, request: { address: Address; abi: Abi; functionName: string; args?: readonly unknown[] }): Promise<Tx> {
+  // Best effort: if Veil is covering network fees on testnet, top the wallet up first. Never blocks the payment.
+  await sponsorFor(account, [{ to: request.address, abi: request.abi, fn: request.functionName }]);
   const wallet = getWalletClient(account);
   try {
     setStage("signing");
@@ -103,6 +107,7 @@ export async function shield(account: Address, amount: bigint, token: VeilToken 
  */
 export async function unshield(account: Address, amount: bigint, token: VeilToken = DEFAULT_TOKEN): Promise<Tx> {
   if (amount <= 0n) throw new Error("Enter an amount above $0.");
+  await sponsorFor(account, [{ to: token.confidential, abi: cusdcAbi as Abi, fn: "unwrap" }, { to: token.confidential, abi: cusdcAbi as Abi, fn: "finalizeUnwrap" }]);
 
   const sdk = await getSdk(account);
   const create = (sdk as { createWrappedToken?: (addr: string) => { unshield: (n: bigint, opts?: object) => Promise<{ txHash?: string; hash?: string }> } }).createWrappedToken;
@@ -158,6 +163,11 @@ export type AddMoneyStep = "mint" | "move";
  */
 export async function addMoney(account: Address, amount: bigint, onStep?: (s: AddMoneyStep | "done") => void, token: VeilToken = DEFAULT_TOKEN): Promise<Tx> {
   if (amount <= 0n) throw new Error("Enter an amount above $0.");
+  await sponsorFor(account, [
+    ...(token.mintable && isTestnet ? [{ to: token.underlying, abi: usdcAbi as Abi, fn: "mint" }] : []),
+    { to: token.underlying, abi: usdcAbi as Abi, fn: "approve" },
+    { to: token.confidential, abi: cusdcAbi as Abi, fn: "wrap" },
+  ]);
   const balance = await publicClient.readContract({ address: token.underlying, abi: usdcAbi, functionName: "balanceOf", args: [account] });
   if (balance < amount) {
     if (!token.mintable || !isTestnet) throw new Error(`You need ${token.symbol} in your wallet first. Add some to your wallet, then try again.`);
@@ -276,6 +286,7 @@ export async function sendDirect(account: Address, to: Address, amount: bigint, 
   if (!isAddress(to)) throw new Error("Enter a valid wallet address.");
   if (isSelf(to, account)) throw new Error(SELF_MESSAGE);
   const enc = await encryptUint64([amount], token.confidential, account);
+  await sponsorFor(account, [{ to: token.confidential, abi: transferAbi as Abi, fn: "confidentialTransfer" }]);
   const wallet = getWalletClient(account);
   try {
     setStage("signing");

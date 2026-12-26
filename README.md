@@ -129,9 +129,35 @@ Sign-in is one sheet. A wallet comes first: one list shows every wallet installe
 - **Needs your OK.** Payments above your limit wait for you in Activity.
 - **Display currency.** Pick a currency with a flag (for example EUR, BRL, CNY, NGN, GHS). Balances and amounts are shown converted. Money and typed amounts stay USDC. Rates come from Chainlink FX price feeds (Ethereum mainnet), ECB reference rates via Frankfurter, and CoinGecko for currencies the other two do not cover, and are approximate.
 
-### Free test gas
+### Network fee sponsorship (testnet)
 
-New wallets, especially Google or email wallets, start with no test BNB for fees. When a wallet is low on gas, a banner offers **Get free gas**. The wallet signs a plain message, and Veil sends a small top-up (0.01 test BNB by default). Limits: once per wallet per day, three per network address per day, and a daily cap for everyone. It is **test network only** and switched off unless `GAS_SPONSOR_PRIVATE_KEY` and the storage keys are set. This is a top-up, not a fee-paying relayer. Paying fees on behalf of users on mainnet needs a paymaster and smart wallets, which is not built.
+On the test network Veil can cover network fees, so a brand-new wallet (a Google or email wallet starts with no test BNB) can still add money and send.
+
+**How it works, honestly.** On an ordinary wallet the sender always pays the fee for its own transaction, so a server cannot pay it on the user's behalf without new contracts or smart wallets. Veil does the closest safe thing: just before an action, it tops the wallet up with just enough test BNB for the calls that action makes. You still review and sign every transaction yourself, and nobody else submits it. Wallets that already hold 0.02 test BNB or more are never topped up and are never asked to sign anything extra.
+
+- **Allowlist only.** The server accepts a top-up request only for Veil's own contracts and the calls the app already makes (add money, withdraw, quick send, spending rules, approve or decline, operator permission, and test-USDC mint). It rejects any other contract or function, and any request that carries value. It never receives amounts or encrypted data, only the contract and function.
+- **Separate key, fees only.** The relayer key is its own key. It never signs for a user and is not the auto-pay (agent) key. It can do exactly one thing: send test BNB to the wallet that asked. It cannot set rules, decrypt, or move funds.
+- **One signature a day.** To prove you own the wallet, you sign a short plain message once. The session lasts 24 hours and only works for network-fee requests.
+- **Limits and fallback.** Per-wallet daily limit and a global daily budget. Past a limit, or if anything fails, the app carries on and you pay the fee, with a plain message. The app never blocks a payment because sponsorship failed.
+- **Kill switch.** Set `SPONSORSHIP_ENABLED=false` and the app behaves exactly as before.
+- **Fee hook.** The platform fee is zero. `lib/server/fee.ts` is the place a later app-level fee would plug in.
+
+Confirm screens say "Network fee: covered by Veil on testnet" only when Veil will really cover it for that wallet.
+
+| Variable | What it does |
+| --- | --- |
+| `SPONSOR_PRIVATE_KEY` (or `RELAYER_PRIVATE_KEY`) | Server secret. A dedicated test wallet funded with test BNB. Turns sponsorship on. Never reuse the auto-pay key. |
+| `SPONSORSHIP_ENABLED` | `false` switches it off. |
+| `SPONSORSHIP_DAILY_TX_LIMIT` | Calls covered per wallet per day. Default 12. |
+| `SPONSORSHIP_DAILY_GAS_BUDGET` | Test BNB the relayer may hand out per day across everyone. Default 0.5. |
+
+It needs the same storage keys as contact backups for its limits. **Threat model:** sponsorship improves the first-run experience, not privacy. It does not change what is public onchain, and amounts stay private through the same encrypted paths as before. A wallet could ask for fees for one action and use them for another; the daily limits keep that tiny. This is a testnet prototype, not a gas tank for mainnet. A fee-paying relayer on mainnet would need a paymaster and smart wallets.
+
+There is also an older **Get free gas** banner button that sends a one-off top-up to a wallet that is nearly empty. It shares the same key and kill switch.
+
+### Pay by scanning
+
+On Send, and in **Received → Pay a request**, a scan button next to Paste opens the camera. Point it at a Veil request QR or at someone's wallet QR (like the one in **Add money → Receive**). It fills in Send, and you review everything before anything is sent. It uses the browser's built-in QR reader where there is one and a small fallback otherwise, and the video never leaves your phone. Your own code is refused.
 
 ### Request QR
 
@@ -302,7 +328,8 @@ The runner encrypts each amount with the Zama SDK, calls `pay` as the agent, and
 | `NEXT_PUBLIC_VEIL_PAYROLL_ADDRESS` | Public | Deployed `VeilPayroll`. Empty means demo mode |
 | `NEXT_PUBLIC_SITE_URL` | Public | Canonical origin for absolute social-card URLs |
 | `NEXT_PUBLIC_PRIVY_APP_ID` | Public | [Privy](https://dashboard.privy.io) app ID that turns on "Continue with Google or email" (an embedded wallet). Empty hides the option |
-| `GAS_SPONSOR_PRIVATE_KEY` | Server secret | Optional. A dedicated test wallet funded with test BNB. Turns on **Get free gas**. Test network only. |
+| `SPONSOR_PRIVATE_KEY` | Server secret | Optional. A dedicated test wallet funded with test BNB. Turns on network-fee sponsorship (and **Get free gas**). Test network only. `GAS_SPONSOR_PRIVATE_KEY` still works. |
+| `SPONSORSHIP_ENABLED`, `SPONSORSHIP_DAILY_TX_LIMIT`, `SPONSORSHIP_DAILY_GAS_BUDGET` | Server | Optional. Kill switch (`false`), calls per wallet per day (12), and daily test BNB budget (0.5). |
 | `GAS_DRIP_AMOUNT`, `GAS_DAILY_CAP` | Server | Optional. Size of each top-up (default 0.01) and the daily cap across everyone (default 200). |
 | `NEXT_PUBLIC_NETWORK` | Public | Network name from `lib/chains.ts`. Empty means BNB Chain Testnet |
 | `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | **Secret** | Optional. Turns on encrypted contact backup and the public handle directory. Contact backup keeps names and @handles through clearing the browser and work on a new device. Use a free [Upstash Redis](https://upstash.com) database. Vercel KV's `KV_REST_API_URL` / `KV_REST_API_TOKEN` also work. Without it, contacts stay in the browser, with file export and import. The server only stores encrypted data |

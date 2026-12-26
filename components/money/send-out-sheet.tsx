@@ -1,4 +1,5 @@
 "use client";
+import { FeeNote } from "@/components/ui/fee-note";
 import { useEffect, useState } from "react";
 import { Loader2, ShieldAlert, TriangleAlert } from "lucide-react";
 import { formatUnits, isAddress, parseUnits, type Address } from "viem";
@@ -142,6 +143,7 @@ export function SendOutSheet({ address, run, busy, onClose }: { address: Address
             <input type="checkbox" className="mt-0.5 size-4 accent-[var(--color-primary)]" checked={ack} onChange={(e) => setAck(e.target.checked)} />
             <span>I checked the address and the network. I know this can’t be undone.</span>
           </label>
+          <FeeNote address={address} />
           <a href={explorerAddress(to)} target="_blank" rel="noopener noreferrer" className="block text-center text-xs text-primary underline">Look this address up on BscScan</a>
           {partial && <p role="alert" className="rounded-2xl bg-warning/10 p-3.5 text-xs leading-relaxed text-warning">Your withdrawal worked, but the send didn’t finish. The money is safe in your public balance. Close this and use Send out to try again.</p>}
         </div>

@@ -35,6 +35,8 @@ export const putBook = (address: string, book: StoredBook) => cmd(["SET", key(ad
 
 /** Short-lived bearer token proving a wallet signed in. Signed with a server-only secret. */
 const secret = () => token();
+/** For other server-only tokens that share this secret under their own prefix. */
+export const macFor = (payload: string) => createHmac("sha256", token()).update(payload).digest("hex");
 const sign = (payload: string) => createHmac("sha256", secret()).update(payload).digest("hex");
 
 export function issueToken(address: string): { token: string; expires: number } {

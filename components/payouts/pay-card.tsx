@@ -1,4 +1,5 @@
 "use client";
+import { FeeNote } from "@/components/ui/fee-note";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, ClipboardPaste, Loader2, Lock, X } from "lucide-react";
 import { isAddress, parseUnits, type Address } from "viem";
@@ -398,6 +399,7 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
           {busy === "pay" ? <Loader2 className="size-4 animate-spin" /> : <Lock className="size-4" />}
           {busy === "pay" ? phase || "Sending" : valid ? `Send $${Number(amount).toLocaleString()} to ${nameOf(to)}` : "Choose who and how much"}
         </button>
+        <FeeNote address={address} className="mt-3 justify-center" />
         <p className="mt-3 text-center text-xs text-muted-foreground">Others can see who was paid and when. Not the amount.</p>
       </form>
       )}

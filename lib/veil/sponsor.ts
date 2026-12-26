@@ -1,0 +1,91 @@
+"use client";
+import { useEffect, useState } from "react";
+import { toFunctionSelector, getAbiItem, type Abi, type AbiFunction, type Address } from "viem";
+import { ACTIVE_NETWORK } from "@/lib/chains";
+import { SPONSOR_COMFORT, sponsorMessage, type WireIntent } from "@/lib/sponsor-shared";
+import { getWalletClient, publicClient } from "@/lib/veil/clients";
+import { setStage } from "@/lib/veil/stage";
+import { withTimeout } from "@/lib/veil/timeout";
+import { useWallet } from "@/lib/use-wallet";
+
+/** A call the app is about to make: which contract, which function. */
+export type Call = { to: Address; abi: Abi; fn: string };
+export const intentOf = (c: Call): WireIntent => {
+  const item = getAbiItem({ abi: c.abi, name: c.fn }) as AbiFunction;
+  return { to: c.to, selector: toFunctionSelector(item) };
+};
+
+type Status = { enabled: boolean; remaining?: number; limit?: number; at: number };
+const statuses = new Map<string, Status>();
+const tokenKey = (a: string) => `veil:sponsor-token:${a.toLowerCase()}`;
+
+export async function sponsorStatus(address: Address, fresh = false): Promise<Status> {
+  const k = address.toLowerCase();
+  const hit = statuses.get(k);
+  if (!fresh && hit && Date.now() - hit.at < 30_000) return hit;
+  try {
+    const res = await fetch(`/api/sponsor?address=${address}`, { cache: "no-store" });
+    const data = res.ok ? await res.json() : { enabled: false };
+    const next = { enabled: !!data.enabled, remaining: data.remaining as number | undefined, limit: data.limit as number | undefined, at: Date.now() };
+    statuses.set(k, next);
+    return next;
+  } catch { return { enabled: false, at: Date.now() }; }
+}
+
+async function session(address: Address): Promise<string | undefined> {
+  try {
+    const saved = JSON.parse(localStorage.getItem(tokenKey(address)) ?? "null") as { token: string; expires: number } | null;
+    if (saved && saved.expires - Date.now() > 3_600_000) return saved.token;
+  } catch { /* fall through */ }
+  const timestamp = Math.floor(Date.now() / 1000);
+  const signature = await withTimeout(getWalletClient(address).signMessage({ account: address, message: sponsorMessage(address, timestamp, ACTIVE_NETWORK.id) }), 60_000, "no response");
+  const res = await fetch("/api/sponsor/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ address, timestamp, chainId: ACTIVE_NETWORK.id, signature }) });
+  if (!res.ok) return undefined;
+  const data = (await res.json()) as { token: string; expires: number };
+  localStorage.setItem(tokenKey(address), JSON.stringify(data));
+  return data.token;
+}
+
+export type SponsorOutcome = "off" | "enough" | "covered" | "funded" | "limit" | "failed";
+let last: SponsorOutcome = "off";
+export const lastSponsorOutcome = () => last;
+
+/**
+ * Best effort. Before an action that needs network fees, make sure the wallet can pay them. If Veil can cover them, the
+ * wallet is topped up and the user signs as usual. If anything goes wrong we carry on and the user pays the fee, so
+ * this can never block a payment.
+ */
+export async function sponsorFor(account: Address, calls: Call[]): Promise<SponsorOutcome> {
+  try {
+    if (!ACTIVE_NETWORK.testnet) return (last = "off");
+    const status = await sponsorStatus(account);
+    if (!status.enabled) return (last = "off");
+    const balance = Number((await publicClient.getBalance({ address: account })) / 10n ** 12n) / 1e6;
+    if (balance >= SPONSOR_COMFORT) return (last = "enough");
+    setStage("sponsoring");
+    const token = await session(account);
+    if (!token) return (last = "failed");
+    const res = await fetch("/api/sponsor", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ intents: calls.map(intentOf) }), cache: "no-store" });
+    if (res.status === 401) { localStorage.removeItem(tokenKey(account)); return (last = "failed"); }
+    const data = await res.json().catch(() => ({}));
+    statuses.delete(account.toLowerCase());
+    if (!res.ok) return (last = (data as { reason?: string }).reason === "limit" ? "limit" : "failed");
+    return (last = (data as { funded?: boolean }).funded ? "funded" : "covered");
+  } catch { return (last = "failed"); }
+  finally { setStage(null); }
+}
+
+/** For the small "Network fee: covered by Veil" note on confirm screens. */
+export function useSponsorNote(address?: string): { text: string; tone: "ok" | "warn" } | undefined {
+  const w = useWallet();
+  const [s, setS] = useState<Status>();
+  useEffect(() => {
+    if (!address || !ACTIVE_NETWORK.testnet) return;
+    let live = true;
+    void sponsorStatus(address as Address).then((r) => { if (live) setS(r); });
+    return () => { live = false; };
+  }, [address, w.balance]);
+  if (!s?.enabled || w.balance === null || Number(w.balance) >= SPONSOR_COMFORT) return undefined;
+  if (s.remaining !== undefined && s.remaining <= 0) return { text: "You’ve used today’s free network fees. You pay the fee for this one.", tone: "warn" };
+  return { text: "Network fee: covered by Veil on testnet", tone: "ok" };
+}
