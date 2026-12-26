@@ -79,7 +79,7 @@ export default function Onboarding() {
               <div className="mt-8 space-y-4">
                 <div className="relative isolate mx-auto h-44 w-full max-w-xs overflow-hidden rounded-[2rem] [clip-path:inset(0_round_2rem)] bg-gradient-to-b from-[var(--hero-from)] to-[var(--hero-to)]">
                   <div aria-hidden className="absolute -right-8 -top-10 size-40 rounded-full bg-white/10 blur-2xl" />
-                  <Image src="/people/team.jpg" alt="A smiling woman holding her phone" fill priority sizes="20rem" className="object-cover object-[50%_28%]" />
+                  <Image src="/people/team.jpg" alt="A smiling woman holding her phone" fill priority sizes="20rem" className="object-cover object-[36%_32%]" />
                   <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-[var(--hero-to)]/55 to-transparent" />
                   <span className="absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-medium text-[var(--hero-to)]"><Lock className="size-3" />Private</span>
                 </div>
