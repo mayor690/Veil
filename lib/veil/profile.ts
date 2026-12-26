@@ -17,3 +17,8 @@ export function useProfile(address?: string) {
   const set = useCallback((fn: (v: Profile) => Profile) => { update(fn); touchBook(address); }, [update, address]);
   return [profile, set] as const;
 }
+
+/** The name Veil shows for you everywhere: your @username. Empty until you pick one. */
+export function usernameOf(profile: { handle?: string }): string {
+  return profile.handle ? `@${profile.handle}` : "";
+}

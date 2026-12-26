@@ -13,7 +13,7 @@ export function AccountAvatar({ className }: { className?: string }) {
   if (!w.ready || !w.address) {
     return <Link href="/" aria-label="Veil home" className={cn("md:hidden", className)}><Mark className="size-10" /></Link>;
   }
-  const name = w.demo ? "Demo" : profile.name;
+  const name = w.demo ? "Demo" : profile.handle ?? "";
   return (
     <Link href="/settings#profile" aria-label="Your profile" className={cn("rounded-full outline-offset-2", className)}>
       <Avatar name={name} address={w.address} className="size-10 text-sm ring-2 ring-card" />

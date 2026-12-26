@@ -25,7 +25,7 @@ import { reset, useStore } from "@/lib/store";
 import { notify } from "@/lib/toast";
 import { useWallet } from "@/lib/use-wallet";
 import { PAYROLL_ADDRESS } from "@/lib/veil/config";
-import { useProfile } from "@/lib/veil/profile";
+import { useProfile, usernameOf } from "@/lib/veil/profile";
 import { TOKEN_LIST } from "@/lib/veil/tokens";
 import { explorerAddress, rememberedWalletId, shortAddress } from "@/lib/wallet";
 import { cn } from "@/lib/utils";
@@ -60,7 +60,7 @@ export default function Settings() {
   if (!state) return null;
   const { agent, privacy } = state;
   const form = draft ?? agent;
-  const name = w.demo ? "Demo" : profile.name;
+  const name = w.demo ? "Demo" : usernameOf(profile);
   const signedInWith = (() => {
     if (!w.address) return "";
     if (w.demo) return "Demo wallet";
@@ -90,7 +90,7 @@ export default function Settings() {
           <div aria-hidden className="pointer-events-none absolute -right-10 -top-16 size-44 rounded-full bg-primary/10 blur-3xl" />
           {w.address ? (
             <div className="relative flex items-center gap-4">
-              <Avatar name={name} address={w.address} className="size-16 text-xl" />
+              <Avatar name={w.demo ? "Demo" : profile.handle ?? ""} address={w.address} className="size-16 text-xl" />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-lg font-medium">{name || "Your account"}</p>
                 <p className="mt-0.5 font-mono text-xs text-muted-foreground">{w.demo ? "Demo wallet" : shortAddress(w.address)}</p>
@@ -132,16 +132,6 @@ export default function Settings() {
                   </>
                 )}
               </Section>
-
-              {w.address && (
-                <Section title="Profile">
-                  <div className="px-5 py-4 md:px-6">
-                    <label className="text-sm font-medium" htmlFor="profile-name">Display name</label>
-                    <input id="profile-name" className={input} maxLength={40} placeholder="Your name" disabled={w.demo} value={w.demo ? "Demo" : profile.name} onChange={(e) => updateProfile(() => ({ name: e.target.value }))} />
-                    <p className="mt-2 text-xs text-muted-foreground">Your avatar is made from your name and wallet. The name stays in this browser, and in your encrypted contact backup if you turn it on. It is never put onchain.</p>
-                  </div>
-                </Section>
-              )}
 
               {w.address && !w.demo && <HandleCard address={w.address as Address} />}
 

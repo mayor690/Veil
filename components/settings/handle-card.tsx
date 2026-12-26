@@ -89,7 +89,7 @@ export function HandleCard({ address }: { address: Address }) {
   })();
 
   return (
-    <Section title="Public handle" note="Optional. Let people pay @you instead of pasting your wallet address.">
+    <Section title="Your @username" note="This is your name in Veil. It shows in your greeting, on Home and on requests you share. Claim it publicly so people can pay @you, or keep it private.">
       <div className="space-y-4 px-5 py-4 md:px-6">
         {current ? (
           <div className="flex items-center justify-between gap-3 rounded-2xl bg-muted px-4 py-3.5">

@@ -78,9 +78,9 @@ export function WalletButton() {
       {open && (
         <div role="menu" className="absolute right-0 top-[calc(100%+0.5rem)] z-50 w-[min(20rem,calc(100vw-2rem))] origin-top-right rounded-2xl border border-border-strong bg-card p-2 shadow-[var(--shadow-pop)]">
           <div className="flex items-center gap-3 rounded-2xl bg-muted p-3">
-            <Avatar name={w.demo ? "Demo" : profile.name} address={w.address} className="size-10" />
+            <Avatar name={w.demo ? "Demo" : profile.handle ?? ""} address={w.address} className="size-10" />
             <div className="min-w-0 flex-1">
-              {profile.name && !w.demo && <p className="truncate text-sm font-medium">{profile.name}</p>}
+              {profile.handle && !w.demo && <p className="truncate text-sm font-medium">@{profile.handle}</p>}
               <p className="truncate font-mono text-xs">{w.demo ? "Demo wallet" : shortAddress(w.address)}</p>
               <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
                 <span className={cn("size-1.5 rounded-full", ok ? "bg-success" : "bg-warning")} aria-hidden />

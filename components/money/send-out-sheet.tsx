@@ -34,7 +34,9 @@ function Address6({ a }: { a: string }) {
  * from your public balance (one transaction), or straight from your private balance
  * (it is withdrawn first, then sent: two transactions in one flow).
  */
-export function SendOutSheet({ address, run, busy, fromPrivate, onClose }: { address: Address; run: Run; busy: string; fromPrivate?: boolean; onClose: () => void }) {
+export function SendOutSheet({ address, run, busy, onClose }: { address: Address; run: Run; busy: string; onClose: () => void }) {
+  // External sends only ever come from the public balance. Private money must be withdrawn to public first.
+  const fromPrivate = false as boolean;
   const [token, setToken] = useState<VeilToken>(DEFAULT_TOKEN);
   const { state: t } = useTokenState(address, token);
   const clear = useRevealed();

@@ -1,13 +1,15 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowRight, BellRing, Check, Send, Users, Wallet } from "lucide-react";
+import { ArrowRight, AtSign, BellRing, Check, Send, Users, Wallet } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { AddMoneySheet, WithdrawSheet } from "@/components/payouts/fund-card";
-import { Greeting } from "@/components/live/greeting";
+import { ClaimSheet, Greeting } from "@/components/live/greeting";
+import { SendOutSheet } from "@/components/money/send-out-sheet";
+import { useProfile } from "@/lib/veil/profile";
 import { COPY } from "@/lib/copy";
 import { displayHandle, usePayees } from "@/lib/veil/book";
 import { cn } from "@/lib/utils";
@@ -51,11 +53,12 @@ function NeedsOk({ count }: { count: number }) {
 }
 
 /** A short, friendly checklist for new accounts. Disappears once the basics are done. */
-function GetStarted({ hasMoney, hasSent, hasPayees, onAdd }: { hasMoney: boolean; hasSent: boolean; hasPayees: boolean; onAdd: () => void }) {
+function GetStarted({ hasMoney, hasHandle, hasSent, hasPayees, onAdd, onClaim }: { hasMoney: boolean; hasHandle: boolean; hasSent: boolean; hasPayees: boolean; onAdd: () => void; onClaim: () => void }) {
   const steps = [
-    { done: hasMoney, title: "Add money", note: "Put some test money in your private balance.", icon: Wallet },
-    { done: hasSent, title: "Send your first payment", note: "Pick someone and an amount. No setup needed.", icon: Send },
-    { done: hasPayees, title: "Save the people you pay", note: "Names and @handles make sending faster.", icon: Users },
+    { kind: "add", done: hasMoney, title: "Add money", note: "Put some test money in your private balance.", icon: Wallet },
+    { kind: "claim", done: hasHandle, title: "Claim your @username", note: "Your name in Veil, so people can pay @you.", icon: AtSign },
+    { kind: "send", done: hasSent, title: "Send your first payment", note: "Pick someone and an amount. No setup needed.", icon: Send },
+    { kind: "people", done: hasPayees, title: "Save the people you pay", note: "Names and @handles make sending faster.", icon: Users },
   ];
   const next = steps.findIndex((x) => !x.done);
   const doneCount = steps.filter((x) => x.done).length;
@@ -67,19 +70,22 @@ function GetStarted({ hasMoney, hasSent, hasPayees, onAdd }: { hasMoney: boolean
           <p className="mt-1 text-sm text-muted-foreground">{doneCount} of {steps.length} done</p>
         </div>
         <div className="mt-1 flex gap-1.5" role="progressbar" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={doneCount}>
-          {steps.map((x, i) => <span key={i} className={cn("h-1.5 w-8 rounded-full", x.done ? "bg-primary" : "bg-muted")} />)}
+          {steps.map((x, i) => <span key={i} className={cn("h-1.5 w-6 rounded-full", x.done ? "bg-primary" : "bg-muted")} />)}
         </div>
       </div>
       <ul className="mt-4 divide-y divide-border border-t border-border">
         {steps.map((x, i) => {
           const Icon = x.icon;
           const current = i === next;
-          const action = i === 0 ? (
-            <button type="button" className={button(current ? "primary" : "secondary", "px-3.5 py-1.5")} onClick={onAdd}>Add</button>
-          ) : i === 1 ? (
-            <Link href="/payouts" className={button(current ? "primary" : "secondary", "px-3.5 py-1.5")}>Send</Link>
+          const cls = button(current ? "primary" : "secondary", "px-3.5 py-1.5");
+          const action = x.kind === "add" ? (
+            <button type="button" className={cls} onClick={onAdd}>Add</button>
+          ) : x.kind === "claim" ? (
+            <button type="button" className={cls} onClick={onClaim}>Claim</button>
+          ) : x.kind === "send" ? (
+            <Link href="/payouts" className={cls}>Send</Link>
           ) : (
-            <Link href="/payees?new=1" className={button(current ? "primary" : "secondary", "px-3.5 py-1.5")}>Add</Link>
+            <Link href="/payees?new=1" className={cls}>Add</Link>
           );
           return (
             <li key={x.title} className={cn("flex items-center gap-3.5 px-5 py-4 md:px-6", current && "bg-primary/5")}>
@@ -102,7 +108,9 @@ function GetStarted({ hasMoney, hasSent, hasPayees, onAdd }: { hasMoney: boolean
 export function LiveDashboard() {
   const { address, snap, busy, run } = usePayroll();
   const { state: t, shielded } = useTokenState(address);
-  const [sheet, setSheet] = useState<"add" | "withdraw">();
+  const [sheet, setSheet] = useState<"add" | "withdraw" | "sendout">();
+  const [claimOpen, setClaimOpen] = useState(false);
+  const [profile] = useProfile(address);
   const [detail, setDetail] = useState<Detail>();
   const { nameOf, find, payees } = usePayees(address);
   const { held } = usePendingApprovals();
@@ -139,7 +147,7 @@ export function LiveDashboard() {
       <Greeting address={address} />
       <PortfolioCard address={address} onAddMoney={() => setSheet("add")} onWithdraw={() => setSheet("withdraw")} />
       <NeedsOk count={held.length} />
-      {(!ready || payments.length + sends.length === 0 || payees.length === 0) && t && payments.length + sends.length < 3 && <GetStarted hasMoney={ready} hasSent={payments.length + sends.length > 0} hasPayees={payees.length > 0} onAdd={() => setSheet("add")} />}
+      {(!ready || !profile.handle || payments.length + sends.length === 0 || payees.length === 0) && t && payments.length + sends.length < 3 && <GetStarted hasMoney={ready} hasHandle={!!profile.handle} hasSent={payments.length + sends.length > 0} hasPayees={payees.length > 0} onAdd={() => setSheet("add")} onClaim={() => setClaimOpen(true)} />}
 
       <Card className="mt-6 min-w-0 overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4 md:px-6 md:py-5">
@@ -170,7 +178,9 @@ export function LiveDashboard() {
 
       {detail && <TransactionSheet owner={address} detail={detail} policies={policies} onClose={() => setDetail(undefined)} />}
       {sheet === "add" && <AddMoneySheet address={address} run={run} busy={busy} onClose={() => setSheet(undefined)} />}
-      {sheet === "withdraw" && <WithdrawSheet address={address} run={run} busy={busy} onClose={() => setSheet(undefined)} />}
+      {sheet === "withdraw" && <WithdrawSheet address={address} run={run} busy={busy} onClose={() => setSheet(undefined)} onSendOut={() => setSheet("sendout")} />}
+      {sheet === "sendout" && <SendOutSheet address={address} run={run} busy={busy} onClose={() => setSheet(undefined)} />}
+      {claimOpen && <ClaimSheet address={address} onClose={() => setClaimOpen(false)} />}
     </>
   );
 }
