@@ -6,6 +6,7 @@ import { button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Section } from "@/components/settings/parts";
 import { handleProblem, HANDLE_MAX, normalizePublicHandle } from "@/lib/handle-rules";
+import { buildRequestLink } from "@/lib/share";
 import { notify } from "@/lib/toast";
 import { claimHandle, lookupHandle, releaseHandle, type Lookup } from "@/lib/veil/handle-client";
 import { useProfile } from "@/lib/veil/profile";
@@ -20,6 +21,7 @@ export function HandleCard({ address }: { address: Address }) {
   const [avail, setAvail] = useState<Lookup | "checking">();
   const [mine, setMine] = useState<Lookup>();
   const [busy, setBusy] = useState<"claim" | "release" | "private" | "">("");
+  const [live, setLive] = useState("");
 
   const handle = normalizePublicHandle(draft);
   const problem = draft ? handleProblem(handle) : undefined;
@@ -46,6 +48,7 @@ export function HandleCard({ address }: { address: Address }) {
   const takenByOther = avail && avail !== "checking" && avail.status === "found" && avail.address.toLowerCase() !== address.toLowerCase();
   const alreadyYours = avail && avail !== "checking" && avail.status === "found" && !takenByOther;
   const unavailable = avail && avail !== "checking" && avail.status === "unavailable";
+  const receiveLink = live ? buildRequestLink({ to: address, handle: live }) : "";
   const canClaim = !!draft && !problem && !takenByOther && !unavailable && avail !== "checking" && !busy;
 
   async function claim() {
@@ -54,7 +57,8 @@ export function HandleCard({ address }: { address: Address }) {
       await claimHandle(address, handle);
       updateProfile((p) => ({ ...p, handle, handlePublic: true }));
       setDraft("");
-      notify({ tone: "success", title: `@${handle} is yours`, body: "People can now pay @" + handle + " from Veil." });
+      setLive(handle);
+      notify({ tone: "success", title: `@${handle} is live`, body: "People can now pay @" + handle + " from Veil." });
     } catch (e) {
       notify({ tone: "error", title: "Couldn’t claim that handle", body: e instanceof Error ? e.message : undefined });
     } finally { setBusy(""); }
@@ -91,6 +95,18 @@ export function HandleCard({ address }: { address: Address }) {
   return (
     <Section title="Your @username" note="This is your name in Veil. It shows in your greeting, on Home and on requests you share. Claim it publicly so people can pay @you, or keep it private.">
       <div className="space-y-4 px-5 py-4 md:px-6">
+        {live && live === current && listed && (
+          <div role="status" className="rounded-2xl bg-success/10 p-4">
+            <p className="flex items-center gap-2 text-sm font-medium text-success"><Check className="size-4" strokeWidth={2.4} />@{live} is live</p>
+            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">People can now pay @{live} from Veil. Share this link to get paid.</p>
+            <div className="mt-3 flex items-center gap-2 rounded-xl bg-card py-1.5 pl-3 pr-1.5">
+              <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{receiveLink}</span>
+              <button type="button" className={button("secondary", "shrink-0 px-3 py-1.5 text-xs")} onClick={async () => {
+                try { await navigator.clipboard.writeText(receiveLink); notify({ tone: "success", title: "Link copied" }); } catch { notify({ tone: "error", title: "Couldn’t copy" }); }
+              }}>Copy link</button>
+            </div>
+          </div>
+        )}
         {current ? (
           <div className="flex items-center justify-between gap-3 rounded-2xl bg-muted px-4 py-3.5">
             <div className="min-w-0">
