@@ -32,10 +32,10 @@ export default function Landing() {
         <section className="grid items-center gap-14 py-10 md:py-16 lg:grid-cols-[1.05fr_1fr] lg:gap-10 lg:py-20">
           <div>
             <ChainBadge long />
-            <h1 className="mt-6 text-balance text-4xl font-medium leading-[1.05] tracking-tight sm:text-5xl md:text-6xl">
+            <h1 className="mt-6 text-pretty text-4xl font-medium leading-[1.18] tracking-tight sm:text-5xl md:text-6xl md:leading-[1.08]">
               Send money privately, as easily as your banking app.
             </h1>
-            <p className="mt-6 max-w-md text-lg leading-relaxed text-muted-foreground">
+            <p className="mt-6 text-pretty text-justify text-lg leading-relaxed text-muted-foreground hyphens-auto">
               Add money, pay anyone, and schedule payroll. Only you can see your balance and your amounts, and you can share proof of a single payment when you choose.
             </p>
             <div className="mt-9 flex flex-col gap-3 sm:flex-row">
@@ -56,8 +56,8 @@ export default function Landing() {
         <section className="grid items-center gap-10 py-16 md:py-24 lg:grid-cols-[1fr_1fr] lg:gap-16">
           <div>
             <p className="text-xs font-medium uppercase tracking-[0.1em] text-primary">Private by default</p>
-            <h2 className="mt-3 max-w-md text-balance text-2xl font-medium md:text-4xl">Everyone can see that you paid. No one sees how much.</h2>
-            <p className="mt-4 max-w-md text-sm leading-relaxed text-muted-foreground md:text-base">
+            <h2 className="mt-3 text-pretty text-2xl font-medium leading-snug md:text-4xl md:leading-[1.15]">Everyone can see that you paid. No one sees how much.</h2>
+            <p className="mt-4 text-pretty text-justify text-sm leading-relaxed text-muted-foreground hyphens-auto md:text-base">
               Your balance, your limits and every amount are private. Tap the button to see the difference between what you see and what everyone else sees.
             </p>
           </div>
