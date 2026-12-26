@@ -1,7 +1,8 @@
 "use client";
-import { isTestnet } from "@/lib/chains";
-import { useState } from "react";
-import { ArrowLeftRight, Check, ChevronRight, CreditCard, Loader2, Wallet } from "lucide-react";
+import { ACTIVE_NETWORK, isTestnet } from "@/lib/chains";
+import { notify } from "@/lib/toast";
+import { useEffect, useState } from "react";
+import { ArrowLeftRight, Check, Copy, CreditCard, Loader2, QrCode, Wallet } from "lucide-react";
 import { Receipt } from "@/components/ui/receipt";
 import { formatUnits, parseUnits, type Address } from "viem";
 import { usdMoney as money } from "@/components/live/secret";
@@ -53,17 +54,18 @@ function Progress({ items }: { items: { label: string; state: "todo" | "active" 
   );
 }
 
-type Source = "wallet" | "card" | "network";
+type Source = "wallet" | "receive" | "card" | "bridge";
 const SOURCES: { id: Source; label: string; icon: typeof Wallet; soon?: boolean }[] = [
   { id: "wallet", label: "My wallet", icon: Wallet },
+  { id: "receive", label: "Receive", icon: QrCode },
   { id: "card", label: "Card or bank", icon: CreditCard, soon: true },
-  { id: "network", label: "Other network", icon: ArrowLeftRight, soon: true },
+  { id: "bridge", label: "Bridge", icon: ArrowLeftRight, soon: true },
 ];
 
-/** Where the money comes from. Only your own wallet works today. The others are labelled, never faked. */
+/** Where the money comes from. Everything outside Veil lands in your public balance first, then you move it to private. */
 function SourceTabs({ value, onChange, disabled }: { value: Source; onChange: (s: Source) => void; disabled?: boolean }) {
   return (
-    <div role="tablist" aria-label="Where is the money coming from?" className="mb-5 grid grid-cols-3 gap-2">
+    <div role="tablist" aria-label="Where is the money coming from?" className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
       {SOURCES.map(({ id, label, icon: Icon, soon }) => (
         <button key={id} role="tab" type="button" aria-selected={value === id} disabled={disabled} onClick={() => onChange(id)}
           className={cn("relative flex min-h-[4.25rem] flex-col items-center justify-center gap-1.5 rounded-2xl border px-2 py-2.5 text-xs font-medium transition active:scale-[0.98] disabled:opacity-50",
@@ -77,10 +79,43 @@ function SourceTabs({ value, onChange, disabled }: { value: Source; onChange: (s
   );
 }
 
+/** Your own wallet address as a QR code and text, to receive USDC from another wallet or an exchange. */
+function ReceivePanel({ address, onBack }: { address: Address; onBack: () => void }) {
+  const [svg, setSvg] = useState("");
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void import("qrcode").then((m) => m.toString(address, { type: "svg", margin: 1, errorCorrectionLevel: "M", color: { dark: "#17141f", light: "#ffffff" } })).then((out) => { if (live) setSvg(out); }).catch(() => { if (live) setSvg(""); });
+    return () => { live = false; };
+  }, [address]);
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(address); setCopied(true); setTimeout(() => setCopied(false), 1800); }
+    catch { notify({ tone: "error", title: "Couldn’t copy", body: "Select the address and copy it by hand." }); }
+  };
+  return (
+    <div className="space-y-4 pb-2">
+      <div className="rounded-3xl bg-muted p-5 text-center">
+        {svg ? (
+          <div role="img" aria-label="QR code of your wallet address" className="mx-auto grid size-48 place-items-center rounded-2xl bg-white p-2 shadow-[var(--shadow-soft)] [&>svg]:size-full" dangerouslySetInnerHTML={{ __html: svg }} />
+        ) : (
+          <div className="mx-auto grid size-48 place-items-center rounded-2xl bg-white p-2 text-xs text-muted-foreground shadow-[var(--shadow-soft)]">Making your code…</div>
+        )}
+        <p className="mt-4 break-all font-mono text-xs leading-relaxed text-foreground">{address}</p>
+        <button type="button" onClick={copy} className={button("secondary", "mt-3 px-4 py-2")}>{copied ? <Check className="size-4 text-success" /> : <Copy className="size-4" />}{copied ? "Copied" : "Copy address"}</button>
+      </div>
+      <p className="rounded-2xl bg-muted p-3.5 text-xs leading-relaxed text-muted-foreground">
+        Send <b className="font-medium text-foreground">USDC on {ACTIVE_NETWORK.name}</b> to this address, from another wallet or an exchange. It arrives in your <b className="font-medium text-foreground">public balance</b>. Then come back here, choose <b className="font-medium text-foreground">My wallet</b> and tap <b className="font-medium text-foreground">Use all</b> to move it to your private balance.
+      </p>
+      <p className="text-xs leading-relaxed text-muted-foreground">Other tokens, or USDC on another network, can be lost. This address is public: anyone who has it can see the balance it holds.</p>
+      <button type="button" className={button("ghost", "w-full")} onClick={onBack}>Back to my wallet</button>
+    </div>
+  );
+}
+
 function SoonPanel({ source, onBack }: { source: Source; onBack: () => void }) {
   const copy = source === "card"
-    ? { title: "Buy with a card or bank", body: "This will open a payment partner that checks your identity and sends USDC to your wallet, ready to move to private. It needs a partner that supports your country and network, so it isn’t switched on yet." }
-    : { title: "Bring money from another network", body: "This will move USDC from another network into your wallet in one step, then into your private balance. It isn’t switched on yet." };
+    ? { title: "Buy with a card or bank", body: "This will open a payment partner that checks your identity and sends USDC to your wallet. It lands in your public balance first, and you then move it to private. It needs a partner that supports your country and network, so it isn’t switched on yet." }
+    : { title: "Bring money from another network", body: "This will move USDC from another network into your wallet. It lands in your public balance first, and you then move it to private. It isn’t switched on yet." };
   return (
     <div className="rounded-3xl bg-muted p-5">
       <p className="font-medium">{copy.title}</p>
@@ -137,9 +172,9 @@ export function AddMoneySheet({ address, run, busy, onClose }: { address: Addres
         added ? (
           <button type="button" className={button("primary", "w-full py-3")} onClick={onClose}>Done</button>
         ) : (
-          <button type="button" className={button("primary", "w-full py-3")} disabled={!!busy || !valid || !t || notEnough || source !== "wallet"} onClick={submit}>
+          <button type="button" className={button("primary", "w-full py-3")} disabled={source === "receive" ? false : !!busy || !valid || !t || notEnough || source !== "wallet"} onClick={source === "receive" ? onClose : submit}>
             {working && <Loader2 className="size-4 animate-spin" />}
-            {source !== "wallet" ? "Coming soon" : working ? stage?.label ?? "Working" : valid ? `Add ${money(units!)}` : COPY.addMoney}
+            {source === "receive" ? "Done" : source !== "wallet" ? "Coming soon" : working ? stage?.label ?? "Working" : valid ? `Add ${money(units!)}` : COPY.addMoney}
           </button>
         )
       }
@@ -160,7 +195,7 @@ export function AddMoneySheet({ address, run, busy, onClose }: { address: Addres
       ) : (
         <>
           <SourceTabs value={source} onChange={setSource} disabled={!!busy} />
-          {source !== "wallet" ? <SoonPanel source={source} onBack={() => setSource("wallet")} /> : (
+          {source === "receive" ? <ReceivePanel address={address} onBack={() => setSource("wallet")} /> : source !== "wallet" ? <SoonPanel source={source} onBack={() => setSource("wallet")} /> : (
         <>
           <TokenPicker value={token} onChange={setToken} />
           {t && t.usdc > 0n && (
@@ -195,7 +230,7 @@ export function AddMoneySheet({ address, run, busy, onClose }: { address: Addres
 }
 
 /** Move money from your private balance back to your public wallet balance. */
-export function WithdrawSheet({ address, run, busy, onToOther, onSendOut, onClose }: { address: Address; run: Run; busy: string; /** Opens the "withdraw to another wallet or exchange" flow. */ onToOther?: () => void; /** Opens "Send out" for your public balance. */ onSendOut?: () => void; onClose: () => void }) {
+export function WithdrawSheet({ address, run, busy, onClose }: { address: Address; run: Run; busy: string; onClose: () => void }) {
   const [token, setToken] = useState<VeilToken>(DEFAULT_TOKEN);
   const { state: t } = useTokenState(address, token);
   const clear = useRevealed();
@@ -219,21 +254,10 @@ export function WithdrawSheet({ address, run, busy, onToOther, onSendOut, onClos
     if (ok) setDone({ units, hash, at: new Date() });
   };
 
-  const publicStrip = t && t.usdc > 0n && onSendOut ? (
-    <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl bg-muted px-4 py-3">
-      <span className="min-w-0">
-        <span className="block text-xs text-muted-foreground">{COPY.publicBalance}</span>
-        <span className="block text-sm font-medium tabular-nums">{money(t.usdc)}</span>
-      </span>
-      <button type="button" disabled={!!busy} onClick={onSendOut}
-        className="min-h-9 shrink-0 rounded-full bg-card px-3.5 text-xs font-medium shadow-[var(--shadow-soft)] ring-1 ring-border transition active:scale-95 disabled:opacity-50">Send out</button>
-    </div>
-  ) : null;
-
   return (
     <Sheet
       title={COPY.withdraw}
-      subtitle="Move money from your private balance to your public wallet balance."
+      subtitle="Money always lands in your public balance first."
       onClose={onClose}
       footer={
         done ? (
@@ -262,7 +286,6 @@ export function WithdrawSheet({ address, run, busy, onToOther, onSendOut, onClos
       ) : !hasPrivate ? (
         <div className="py-2">
           <p className="py-4 text-sm text-muted-foreground">Your private balance is empty. Add money first.</p>
-          {publicStrip}
         </div>
       ) : (
         <>
@@ -298,13 +321,6 @@ export function WithdrawSheet({ address, run, busy, onToOther, onSendOut, onClos
           <p className="mt-5 text-xs text-muted-foreground">
             Your wallet may ask you to confirm twice. Your balance updates when it finishes.
           </p>
-          {publicStrip}
-          {onToOther && (
-            <button type="button" disabled={!!busy} onClick={onToOther} className="mt-4 flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl bg-muted px-4 text-left text-sm transition hover:bg-muted/70">
-              <span><span className="block font-medium">Cash out to another wallet or exchange</span><span className="block text-xs text-muted-foreground">Withdraw and send it on in one go</span></span>
-              <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-            </button>
-          )}
         </>
       )}
     </Sheet>

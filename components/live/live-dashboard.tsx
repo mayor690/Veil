@@ -7,7 +7,6 @@ import { Badge } from "@/components/ui/badge";
 import { button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { AddMoneySheet, WithdrawSheet } from "@/components/payouts/fund-card";
-import { SendOutSheet } from "@/components/money/send-out-sheet";
 import { Greeting } from "@/components/live/greeting";
 import { COPY } from "@/lib/copy";
 import { displayHandle, usePayees } from "@/lib/veil/book";
@@ -103,7 +102,7 @@ function GetStarted({ hasMoney, hasSent, hasPayees, onAdd }: { hasMoney: boolean
 export function LiveDashboard() {
   const { address, snap, busy, run } = usePayroll();
   const { state: t, shielded } = useTokenState(address);
-  const [sheet, setSheet] = useState<"add" | "withdraw" | "sendout" | "withdraw-other">();
+  const [sheet, setSheet] = useState<"add" | "withdraw">();
   const [detail, setDetail] = useState<Detail>();
   const { nameOf, find, payees } = usePayees(address);
   const { held } = usePendingApprovals();
@@ -128,7 +127,7 @@ export function LiveDashboard() {
       return {
         key: `d${d.hash}`, at: d.at, to: d.to, sub: "Quick send",
         amount: <Veiled width="5ch">{money(BigInt(d.units))}</Veiled>,
-        status: moved === undefined ? <Badge>Sent</Badge> : moved > 0n ? <Badge tone="success">{COPY.paid}</Badge> : <Badge tone="warning">{COPY.notSent}</Badge>,
+        status: moved === undefined ? <Badge>{COPY.sent}</Badge> : moved > 0n ? <Badge tone="success">{COPY.sent}</Badge> : <Badge tone="warning">{COPY.notSent}</Badge>,
         detail: { direct: d },
       };
     }),
@@ -171,9 +170,7 @@ export function LiveDashboard() {
 
       {detail && <TransactionSheet owner={address} detail={detail} policies={policies} onClose={() => setDetail(undefined)} />}
       {sheet === "add" && <AddMoneySheet address={address} run={run} busy={busy} onClose={() => setSheet(undefined)} />}
-      {sheet === "withdraw" && <WithdrawSheet address={address} run={run} busy={busy} onToOther={() => setSheet("withdraw-other")} onSendOut={() => setSheet("sendout")} onClose={() => setSheet(undefined)} />}
-      {sheet === "sendout" && <SendOutSheet address={address} run={run} busy={busy} onClose={() => setSheet(undefined)} />}
-      {sheet === "withdraw-other" && <SendOutSheet address={address} run={run} busy={busy} fromPrivate onClose={() => setSheet(undefined)} />}
+      {sheet === "withdraw" && <WithdrawSheet address={address} run={run} busy={busy} onClose={() => setSheet(undefined)} />}
     </>
   );
 }

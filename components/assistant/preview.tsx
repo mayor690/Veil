@@ -1,4 +1,5 @@
 "use client";
+import { usdWithLocal } from "@/lib/currency-store";
 import { AlertTriangle, CalendarClock, Check, HelpCircle, Loader2, Lock, Send, UserPlus, X } from "lucide-react";
 import { formatUnits, parseUnits } from "viem";
 import { RevealButton } from "@/components/live/secret";
@@ -14,7 +15,7 @@ import { cn } from "@/lib/utils";
 import type { AssistantCtx } from "./ctx";
 import { BalanceCard, HistoryCard, Panel, PayeesCard, PendingCard, PoliciesCard, RequestCard, RunsCard, SummaryCard } from "./insights";
 
-const usd = (n: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(n);
+const usd = (n: number) => usdWithLocal(n);
 const day = (t: number) => new Date(t * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 
 function Check1({ ok, text }: { ok: boolean; text: string }) {

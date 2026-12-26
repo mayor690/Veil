@@ -24,6 +24,9 @@ export function buildRequestLink(r: PayRequest): string {
   return `${shareBase()}/payouts?${q.toString()}`;
 }
 
+/** Event the Send screen listens for when a person is chosen from the search box. */
+export const PREFILL_RECIPIENT = "veil:prefill-recipient";
+
 /** Event the Send screen listens for, so a pasted request can fill it in without a reload. */
 export const APPLY_REQUEST = "veil:apply-request";
 export const requestToQuery = (r: PayRequest) => {

@@ -2,6 +2,7 @@
 import { Loader2 } from "lucide-react";
 import { isSelf, SELF_MESSAGE } from "@/lib/veil/self";
 import { looksLikeHandle, lookupHandle } from "@/lib/veil/handle-client";
+import { rememberHandle, useKnownHandles } from "@/lib/veil/known-handles";
 import { normalizePublicHandle } from "@/lib/handle-rules";
 import { useMemo, useState } from "react";
 import Link from "next/link";
@@ -25,9 +26,11 @@ export function RecipientPicker({
   owner: Address;
   allowed: Address[];
   value: string;
-  onChange: (address: Address | "") => void;
+  /** `meta.handle` is set when the person was found through their public handle. */
+  onChange: (address: Address | "", meta?: { handle?: string }) => void;
 }) {
   const { payees, find, search, resolve, nameOf } = usePayees(owner);
+  const known = useKnownHandles();
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const [hint, setHint] = useState("");
@@ -57,7 +60,8 @@ export function RecipientPicker({
   const pick = (address: Address, fromDirectory?: string) => {
     setDirectory(fromDirectory ? { handle: fromDirectory, address } : undefined);
     if (isSelf(address, owner)) { onChange(""); setQ(""); setOpen(false); setHint(SELF_MESSAGE); return; }
-    onChange(address);
+    if (fromDirectory) rememberHandle(address, fromDirectory);
+    onChange(address, fromDirectory ? { handle: fromDirectory } : undefined);
     setQ("");
     setHint("");
     setOpen(false);
@@ -103,7 +107,7 @@ export function RecipientPicker({
         <input
           className="field pl-10"
           placeholder="Name, @handle, or wallet address"
-          value={open || q ? q : selected ? (selectedPayee ? `${selectedPayee.name}${selectedPayee.handle ? ` ${displayHandle(selectedPayee.handle)}` : ""}` : shortAddress(selected)) : ""}
+          value={open || q ? q : selected ? (selectedPayee ? `${selectedPayee.name}${selectedPayee.handle ? ` ${displayHandle(selectedPayee.handle)}` : ""}` : known[selected.toLowerCase()] ? `@${known[selected.toLowerCase()]}` : shortAddress(selected)) : ""}
           onChange={(e) => {
             setQ(e.target.value);
             setOpen(true);
@@ -211,9 +215,9 @@ export function RecipientPicker({
 
       {selected && !hint && !looking && (
         <p className="text-xs text-muted-foreground">
-          Sending to {directory?.address && directory.address.toLowerCase() === selected.toLowerCase() ? <>@{directory.handle} <span className="text-primary">(public handle)</span></> : nameOf(selected)} · <span className="font-mono">{shortAddress(selected)}</span>
-          {directory?.address && !selectedPayee && (
-            <>{" "}<Link href={`/payees?new=1&handle=${directory.handle}&address=${selected}`} className="text-primary underline">Save as payee</Link></>
+          Sending to {known[selected.toLowerCase()] && !selectedPayee ? <>@{known[selected.toLowerCase()]} <span className="text-primary">(public handle)</span></> : nameOf(selected)} · <span className="font-mono">{shortAddress(selected)}</span>
+          {known[selected.toLowerCase()] && !selectedPayee && (
+            <>{" "}<Link href={`/payees?new=1&handle=${known[selected.toLowerCase()]}&address=${selected}`} className="text-primary underline">Save as payee</Link></>
           )}
         </p>
       )}

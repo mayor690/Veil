@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { isAddress, verifyMessage } from "viem";
+import { isAddress } from "viem";
+import { walletSigned } from "@/lib/server/verify";
 import { bookConfigured, issueToken, loginMessage } from "@/lib/server/book-store";
 
 export const runtime = "nodejs";
@@ -11,7 +12,7 @@ export async function POST(req: Request) {
   const b = (await req.json().catch(() => null)) as { address?: string; ts?: number; signature?: `0x${string}` } | null;
   if (!b?.address || !isAddress(b.address) || !b.signature || !Number.isFinite(b.ts) || Math.abs(Date.now() - Number(b.ts)) > 10 * 60_000)
     return NextResponse.json({ error: "That sign-in has expired. Try again." }, { status: 400, headers: noStore });
-  const ok = await verifyMessage({ address: b.address, message: loginMessage(b.address, Number(b.ts)), signature: b.signature }).catch(() => false);
+  const ok = await walletSigned(b.address, loginMessage(b.address, Number(b.ts)), b.signature);
   if (!ok) return NextResponse.json({ error: "That signature didn't match this wallet." }, { status: 401, headers: noStore });
   return NextResponse.json({ configured: true, ...issueToken(b.address) }, { headers: noStore });
 }

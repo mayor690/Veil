@@ -1,4 +1,5 @@
 "use client";
+import { localEquivalent, usdWithLocal } from "@/lib/currency-store";
 import { useState } from "react";
 import { FileUp, Loader2, Lock, Plus, X } from "lucide-react";
 import { isAddress, parseUnits, type Address } from "viem";
@@ -24,7 +25,7 @@ const TEMPLATES = [
 const toUnits = (s: string): bigint | undefined => {
   try { const v = parseUnits(s.trim(), TOKENS.decimals); return v > 0n && v <= MAX_AMOUNT ? v : undefined; } catch { return undefined; }
 };
-const usd = (s: string) => `$${Number(s).toLocaleString()}`;
+const usd = (s: string) => usdWithLocal(Number(s));
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
@@ -169,8 +170,8 @@ export function LivePolicySheet({ policy, busy, me, onClose, onSave }: Props) {
 
       <Section title="Limits" hint="Made private in your browser before they leave it. Only you can read them.">
         <div className="space-y-5">
-          <AmountInput label="Per day" value={daily} onChange={setDaily} chips={["500", "1000", "5000", "10000"]} error={tried ? errors.daily : ""} />
-          <AmountInput label="Per week" value={weekly} onChange={setWeekly} chips={["2500", "5000", "15000", "25000"]} error={tried ? errors.weekly : ""} />
+          <AmountInput label="Per day" value={daily} onChange={setDaily} chips={["500", "1000", "5000", "10000"]} error={tried ? errors.daily : ""} hint={localEquivalent(Number(daily))} />
+          <AmountInput label="Per week" value={weekly} onChange={setWeekly} chips={["2500", "5000", "15000", "25000"]} error={tried ? errors.weekly : ""} hint={localEquivalent(Number(weekly))} />
         </div>
       </Section>
 
@@ -182,7 +183,7 @@ export function LivePolicySheet({ policy, busy, me, onClose, onSave }: Props) {
             <span className={cn("block size-6 rounded-full bg-foreground transition-transform", approval && "translate-x-5")} />
           </button>
         </label>
-        {approval && <div className="mt-4"><AmountInput label="Needs your OK above" value={threshold} onChange={setThreshold} chips={["250", "1000", "2500", "5000"]} error={tried ? errors.threshold : ""} /></div>}
+        {approval && <div className="mt-4"><AmountInput label="Needs your OK above" value={threshold} onChange={setThreshold} chips={["250", "1000", "2500", "5000"]} error={tried ? errors.threshold : ""} hint={localEquivalent(Number(threshold))} /></div>}
       </Section>
 
       {!editing && (

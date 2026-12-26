@@ -18,6 +18,8 @@ export const COPY = {
   scheduled: "Scheduled payments",
   payment: "Payment",
   paid: "Paid",
+  /** A quick send is "Sent". "Paid" is for payments made under a spending rule or Auto-pay. */
+  sent: "Sent",
   notSent: "Not sent",
   shareProof: "Share proof",
   shareProofNote: "Only this payment is shared. Nothing else.",

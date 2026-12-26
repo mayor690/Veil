@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { getAddress, isAddress, verifyMessage } from "viem";
+import { getAddress, isAddress } from "viem";
+import { walletSigned } from "@/lib/server/verify";
 import { ACTIVE_NETWORK } from "@/lib/chains";
 import { handleMessage, handleProblem, normalizePublicHandle, type HandleAction } from "@/lib/handle-rules";
 import { getOwned, handlesConfigured, underLimit } from "@/lib/server/handle-store";
@@ -30,7 +31,7 @@ export async function verifySigned(body: SignedBody | null, action: HandleAction
   if (body.chainId !== ACTIVE_NETWORK.id) return { error: "That request was for a different network.", status: 400 };
   const address = getAddress(body.address);
   const message = handleMessage({ action, handle, address, timestamp, chainId: ACTIVE_NETWORK.id });
-  const ok = await verifyMessage({ address, message, signature: body.signature }).catch(() => false);
+  const ok = await walletSigned(address, message, body.signature);
   if (!ok) return { error: "That signature doesn’t match this wallet.", status: 401 };
   // Each new signed request must be newer than the last one from this address, so an old one can't be replayed.
   const owned = await getOwned(address);

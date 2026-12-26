@@ -102,3 +102,24 @@ export function useCurrency() {
 export function currencySymbol(code: string): string {
   return symbolOf(code);
 }
+
+const USD_ONLY = (n: number, digits = 2) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: digits, minimumFractionDigits: 0 }).format(n);
+
+/** Is a display currency other than USD in use right now (and its rate loaded)? */
+const converting = () => { load(); return code !== "USD" && !!rates?.rates[code]; };
+
+/** "≈ ₦139,309" for a typed USD amount, or undefined when you view amounts in USD. For hints under amount fields. */
+export function localEquivalent(usd: number): string | undefined {
+  return converting() && Number.isFinite(usd) && usd > 0 ? `≈ ${formatDisplay(usd)}` : undefined;
+}
+
+/** Your currency first, the dollar amount after it: "₦139,309 · $100". Just "$100" when you view amounts in USD. */
+export function formatBoth(usd: number): string {
+  return converting() ? `${formatDisplay(usd)} · ${USD_ONLY(usd)}` : USD_ONLY(usd);
+}
+
+/** A typed dollar amount with what it is worth in your currency: "$100 (≈ ₦139,309)". */
+export function usdWithLocal(usd: number): string {
+  const local = localEquivalent(usd);
+  return local ? `${USD_ONLY(usd)} (${local})` : USD_ONLY(usd);
+}

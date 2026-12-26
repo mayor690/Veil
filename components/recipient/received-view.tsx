@@ -30,6 +30,7 @@ function formatWhen(ts: number) {
 }
 
 function PaymentRow({ p, me }: { p: LivePayment; me: Address }) {
+  const { nameOf } = usePayees(me);
   const [err, setErr] = useState("");
   const clear = useRevealed();
   const amount = clear[p.sent];
@@ -44,7 +45,7 @@ function PaymentRow({ p, me }: { p: LivePayment; me: Address }) {
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium">Payment #{p.id}</p>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            From {shortAddress(p.submitter)} · {formatWhen(p.submittedAt)}
+            From {nameOf(p.submitter)} · {formatWhen(p.submittedAt)}
           </p>
         </div>
         <Badge tone={status.tone}>{status.label}</Badge>

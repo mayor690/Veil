@@ -35,7 +35,7 @@ export function TransactionSheet({ owner, detail, policies, onClose }: { owner: 
     const d = detail.direct;
     units = BigInt(d.units);
     const moved = d.handle ? clear[d.handle] : undefined;
-    status = moved === undefined ? { label: "Sent", tone: "neutral" } : moved > 0n ? { label: COPY.paid, tone: "success" } : { label: COPY.notSent, tone: "warning" };
+    status = moved === undefined ? { label: COPY.sent, tone: "neutral" } : moved > 0n ? { label: COPY.sent, tone: "success" } : { label: COPY.notSent, tone: "warning" };
     hash = d.hash;
     reference = `${d.hash.slice(0, 8)}…${d.hash.slice(-6)}`;
     kind = "Quick send";
@@ -58,7 +58,7 @@ export function TransactionSheet({ owner, detail, policies, onClose }: { owner: 
     <Sheet title="Transaction" subtitle={`${name} · ${when(at)}`} onClose={onClose}>
       <div className="-mx-2 pb-2 pt-1">
         <Receipt
-          title={status.label === COPY.waiting ? "Waiting for your OK" : failed ? "Not sent" : "Payment"}
+          title={status.label === COPY.waiting ? "Waiting for your OK" : failed ? "Not sent" : isDirect ? "Sent" : "Payment"}
           tone={failed || status.label === COPY.waiting ? "warning" : "success"}
           amount={amountText}
           amountUsd={usdValue}

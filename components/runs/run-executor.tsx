@@ -1,4 +1,5 @@
 "use client";
+import { formatDisplay } from "@/lib/currency-store";
 import { isSelf } from "@/lib/veil/self";
 import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Bot, Check, CircleDashed, ExternalLink, Loader2, Wallet, X } from "lucide-react";
@@ -23,7 +24,7 @@ import { publicClient } from "@/lib/veil/clients";
 import { loadSnapshotCached } from "@/lib/veil/reads";
 
 type Status = { state: "queued" | "active" | "done" | "failed"; hash?: `0x${string}`; error?: string };
-const usd = (n: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(n);
+const usd = (n: number) => formatDisplay(n);
 
 /** Sends each payment of a schedule in turn. Every payment is its own private transaction. */
 export function RunExecutor({ owner, run, policies, refresh, onClose, onComplete }: {
@@ -170,6 +171,7 @@ export function RunExecutor({ owner, run, policies, refresh, onClose, onComplete
           <Receipt
             title={`${run.name} sent`}
             amount={usd(total)}
+            secondary="usd"
             amountUsd={total}
             status={{ label: COPY.paid, tone: "success" }}
             rows={[

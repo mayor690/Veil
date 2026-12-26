@@ -5,9 +5,10 @@ import { LifeBuoy, PiggyBank, CalendarClock, Copy, CornerDownLeft, Eye, LayoutGr
 import { usePrivacy } from "@/components/privacy";
 import { notify } from "@/lib/toast";
 import { isSelf } from "@/lib/veil/self";
-import { looksLikeHandle, lookupHandle } from "@/lib/veil/handle-client";
+import { looksLikeHandle, lookupHandle, type Lookup } from "@/lib/veil/handle-client";
+import { rememberHandle } from "@/lib/veil/known-handles";
 import { normalizePublicHandle } from "@/lib/handle-rules";
-import { APPLY_REQUEST, parseRequestInput, requestToQuery } from "@/lib/share";
+import { APPLY_REQUEST, PREFILL_RECIPIENT, parseRequestInput, requestToQuery } from "@/lib/share";
 import { useWallet } from "@/lib/use-wallet";
 import { cn } from "@/lib/utils";
 
@@ -106,6 +107,24 @@ export function CommandPaletteImpl() {
       else router.push(`/payouts?${requestToQuery(pasted)}`);
     },
   } : undefined;
+  // "@beno" in the search box asks Veil's directory who that is, a moment after you stop typing.
+  const [handleHit, setHandleHit] = useState<Lookup | "loading">();
+  useEffect(() => {
+    setHandleHit(undefined);
+    const t = q.trim();
+    if (!isOpen || !t.startsWith("@") || !looksLikeHandle(t) || parseCommand(t)?.kind === "pay") return;
+    setHandleHit("loading");
+    let live = true;
+    const id = window.setTimeout(() => { void lookupHandle(t).then((r) => { if (live) setHandleHit(r); }); }, 350);
+    return () => { live = false; window.clearTimeout(id); };
+  }, [q, isOpen]);
+  const openHandle = (res: Extract<Lookup, { status: "found" }>) => {
+    if (isSelf(res.address, w.address)) { notify({ tone: "error", title: "That’s you", body: "You can’t send money to yourself." }); return; }
+    rememberHandle(res.address, res.handle);
+    set(false);
+    if (path === "/payouts") window.dispatchEvent(new CustomEvent(PREFILL_RECIPIENT, { detail: { to: res.address, handle: res.handle } }));
+    else router.push(`/payouts?prefill=${res.address}&h=${res.handle}`);
+  };
   const shown = pasteCmd ? [pasteCmd] : commands.filter((c) => `${c.label} ${c.hint ?? ""}`.toLowerCase().includes(q.trim().toLowerCase()));
   const choose = (c?: Cmd) => { if (!c) return; set(false); c.run(); };
 
@@ -129,6 +148,7 @@ export function CommandPaletteImpl() {
               e.preventDefault();
               const parsed = ctx ? parseCommand(q) : null;
               if (parsed && parsed.kind !== "unknown") { runCommand.current(q); return; }
+              if (handleHit && handleHit !== "loading" && handleHit.status === "found") { openHandle(handleHit); return; }
               choose(shown[active]);
             }
           }}
@@ -137,7 +157,18 @@ export function CommandPaletteImpl() {
         <kbd className="hidden rounded-md border border-border px-1.5 py-0.5 text-[10px] text-muted-foreground sm:block">Esc</kbd>
       </div>
       <ul role="listbox" className="max-h-[50vh] overflow-y-auto p-2">
-        {shown.length === 0 && <li className="px-4 py-8 text-center text-sm text-muted-foreground">Nothing matches “{q}”.</li>}
+        {handleHit === "loading" && <li className="px-4 py-3 text-sm text-muted-foreground" role="status">Looking up {q.trim()} in Veil’s directory…</li>}
+        {handleHit && handleHit !== "loading" && handleHit.status === "found" && (
+          <li role="option" aria-selected>
+            <button onClick={() => openHandle(handleHit)} className="flex min-h-14 w-full items-center gap-3 rounded-2xl bg-muted px-3.5 text-left text-sm">
+              <Send className="size-4 text-primary" />
+              <span className="min-w-0 flex-1"><span className="block truncate font-medium">Send to @{handleHit.handle}</span><span className="block truncate font-mono text-[11px] text-muted-foreground">{handleHit.address.slice(0, 8)}…{handleHit.address.slice(-6)} · public handle</span></span>
+              <CornerDownLeft className="size-3.5 text-muted-foreground" />
+            </button>
+          </li>
+        )}
+        {handleHit && handleHit !== "loading" && handleHit.status === "missing" && <li className="px-4 py-3 text-sm text-muted-foreground">No one has claimed @{handleHit.handle} yet.</li>}
+        {shown.length === 0 && !handleHit && <li className="px-4 py-8 text-center text-sm text-muted-foreground">Nothing matches “{q}”.</li>}
         {shown.map((c, i) => (
           <li key={c.id} role="option" aria-selected={i === active}>
             <button onMouseEnter={() => setActive(i)} onClick={() => choose(c)}

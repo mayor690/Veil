@@ -1,4 +1,5 @@
 "use client";
+import { formatDisplay, localEquivalent, usdWithLocal } from "@/lib/currency-store";
 import { useEffect, useState } from "react";
 import { CalendarClock, ChevronDown, Download, Pencil, Play, Plus, Repeat, Trash2 } from "lucide-react";
 import type { Address } from "viem";
@@ -18,7 +19,7 @@ import { RunEditor } from "./run-editor";
 import { RunExecutor } from "./run-executor";
 
 const CADENCE = { once: "One time", weekly: "Weekly", monthly: "Monthly" } as const;
-const usd = (n: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(n);
+const usd = (n: number) => formatDisplay(n);
 
 function RunCard({
   run,
@@ -68,6 +69,7 @@ function RunCard({
         <Badge tone={due.tone === "neutral" ? "neutral" : due.tone}>{due.text}</Badge>
       </div>
       <p className="mt-5 text-3xl font-medium tracking-tight tabular-nums">{usd(runTotal(run))}</p>
+      {localEquivalent(runTotal(run)) && <p className="mt-1 text-xs text-muted-foreground tabular-nums">{usdWithLocal(runTotal(run)).split(" (")[0]} USDC per run</p>}
       <div className="mt-3 flex items-center gap-3">
         <div className="flex -space-x-2">
           {run.lines.slice(0, 5).map((l) => (

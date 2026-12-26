@@ -1,4 +1,5 @@
 "use client";
+import { localEquivalent, usdWithLocal } from "@/lib/currency-store";
 import { isSelf } from "@/lib/veil/self";
 import { useMemo, useState } from "react";
 import { FileUp, Lock, Save, X } from "lucide-react";
@@ -58,7 +59,7 @@ export function MultiPayout({ owner, policy, ready, onAddFunds, refresh }: {
   const parsed = lines.map((l) => units(l.amount));
   const valid = lines.length > 0 && lines.length <= MAX_PEOPLE && parsed.every((u) => u !== null);
   const total = lines.reduce((n, l) => n + (Number(l.amount) || 0), 0);
-  const usd = (n: number) => `$${n.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+  const usd = (n: number) => usdWithLocal(n);
 
   const toggle = (a: Address) => isSelf(a, owner) ? undefined : setSelected((s) => (s.some((x) => x.toLowerCase() === a.toLowerCase()) ? s.filter((x) => x.toLowerCase() !== a.toLowerCase()) : [...s, a]));
   const editLine = (to: Address, v: string) => setCustom({ ...Object.fromEntries(lines.map((l) => [l.to.toLowerCase(), l.amount])), [to.toLowerCase()]: v });
@@ -109,7 +110,7 @@ export function MultiPayout({ owner, policy, ready, onAddFunds, refresh }: {
                       className={cn("min-h-11 rounded-xl border px-3 text-sm transition", mode === id ? "border-primary bg-primary/10" : "border-border text-muted-foreground hover:bg-muted")}>{label}</button>
                   ))}
                 </div>
-                <AmountInput value={amount} onChange={setAmount} chips={mode === "each" ? ["100", "500", "1000"] : ["1000", "5000", "10000"]} hint={mode === "each" ? "Each person gets this amount." : "Shared equally between everyone selected."} />
+                <AmountInput value={amount} onChange={setAmount} chips={mode === "each" ? ["100", "500", "1000"] : ["1000", "5000", "10000"]} hint={`${mode === "each" ? "Each person gets this amount." : "Shared equally between everyone selected."}${localEquivalent(Number(amount)) ? ` ${localEquivalent(Number(amount))}${mode === "each" ? " each" : " in total"}.` : ""}`} />
               </>
             )}
           </section>

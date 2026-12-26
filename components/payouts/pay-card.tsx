@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, ClipboardPaste, Loader2, Lock, X } from "lucide-react";
-import { parseUnits, type Address } from "viem";
+import { isAddress, parseUnits, type Address } from "viem";
 import { RevealButton } from "@/components/live/secret";
 import { AmountEntry } from "./amount-entry";
 import { Avatar } from "@/components/ui/avatar";
@@ -23,10 +23,11 @@ import { COPY } from "@/lib/copy";
 import { cn } from "@/lib/utils";
 import Link from "next/link";
 import { MultiPayout } from "./multi-payout";
-import { APPLY_REQUEST, readRequest, type PayRequest } from "@/lib/share";
+import { APPLY_REQUEST, PREFILL_RECIPIENT, readRequest, type PayRequest } from "@/lib/share";
 import { isSelf, SELF_MESSAGE, SELF_REQUEST_MESSAGE } from "@/lib/veil/self";
 import { PasteRequest } from "@/components/payouts/paste-request";
 import { lookupHandle } from "@/lib/veil/handle-client";
+import { rememberHandle } from "@/lib/veil/known-handles";
 import { RecipientPicker } from "./recipient-picker";
 
 type Run = ReturnType<typeof usePayroll>["run"];
@@ -48,7 +49,7 @@ function SendReceipt({ payment, direct, amount, to, at, me, run, busy, lastHash,
   const held = !direct && known && pending! > 0n && !payment!.resolved;
   const paid = known && (unreadable || sent! > 0n);
   const name = nameOf(to);
-  const status = !known ? { label: "Checking", tone: "neutral" as const } : paid ? { label: COPY.paid, tone: "success" as const } : held ? { label: COPY.needsOk, tone: "warning" as const } : { label: COPY.notSent, tone: "warning" as const };
+  const status = !known ? { label: "Checking", tone: "neutral" as const } : paid ? { label: direct ? COPY.sent : COPY.paid, tone: "success" as const } : held ? { label: COPY.needsOk, tone: "warning" as const } : { label: COPY.notSent, tone: "warning" as const };
   const amountText = `$${Number(amount).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
   const when = at.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 
@@ -137,6 +138,22 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
       }
     }
   }, [policies]);
+
+  // Someone picked from the search box (?prefill=0x…&h=beno), or right here while Send is already open.
+  useEffect(() => {
+    const apply = (to: string, h?: string) => {
+      if (!isAddress(to) || isSelf(to, address)) return;
+      if (h) rememberHandle(to, h);
+      setRecipient(to);
+    };
+    const q = new URLSearchParams(window.location.search);
+    const p = q.get("prefill");
+    if (p) apply(p, q.get("h") ?? undefined);
+    const on = (e: Event) => { const d = (e as CustomEvent<{ to: string; handle?: string }>).detail; if (d?.to) apply(d.to, d.handle); };
+    window.addEventListener(PREFILL_RECIPIENT, on);
+    return () => window.removeEventListener(PREFILL_RECIPIENT, on);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // A payment request link (?to=&amount=&memo=). Only well-formed values are accepted.
   useEffect(() => {
@@ -330,7 +347,7 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
                   <button key={a} type="button" onClick={() => setRecipient(a)} aria-pressed={on}
                     className={cn("flex min-w-[4.5rem] shrink-0 flex-col items-center gap-1.5 rounded-2xl border px-2 py-2.5 text-center transition active:scale-95", on ? "border-primary bg-primary/10" : "border-border hover:border-border-strong hover:bg-muted")}>
                     <Avatar name={find(a)?.name} address={a} className="size-10 text-xs" />
-                    <span className="w-full max-w-[5.5rem] truncate text-xs">{find(a)?.handle ? displayHandle(find(a)!.handle!) : find(a)?.name?.split(" ")[0] || shortAddress(a)}</span>
+                    <span className="w-full max-w-[5.5rem] truncate text-xs">{find(a)?.handle ? displayHandle(find(a)!.handle!) : find(a)?.name?.split(" ")[0] || nameOf(a)}</span>
                   </button>
                 );
               })}

@@ -1,4 +1,5 @@
 "use client";
+import { formatDisplay } from "@/lib/currency-store";
 import { useMemo } from "react";
 import { ArrowRight, Check, Copy, KeyRound, Loader2, Share2, ShieldCheck, X } from "lucide-react";
 import { formatUnits } from "viem";
@@ -20,7 +21,7 @@ import { shortAddress } from "@/lib/wallet";
 import { cn } from "@/lib/utils";
 import type { AssistantCtx } from "./ctx";
 
-const usd = (n: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(n);
+const usd = (n: number) => formatDisplay(n);
 const when = (t: number) => new Date(t * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
 export function Panel({ icon, title, note, action, children }: { icon: React.ReactNode; title: string; note?: string; action?: React.ReactNode; children?: React.ReactNode }) {

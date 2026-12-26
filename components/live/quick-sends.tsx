@@ -28,7 +28,7 @@ export function QuickSends({ me }: { me: Address }) {
       <ul className="divide-y divide-border overflow-hidden rounded-3xl border border-border bg-card shadow-[var(--shadow-soft)]">
         {sends.slice(0, 10).map((s) => {
           const moved = s.handle ? clear[s.handle] : undefined;
-          const status = moved === undefined ? { label: "Sent", tone: "neutral" as const } : moved > 0n ? { label: "Paid", tone: "success" as const } : { label: "Not sent", tone: "warning" as const };
+          const status = moved === undefined ? { label: "Sent", tone: "neutral" as const } : moved > 0n ? { label: "Sent", tone: "success" as const } : { label: "Not sent", tone: "warning" as const };
           return (
             <li key={s.hash} className="flex items-center gap-3.5 px-4 py-3.5 transition hover:bg-muted/40" onClick={() => setDetail({ direct: s })} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter") setDetail({ direct: s }); }}>
               <Avatar name={find(s.to)?.name} address={s.to} className="size-10 text-sm" />

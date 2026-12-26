@@ -1,4 +1,5 @@
 "use client";
+import { localEquivalent, usdWithLocal } from "@/lib/currency-store";
 import { useState } from "react";
 import { FileUp, Plus, X } from "lucide-react";
 import { CsvImport } from "@/components/payouts/csv-import";
@@ -63,7 +64,7 @@ export function RunEditor({ owner, run, prefill, policies, onClose, onSave }: {
     <Sheet title={run ? "Edit schedule" : "New schedule"} subtitle="Save who gets paid and how much. You confirm every run." onClose={onClose}
       footer={
         <div className="pb-1">
-          <div className="mb-3 flex items-center justify-between text-sm"><span className="text-muted-foreground">Total per run</span><span className="tabular-nums">${total.toLocaleString(undefined, { maximumFractionDigits: 2 })}</span></div>
+          <div className="mb-3 flex items-center justify-between text-sm"><span className="text-muted-foreground">Total per run</span><span className="text-right tabular-nums">{usdWithLocal(total)}</span></div>
           <button type="button" className={button("primary", "w-full py-3")} onClick={submit}>{run ? "Save changes" : "Save schedule"}</button>
         </div>
       }>
@@ -125,7 +126,7 @@ export function RunEditor({ owner, run, prefill, policies, onClose, onSave }: {
                     <button type="button" aria-label="Remove line" className="grid size-10 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted" onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))}><X className="size-4" /></button>
                   </div>
                   {mode === CUSTOM && <input className="field mt-2 font-mono text-xs" placeholder="0x…" spellCheck={false} value={l.to} onChange={(e) => setLine(i, { to: e.target.value.trim() as Address })} />}
-                  <div className="mt-2"><AmountInput value={l.amount} onChange={(v) => setLine(i, { amount: v })} error={err} /></div>
+                  <div className="mt-2"><AmountInput value={l.amount} onChange={(v) => setLine(i, { amount: v })} error={err} hint={localEquivalent(Number(l.amount))} /></div>
                   {isAddress(l.to) && !onPolicy(l.to) && <p className="mt-2 text-xs text-muted-foreground">Not on “{policy?.label}” yet. They are added when you run this schedule.</p>}
                 </li>
               );

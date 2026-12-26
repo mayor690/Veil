@@ -1,4 +1,5 @@
 "use client";
+import { formatDisplay } from "@/lib/currency-store";
 import { useMemo } from "react";
 import { formatUnits } from "viem";
 import { useIncoming } from "./incoming";
@@ -13,7 +14,7 @@ import { useLive } from "./use-live";
 
 export type Notice = { id: string; kind: "approval" | "due" | "short" | "incoming"; title: string; body: string; href: string; at?: number };
 
-const usd = (n: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(n);
+const usd = (n: number) => formatDisplay(n, { digits: 0 });
 
 /** Calm things worth a look: payments waiting for your OK, and auto-pay that is due soon. */
 export function useNotices(): Notice[] {

@@ -4,6 +4,7 @@ import { isAddress, type Address } from "viem";
 import { createLocalStore } from "@/lib/local-store";
 import { shortAddress } from "@/lib/wallet";
 import { touchBook } from "@/lib/veil/book-meta";
+import { useKnownHandles } from "@/lib/veil/known-handles";
 
 export const ROLES = ["Employee", "Contractor", "Agent", "Other"] as const;
 export type Role = (typeof ROLES)[number];
@@ -44,6 +45,7 @@ export function payeeLabel(p: Pick<Payee, "name" | "handle" | "address">): strin
 /** The owner's address book. Names/handles stay in this browser only, never onchain. */
 export function usePayees(owner?: Address) {
   const [payees, update] = store.useStoreValue(owner);
+  const knownHandles = useKnownHandles();
   const byAddress = useMemo(() => new Map(payees.map((p) => [p.address.toLowerCase(), p])), [payees]);
   const byHandle = useMemo(() => {
     const m = new Map<string, Payee>();
@@ -54,10 +56,12 @@ export function usePayees(owner?: Address) {
   const nameOf = useCallback(
     (address: string) => {
       const p = byAddress.get(address.toLowerCase());
-      if (!p) return shortAddress(address);
-      return payeeLabel(p);
+      if (p) return payeeLabel(p);
+      // Not a saved payee: a handle you have looked up reads better than a wallet address.
+      const h = knownHandles[address.toLowerCase()];
+      return h ? `@${h}` : shortAddress(address);
     },
-    [byAddress],
+    [byAddress, knownHandles],
   );
 
   const find = useCallback((address: string) => byAddress.get(address.toLowerCase()), [byAddress]);
