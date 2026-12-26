@@ -42,9 +42,9 @@ export default function Landing() {
               <Link href="/onboarding" className={primary}>Get started<ArrowRight className="size-4" /></Link>
               <DemoButton className={secondary} />
             </div>
-            <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted-foreground">
+            <ul className="mt-8 flex flex-col gap-2.5 text-sm text-muted-foreground sm:flex-row sm:flex-wrap sm:gap-x-6">
               {[privyEnabled ? "Use a wallet, or sign in with email/Google" : "Sign in with your own wallet", "Veil never holds your money", "Test money only"].map((t) => (
-                <li key={t} className="flex items-center gap-2"><span className="size-1.5 rounded-full bg-success" aria-hidden />{t}</li>
+                <li key={t} className="flex items-center gap-2"><span className="size-1.5 shrink-0 rounded-full bg-success" aria-hidden />{t}</li>
               ))}
             </ul>
           </div>
@@ -73,8 +73,9 @@ export default function Landing() {
           <DemoButton className="inline-flex min-h-11 items-center justify-center rounded-2xl border border-white/40 px-6 py-3.5 text-base text-white transition hover:bg-white/10 max-sm:w-full" />
         </ClosingBand>
       </main>
-      <footer className="flex flex-col justify-between gap-3 border-t border-border py-8 text-sm text-muted-foreground sm:flex-row">
+      <footer className="flex flex-col gap-1.5 border-t border-border py-8 text-sm text-muted-foreground sm:flex-row sm:flex-wrap sm:gap-x-3">
         <span>Veil, private payments on BNB Chain</span>
+        <span aria-hidden className="hidden sm:inline">·</span>
         <span>Testnet demo. Not financial advice.</span>
       </footer>
     </div>

@@ -140,7 +140,7 @@ export function RecipientPicker({
         {open && (
           <ul className="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-2xl border border-border bg-card py-1 shadow-[var(--shadow-pop)]">
             {suggestions.length === 0 && !looksLikeHandle(q) && (
-              <li className="px-4 py-3 text-sm text-muted-foreground">No matches. Paste a wallet address and press Enter.</li>
+              <li className="px-4 py-3 text-sm text-muted-foreground">No matches. Type an @username or paste a wallet address, then press Enter.</li>
             )}
             {suggestions.length === 0 && looksLikeHandle(q) && (
               <li>

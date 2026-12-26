@@ -60,7 +60,7 @@ function PayRequest({ me, onClose }: { me: Address; onClose: () => void }) {
     <Sheet title="Pay a request" subtitle="Paste the link you were sent. Veil fills in the rest." onClose={onClose}>
       <div className="space-y-3 pb-2">
         <PasteRequest autoFocus self={me} onApply={(r) => { onClose(); router.push(`/payouts?${requestToQuery(r)}`); }} />
-        <p className="text-xs leading-relaxed text-muted-foreground">You can also paste a wallet address. You will review everything on the Send screen before anything is sent.</p>
+        <p className="text-xs leading-relaxed text-muted-foreground">You can also use an @username or a wallet address. You will review everything on the Send screen before anything is sent.</p>
       </div>
     </Sheet>
   );

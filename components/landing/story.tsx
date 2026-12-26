@@ -20,7 +20,7 @@ export function TrustStrip() {
           <span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary/10 text-primary"><Icon className="size-5" strokeWidth={1.7} /></span>
           <div>
             <h3 className="text-sm font-medium">{title}</h3>
-            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{body}</p>
+            <p className="mt-1 text-pretty text-sm leading-relaxed text-muted-foreground">{body}</p>
           </div>
         </div>
       ))}
@@ -32,7 +32,7 @@ export function TrustStrip() {
 export function UseCases() {
   const cases = [
     { photo: "/people/team.jpg", alt: "A smiling woman with curly hair and headphones holding her phone", role: "Studio owner", title: "Pay your team on schedule", body: "Set up auto-pay once. Salaries go out on time, inside limits you choose, and the amounts stay private." },
-    { photo: "/people/freelancer.jpg", alt: "A smiling young woman checking her phone in a cafe", role: "Freelancer", title: "Get paid without the spotlight", body: "Share your wallet or a payment request. Anyone can see that you were paid, but never how much." },
+    { photo: "/people/freelancer.jpg", alt: "A smiling young woman checking her phone in a cafe", role: "Freelancer", title: "Get paid without the spotlight", body: "Claim an @username and share it, or send a payment request. Anyone can see that you were paid, but never how much." },
     { photo: "/people/accountant.jpg", alt: "A smiling man in conversation, holding his phone", role: "Accountant", title: "See exactly what you need", body: "Your client shares proof of one payment with you. You see that payment and nothing else of their finances." },
   ];
   return (
