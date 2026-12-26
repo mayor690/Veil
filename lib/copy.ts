@@ -34,6 +34,7 @@ export const NAV = {
   payees: "Payees",
   autoPay: COPY.autoPay,
   insights: "Insights",
+  earn: "Save & earn",
   settings: "Settings",
   help: "Help",
   received: "Received",

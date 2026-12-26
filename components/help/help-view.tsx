@@ -21,6 +21,7 @@ const TOPICS: { q: string; a: React.ReactNode }[] = [
   { q: "What is a quick send, and what is a spending rule?", a: "A quick send goes straight from your balance to one person with no limits. A spending rule adds daily and weekly limits and asks for your OK on big payments. Turn on Use a spending rule when you send if you want that." },
   { q: "What is Auto-pay?", a: "Auto-pay saves a list of people and amounts, for example monthly salaries, so you can send them all in one go. With Sign once, one free signature lets your auto-pay wallet send every payment and pay the network fee." },
   { q: "I signed in with Google or email. How do I get my account back?", a: "Sign in the same way on any device and your wallet comes back. If you lose access to that Google or email account, nobody can recover it for you, so export your key from Settings if you want a backup. Names, schedules and your display name live only in this browser." },
+  { q: "Can I earn on my balance?", a: "Not yet. Save & earn is planned for when confidential vaults are live on this network, so your savings could stay private. There is no rate, vault or deposit today, and your private balance and payroll work exactly as before. See More, Save & earn." },
   { q: "Is this real money?", a: "No. Veil runs on a test network today, with free test money. Never send real funds to a test network address." },
 ];
 

@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { LifeBuoy, CalendarClock, Copy, CornerDownLeft, Eye, LayoutGrid, Plus, Search, Send, Settings, ShieldCheck, Users, Activity, type LucideIcon } from "lucide-react";
+import { LifeBuoy, PiggyBank, CalendarClock, Copy, CornerDownLeft, Eye, LayoutGrid, Plus, Search, Send, Settings, ShieldCheck, Users, Activity, type LucideIcon } from "lucide-react";
 import { usePrivacy } from "@/components/privacy";
 import { notify } from "@/lib/toast";
 import { isSelf } from "@/lib/veil/self";
@@ -83,6 +83,7 @@ export function CommandPaletteImpl() {
     { id: "payees", label: "Payees", icon: Users, run: go("/payees") },
     { id: "activity", label: "Activity", icon: Activity, run: go("/activity") },
     { id: "settings", label: "Settings", icon: Settings, run: go("/settings") },
+    { id: "earn", label: "Save & earn", hint: "Coming soon", icon: PiggyBank, run: go("/earn") },
     { id: "help", label: "Help", icon: LifeBuoy, run: go("/help") },
     { id: "reveal", label: revealed ? "Hide revealed values" : "Reveal sample values", hint: "Privacy", icon: Eye, run: toggle },
     ...(w.live ? [{

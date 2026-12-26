@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ExternalLink, LifeBuoy, LogOut, Wallet } from "lucide-react";
 import { button } from "@/components/ui/button";
@@ -41,6 +42,7 @@ const input = "field mt-2";
 export default function Settings() {
   const [state, update] = useStore();
   const w = useWallet();
+  const router = useRouter();
   const [tab, setTab] = useState<Tab>("account");
   const [currencyOpen, setCurrencyOpen] = useState(false);
   const [draft, setDraft] = useState<{ name: string; description: string }>();
@@ -248,6 +250,7 @@ export default function Settings() {
                   <Link href="/help" className={button("secondary", "px-3 py-1.5")}><LifeBuoy className="size-4" />Open</Link>
                 </Line>
                 <Line title="Version" note="Veil · test network build. Not audited.">Testnet</Line>
+                <Line title="Save & earn" note="Earn uses confidential vaults when Zama (or an equivalent) ships them on BNB Chain. Not available yet." onClick={() => router.push("/earn")} chevron>Coming soon</Line>
               </Section>
 
               <Section title="Reset" note="Careful: this can’t be undone.">

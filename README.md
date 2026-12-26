@@ -140,6 +140,10 @@ Optional. In **More → Settings → Account → Public handle** you can claim `
 - You can keep a handle private: it stays on your devices and in your encrypted backup, and is not in the directory.
 - It uses the same storage as contact backups (`UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`, or Vercel KV). Without it, the handle card says public handles aren't set up and everything else keeps working.
 
+### Save & earn (coming soon)
+
+**More → Save & earn** is an honest product shell. It shows "Coming soon", says private yield is planned for when confidential vaults are live on this network, and has an optional "Notify me" switch saved on your device only. There is no rate, no vault and no deposit button, and nothing on the page sends a transaction. Veil will not claim encrypted savings yield until a real confidential vault exists on BNB Chain (Zama or an equivalent). Your private balance, Send, payroll, handles and backup work exactly as before. The switch that turns the page live is `EARN_LIVE` in `lib/veil/earn.ts`, and it should only change after a real vault is wired in and reviewed.
+
 ### Receipts, statements and sharing proof
 
 - **Receipts.** Send, Add money and Withdraw finish with a receipt card. Tapping a payment anywhere shows its full receipt (who, amount, status, date, reference, and a BscScan link for quick sends), with Share receipt.
@@ -388,7 +392,7 @@ docs/                    Privacy model, submission checklist, screenshots
 - [x] Video demo and product screenshots
 - [x] Soft bank-style app: receipts, statements, notifications, help, display currency, Home Screen install
 - [x] Google and email sign-in (optional) and encrypted contacts backup
-- [ ] Earn: confidential yield vaults, once Zama vaults exist on BNB Chain
+- [ ] Earn: a "Save & earn" shell is in the app (coming soon, no rates, no deposits). Real confidential yield vaults come once Zama vaults exist on BNB Chain
 - [ ] Expiring and revocable Share proof
 - [ ] Security alerts by email, and push notifications when the app is closed
 - [ ] Stealth addresses to hide recipients
