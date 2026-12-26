@@ -31,9 +31,9 @@ export function TrustStrip() {
 /** Everyday situations, shown with real photos. These are sample scenarios, not customers. */
 export function UseCases() {
   const cases = [
-    { photo: "/people/team.jpg", alt: "A smiling woman with curly hair and headphones holding her phone", role: "Studio owner", title: "Pay your team on schedule", body: "Set up auto-pay once. Salaries go out on time, inside limits you choose, and the amounts stay private." },
-    { photo: "/people/freelancer.jpg", alt: "A smiling young woman checking her phone in a cafe", role: "Freelancer", title: "Get paid without the spotlight", body: "Share your wallet or a payment request. Anyone can see that you were paid, but never how much." },
-    { photo: "/people/accountant.jpg", alt: "A smiling man in conversation, holding his phone", role: "Accountant", title: "See exactly what you need", body: "Your client shares proof of one payment with you. You see that payment and nothing else of their finances." },
+    { photo: "/people/team.jpg", alt: "A smiling woman with curly hair and headphones, holding her phone in a studio", role: "Studio owner", title: "Pay your team on schedule", body: "Set up auto-pay once. Salaries go out on time, inside limits you choose, and the amounts stay private.", focus: "object-[34%_40%]" },
+    { photo: "/people/freelancer.jpg", alt: "A smiling woman with a laptop at a cafe table", role: "Freelancer", title: "Get paid without the spotlight", body: "Share your wallet or a payment request. Anyone can see that you were paid, but never how much.", focus: "object-[42%_32%]" },
+    { photo: "/people/accountant.jpg", alt: "A smiling man in a grey suit seated at a conference table", role: "Accountant", title: "See exactly what you need", body: "Your client shares proof of one payment with you. You see that payment and nothing else of their finances.", focus: "object-[74%_42%]" },
   ];
   return (
     <section id="people" className="scroll-mt-24 py-16 md:py-24">
@@ -43,7 +43,7 @@ export function UseCases() {
         {cases.map((c) => (
           <li key={c.title} className="overflow-hidden rounded-3xl border border-border bg-card shadow-[var(--shadow-soft)]">
             <div className="relative isolate aspect-[4/3] overflow-hidden">
-              <Image src={c.photo} alt={c.alt} fill sizes="(min-width: 768px) 22rem, 92vw" className="object-cover" />
+              <Image src={c.photo} alt={c.alt} fill sizes="(min-width: 768px) 22rem, 92vw" className={`object-cover ${c.focus}`} />
               <span className="absolute bottom-3 left-3 rounded-full bg-black/55 px-3 py-1 text-xs font-medium text-white backdrop-blur-sm">{c.role}</span>
             </div>
             <div className="p-6">
@@ -53,7 +53,7 @@ export function UseCases() {
           </li>
         ))}
       </ul>
-      <p className="mt-4 text-xs leading-relaxed text-muted-foreground">Stock photos of real people, with sample scenarios. They are not Veil customers. Photos by Gustavo Fring, Anna Tarazevich, Ketut Subiyanto and Sóc Năng Động on Pexels.</p>
+      <p className="mt-4 text-xs leading-relaxed text-muted-foreground">Sample photos with sample scenarios. They are not Veil customers.</p>
     </section>
   );
 }
@@ -71,7 +71,7 @@ export function ClosingBand({ children }: { children: React.ReactNode }) {
         </div>
         <div className="relative hidden md:block">
           <div className="relative isolate ml-auto aspect-square w-60 overflow-hidden rounded-[2rem] [clip-path:inset(0_round_2rem)]">
-            <Image src="/people/team.jpg" alt="" fill sizes="15rem" className="object-cover" />
+            <Image src="/people/team.jpg" alt="" fill sizes="15rem" className="object-cover object-[34%_40%]" />
           </div>
         </div>
       </div>

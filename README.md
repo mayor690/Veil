@@ -410,4 +410,4 @@ docs/                    Privacy model, submission checklist, screenshots
 - **Repo:** [github.com/mayor690/Veil](https://github.com/mayor690/Veil)
 - **Hackathon:** [BNB Privacy Hackathon](https://www.hackquest.io/hackathons/BNB-Privacy-Hackathon)
 - **Zama docs:** [docs.zama.org/protocol](https://docs.zama.org/protocol)
-- **Photos:** stock photos from [Pexels](https://www.pexels.com) by Gustavo Fring, Anna Tarazevich, Ketut Subiyanto and Sóc Năng Động. They illustrate sample scenarios and are not Veil customers.
+- **Photos:** sample photos on the marketing page. They illustrate sample scenarios and are not Veil customers.

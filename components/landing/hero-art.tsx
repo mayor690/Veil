@@ -6,7 +6,7 @@ export function HeroArt() {
   return (
     <div className="relative mx-auto w-full max-w-[34rem]">
       <div className="relative isolate aspect-[5/6] overflow-hidden rounded-[2.5rem] bg-[var(--hero-to)] shadow-[var(--shadow-pop)] [clip-path:inset(0_round_2.5rem)]">
-        <Image src="/people/hero.jpg" alt="A smiling man in a navy suit checking his phone beside a window" fill priority sizes="(min-width: 1024px) 34rem, 92vw" className="object-cover" />
+        <Image src="/people/hero.jpg" alt="A man in a dark blazer checking his phone in a glass office" fill priority sizes="(min-width: 1024px) 34rem, 92vw" className="object-cover object-[50%_28%]" />
         {/* a soft violet wash so the app card always reads, in light and dark */}
         <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-[var(--hero-to)]/80 via-[var(--hero-to)]/10 to-transparent" />
 
