@@ -7,7 +7,9 @@ import { Mark } from "@/components/logo";
 import { notify } from "@/lib/toast";
 import { button } from "@/components/ui/button";
 import { ACTIVE_NETWORK } from "@/lib/chains";
-import { useWallet } from "@/lib/use-wallet";
+import { refreshWallet, useWallet } from "@/lib/use-wallet";
+import { gasAvailable, requestGas } from "@/lib/veil/gas";
+import type { Address } from "viem";
 import { explorerAddress, shortAddress } from "@/lib/wallet";
 import { cn } from "@/lib/utils";
 import { ThemeSwitch } from "@/components/theme-switch";
@@ -123,12 +125,40 @@ export function WalletButton() {
 export function WalletNotice() {
   const w = useWallet();
   const wrong = w.live && w.chainId !== null && !w.onNetwork;
-  const noGas = w.live && w.onNetwork && w.balance !== null && Number(w.balance) === 0;
-  if (noGas && !w.error) {
+  const lowGas = w.live && w.onNetwork && w.balance !== null && Number(w.balance) < 0.003;
+  const noGas = lowGas && Number(w.balance) === 0;
+  const [free, setFree] = useState<{ available: boolean; amount: string; symbol: string }>();
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!lowGas || free) return;
+    let live = true;
+    void gasAvailable().then((g) => { if (live) setFree(g); });
+    return () => { live = false; };
+  }, [lowGas, free]);
+  const getFree = async () => {
+    if (!w.address) return;
+    setBusy(true);
+    try {
+      const r = await requestGas(w.address as Address);
+      notify({ tone: "success", title: `Free gas on the way`, body: `${r.amount} ${r.symbol} is being sent to your wallet.` });
+      window.setTimeout(() => void refreshWallet(), 4000);
+      window.setTimeout(() => void refreshWallet(), 10000);
+    } catch (e) {
+      notify({ tone: "error", title: "Couldn’t get free gas", body: e instanceof Error ? e.message : undefined });
+    } finally { setBusy(false); }
+  };
+  if (lowGas && !w.error) {
     return (
       <div role="status" className="flex flex-wrap items-center justify-between gap-3 border-b border-primary/20 bg-primary/[0.06] px-4 py-3 text-sm md:px-10">
-        <span>This wallet has no {ACTIVE_NETWORK.currency.symbol} for gas yet. Get some free test BNB to send transactions.</span>
-        <a href={ACTIVE_NETWORK.faucet} target="_blank" rel="noopener noreferrer" className={button("secondary", "px-3 py-1.5")}>Get test BNB</a>
+        <span>{noGas ? `This wallet has no ${ACTIVE_NETWORK.currency.symbol} for fees yet.` : `This wallet is low on ${ACTIVE_NETWORK.currency.symbol} for fees.`}{free?.available ? " Get a little free test gas to send transactions." : " Get some free test BNB to send transactions."}</span>
+        {free?.available ? (
+          <span className="flex items-center gap-2">
+            <button type="button" disabled={busy} onClick={getFree} className={button("primary", "px-3.5 py-1.5")}>{busy && <Loader2 className="size-3.5 animate-spin" />}{busy ? "Waiting for your wallet" : "Get free gas"}</button>
+            <a href={ACTIVE_NETWORK.faucet} target="_blank" rel="noopener noreferrer" className="text-xs text-muted-foreground underline">Faucet</a>
+          </span>
+        ) : (
+          <a href={ACTIVE_NETWORK.faucet} target="_blank" rel="noopener noreferrer" className={button("secondary", "px-3 py-1.5")}>Get test BNB</a>
+        )}
       </div>
     );
   }

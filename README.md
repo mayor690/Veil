@@ -129,6 +129,14 @@ Sign-in is one sheet. A wallet comes first: one list shows every wallet installe
 - **Needs your OK.** Payments above your limit wait for you in Activity.
 - **Display currency.** Pick a currency with a flag (for example EUR, BRL, CNY, NGN, GHS). Balances and amounts are shown converted. Money and typed amounts stay USDC. Rates come from Chainlink FX price feeds (Ethereum mainnet), ECB reference rates via Frankfurter, and CoinGecko for currencies the other two do not cover, and are approximate.
 
+### Free test gas
+
+New wallets, especially Google or email wallets, start with no test BNB for fees. When a wallet is low on gas, a banner offers **Get free gas**. The wallet signs a plain message, and Veil sends a small top-up (0.01 test BNB by default). Limits: once per wallet per day, three per network address per day, and a daily cap for everyone. It is **test network only** and switched off unless `GAS_SPONSOR_PRIVATE_KEY` and the storage keys are set. This is a top-up, not a fee-paying relayer. Paying fees on behalf of users on mainnet needs a paymaster and smart wallets, which is not built.
+
+### Request QR
+
+**Received → Request money** can show your request link as a QR code that someone can scan with their phone camera.
+
 ### Public handles and your @username
 
 Your @username is your name in Veil. It replaces any display name in the greeting, avatar, wallet menu and Settings.
@@ -294,6 +302,8 @@ The runner encrypts each amount with the Zama SDK, calls `pay` as the agent, and
 | `NEXT_PUBLIC_VEIL_PAYROLL_ADDRESS` | Public | Deployed `VeilPayroll`. Empty means demo mode |
 | `NEXT_PUBLIC_SITE_URL` | Public | Canonical origin for absolute social-card URLs |
 | `NEXT_PUBLIC_PRIVY_APP_ID` | Public | [Privy](https://dashboard.privy.io) app ID that turns on "Continue with Google or email" (an embedded wallet). Empty hides the option |
+| `GAS_SPONSOR_PRIVATE_KEY` | Server secret | Optional. A dedicated test wallet funded with test BNB. Turns on **Get free gas**. Test network only. |
+| `GAS_DRIP_AMOUNT`, `GAS_DAILY_CAP` | Server | Optional. Size of each top-up (default 0.01) and the daily cap across everyone (default 200). |
 | `NEXT_PUBLIC_NETWORK` | Public | Network name from `lib/chains.ts`. Empty means BNB Chain Testnet |
 | `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | **Secret** | Optional. Turns on encrypted contact backup and the public handle directory. Contact backup keeps names and @handles through clearing the browser and work on a new device. Use a free [Upstash Redis](https://upstash.com) database. Vercel KV's `KV_REST_API_URL` / `KV_REST_API_TOKEN` also work. Without it, contacts stay in the browser, with file export and import. The server only stores encrypted data |
 | `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` | Public | [Reown](https://dashboard.reown.com) project ID that enables WalletConnect. Empty hides the option |

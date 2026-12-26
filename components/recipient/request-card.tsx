@@ -1,11 +1,12 @@
 "use client";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ClipboardPaste, Copy, Link2, Share2 } from "lucide-react";
+import { ClipboardPaste, Copy, Link2, QrCode as QrIcon, Share2 } from "lucide-react";
 import type { Address } from "viem";
 import { PasteRequest } from "@/components/payouts/paste-request";
 import { AmountInput } from "@/components/ui/amount-input";
 import { button } from "@/components/ui/button";
+import { QrCode } from "@/components/ui/qr";
 import { Sheet } from "@/components/ui/sheet";
 import { buildRequestLink, requestToQuery } from "@/lib/share";
 import { notify } from "@/lib/toast";
@@ -24,6 +25,7 @@ function Tile({ icon: Icon, title, note, onClick }: { icon: typeof Link2; title:
 function CreateRequest({ address, onClose }: { address: Address; onClose: () => void }) {
   const [amount, setAmount] = useState("");
   const [memo, setMemo] = useState("");
+  const [qr, setQr] = useState(false);
   const [profile] = useProfile(address);
   const handle = profile.handlePublic ? profile.handle : undefined;
   const link = useMemo(() => buildRequestLink({ to: address, amount: Number(amount) > 0 ? amount : undefined, memo, handle }), [address, amount, memo, handle]);
@@ -47,6 +49,15 @@ function CreateRequest({ address, onClose }: { address: Address; onClose: () => 
           <button type="button" className={button("primary", "flex-1")} onClick={copy}><Copy className="size-4" />Copy link</button>
           {canShare && <button type="button" className={button("secondary", "flex-1")} onClick={() => navigator.share({ title: "Payment request", text: memo || "Pay me with Veil", url: link }).catch(() => {})}><Share2 className="size-4" />Share</button>}
         </div>
+        <button type="button" className={button("ghost", "w-full")} onClick={() => setQr((v) => !v)} aria-expanded={qr}>
+          <QrIcon className="size-4" />{qr ? "Hide QR code" : "Show QR code"}
+        </button>
+        {qr && (
+          <div className="rounded-3xl bg-muted p-5 text-center">
+            <QrCode value={link} label="QR code of your payment link" />
+            <p className="mt-3 text-xs text-muted-foreground">Someone can scan this with their phone camera to open your request.</p>
+          </div>
+        )}
         <p className="text-xs leading-relaxed text-muted-foreground">The link holds your public address, the amount, the note and, if you claimed one, your public handle (for display only). Others can see who was paid, never the amount you receive.</p>
       </div>
     </Sheet>
