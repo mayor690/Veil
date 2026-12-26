@@ -165,7 +165,12 @@ function Live() {
   const [q, setQ] = useState("");
   const [editing, setEditing] = useState<Partial<Payee> | "new" | null>(null);
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).has("new")) setEditing("new");
+    const q = new URLSearchParams(window.location.search);
+    if (q.has("new")) {
+      const handle = normalizeHandle(q.get("handle") ?? "");
+      const address = q.get("address") ?? "";
+      setEditing(handle || isAddress(address) ? { handle: handle || undefined, address: isAddress(address) ? (address as Address) : undefined } : "new");
+    }
   }, []);
   const [copied, setCopied] = useState("");
 

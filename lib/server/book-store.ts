@@ -12,7 +12,7 @@ export const bookConfigured = () => Boolean(url() && token());
 export const MAX_BLOB = 256_000;
 const TTL_DAYS = 30;
 
-async function cmd<T>(args: (string | number)[]): Promise<T> {
+export async function cmd<T>(args: (string | number)[]): Promise<T> {
   const res = await fetch(url(), {
     method: "POST",
     headers: { Authorization: `Bearer ${token()}`, "Content-Type": "application/json" },

@@ -5,6 +5,8 @@ import { LifeBuoy, CalendarClock, Copy, CornerDownLeft, Eye, LayoutGrid, Plus, S
 import { usePrivacy } from "@/components/privacy";
 import { notify } from "@/lib/toast";
 import { isSelf } from "@/lib/veil/self";
+import { looksLikeHandle, lookupHandle } from "@/lib/veil/handle-client";
+import { normalizePublicHandle } from "@/lib/handle-rules";
 import { APPLY_REQUEST, parseRequestInput, requestToQuery } from "@/lib/share";
 import { useWallet } from "@/lib/use-wallet";
 import { cn } from "@/lib/utils";
@@ -27,6 +29,7 @@ export function CommandPaletteImpl() {
   const [active, setActive] = useState(0);
   const [intent, setIntent] = useState<AssistantIntent | null>(null);
   const [sent, setSent] = useState(false);
+  const [lookingUp, setLookingUp] = useState("");
   const ref = useRef<HTMLDialogElement>(null);
   const runCommand = useRef<(text: string) => void>(() => {});
   const { ctx, payeesApi } = useAssistantCtx({
@@ -37,8 +40,28 @@ export function CommandPaletteImpl() {
   runCommand.current = (text: string) => {
     const parsed = parseCommand(text);
     if (!parsed) return;
-    setQ(text); setSent(false);
-    setIntent(parsed.kind === "help" || parsed.kind === "unknown" ? parsed : resolveIntent(parsed, { resolveRecipient: payeesApi.resolve, policies: ctx?.snap?.policies ?? [], runs: ctx?.runs ?? [] }));
+    setQ(text); setSent(false); setLookingUp("");
+    if (parsed.kind === "help" || parsed.kind === "unknown") { setIntent(parsed); return; }
+    const base = { policies: ctx?.snap?.policies ?? [], runs: ctx?.runs ?? [] };
+    const make = (resolveRecipient: typeof payeesApi.resolve = payeesApi.resolve) => resolveIntent(parsed, { ...base, resolveRecipient });
+    // "Pay @beno 50" where @beno isn't a saved payee: ask Veil's public directory. You still confirm and sign.
+    const who = parsed.kind === "pay" ? parsed.recipientQuery : parsed.kind === "history" ? parsed.query : "";
+    if (who && !("error" in parsed && parsed.error) && looksLikeHandle(who) && payeesApi.resolve(who).kind === "unknown") {
+      setIntent(null);
+      setLookingUp(normalizePublicHandle(who));
+      void lookupHandle(who).then((res) => {
+        setLookingUp("");
+        if (res.status === "found") {
+          const payee = { id: `public:${res.handle}`, name: "", handle: res.handle, address: res.address, role: "Other" as const };
+          setIntent(make((x) => (normalizePublicHandle(x) === res.handle ? { kind: "address", address: res.address, payee } : payeesApi.resolve(x))));
+        } else if (res.status === "missing") {
+          const next = make();
+          setIntent("error" in next ? { ...next, error: `No one has claimed @${res.handle} yet. If they shared a wallet address with you, add them as a payee.` } : next);
+        } else setIntent(make());
+      });
+      return;
+    }
+    setIntent(make());
   };
 
   useEffect(() => {
@@ -97,7 +120,7 @@ export function CommandPaletteImpl() {
         <Search className="size-4 text-muted-foreground" />
         <input
           autoFocus value={q} placeholder="Search pages, people and actions" aria-label="Assistant and search"
-          onChange={(e) => { setQ(e.target.value); setActive(0); if (intent) setIntent(null); }}
+          onChange={(e) => { setQ(e.target.value); setActive(0); if (intent) setIntent(null); if (lookingUp) setLookingUp(""); }}
           onKeyDown={(e) => {
             if (e.key === "ArrowDown") { e.preventDefault(); setActive((a) => Math.min(a + 1, shown.length - 1)); }
             if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); }
@@ -126,6 +149,7 @@ export function CommandPaletteImpl() {
           </li>
         ))}
       </ul>
+      {lookingUp && <p role="status" className="border-t border-border px-5 py-4 text-sm text-muted-foreground">Looking up @{lookingUp} in Veil’s directory…</p>}
       {intent && ctx && (
         <div className="max-h-[60vh] overflow-y-auto border-t border-border p-3">
           <AssistantPreview

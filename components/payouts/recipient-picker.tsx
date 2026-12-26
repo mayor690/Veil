@@ -1,5 +1,8 @@
 "use client";
+import { Loader2 } from "lucide-react";
 import { isSelf, SELF_MESSAGE } from "@/lib/veil/self";
+import { looksLikeHandle, lookupHandle } from "@/lib/veil/handle-client";
+import { normalizePublicHandle } from "@/lib/handle-rules";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Check, Search } from "lucide-react";
@@ -28,6 +31,9 @@ export function RecipientPicker({
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const [hint, setHint] = useState("");
+  /** A handle we asked Veil's directory about. */
+  const [directory, setDirectory] = useState<{ handle: string; address?: Address; missing?: boolean }>();
+  const [looking, setLooking] = useState(false);
 
   const suggestions = useMemo(() => {
     const fromBook = search(q, 12);
@@ -48,7 +54,8 @@ export function RecipientPicker({
     return merged.slice(0, 12);
   }, [q, search, allowed, find, owner]);
 
-  const pick = (address: Address) => {
+  const pick = (address: Address, fromDirectory?: string) => {
+    setDirectory(fromDirectory ? { handle: fromDirectory, address } : undefined);
     if (isSelf(address, owner)) { onChange(""); setQ(""); setOpen(false); setHint(SELF_MESSAGE); return; }
     onChange(address);
     setQ("");
@@ -64,10 +71,26 @@ export function RecipientPicker({
     }
     if (r.kind === "unknown") {
       onChange("");
+      // Not one of your payees. If it looks like a handle, ask Veil's directory.
+      if (looksLikeHandle(raw)) { void lookup(raw); return; }
       setHint(`No payee matches “${raw.trim()}”. Paste a wallet address, or add them under Payees.`);
       return;
     }
     pick(r.address);
+  };
+
+  /** Resolve @handle to an address through the Veil directory. You still review and sign every payment. */
+  const lookup = async (raw: string) => {
+    setLooking(true);
+    setHint("");
+    setDirectory(undefined);
+    const res = await lookupHandle(raw);
+    setLooking(false);
+    const h = normalizePublicHandle(raw);
+    if (res.status === "found") { pick(res.address, res.handle); return; }
+    if (res.status === "missing") { setDirectory({ handle: h, missing: true }); setHint(`No one has claimed @${h} yet. If they shared a wallet address with you, paste it to pay them, and save them under Payees.`); return; }
+    if (res.status === "unavailable") { setHint(`No payee matches “${raw.trim()}”. Paste a wallet address, or add them under Payees.`); return; }
+    setHint(res.status === "invalid" ? res.message : res.message);
   };
 
   const selected = value && isAddress(value) ? (value as Address) : undefined;
@@ -90,7 +113,14 @@ export function RecipientPicker({
           onFocus={() => setOpen(true)}
           onBlur={() => {
             // delay so option click registers
-            window.setTimeout(() => setOpen(false), 150);
+            window.setTimeout(() => {
+              setOpen(false);
+              const typed = q.trim();
+              if (!typed || selected) return;
+              const r = resolve(typed);
+              if (r.kind === "address") pick(r.address);
+              else if (r.kind === "unknown" && looksLikeHandle(typed)) void lookup(typed);
+            }, 150);
           }}
           onKeyDown={(e) => {
             if (e.key === "Enter") {
@@ -105,8 +135,16 @@ export function RecipientPicker({
         />
         {open && (
           <ul className="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-2xl border border-border bg-card py-1 shadow-[var(--shadow-pop)]">
-            {suggestions.length === 0 && (
+            {suggestions.length === 0 && !looksLikeHandle(q) && (
               <li className="px-4 py-3 text-sm text-muted-foreground">No matches. Paste a wallet address and press Enter.</li>
+            )}
+            {suggestions.length === 0 && looksLikeHandle(q) && (
+              <li>
+                <button type="button" className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm hover:bg-muted/60" onMouseDown={(e) => e.preventDefault()} onClick={() => { setOpen(false); void lookup(q); }}>
+                  <Search className="size-4 shrink-0 text-primary" />
+                  <span className="min-w-0"><span className="block truncate">Look up @{normalizePublicHandle(q)}</span><span className="block text-xs text-muted-foreground">Search Veil’s public handles</span></span>
+                </button>
+              </li>
             )}
             {suggestions.map((p) => {
               const on = selected?.toLowerCase() === p.address.toLowerCase();
@@ -131,14 +169,6 @@ export function RecipientPicker({
                 </li>
               );
             })}
-            {q.trim().startsWith("@") && suggestions.length === 0 && (
-              <li className="border-t border-border px-4 py-3 text-xs text-muted-foreground">
-                Unknown handle.{" "}
-                <Link href="/payees?new=1" className="text-primary hover:underline">
-                  Add payee
-                </Link>
-              </li>
-            )}
           </ul>
         )}
       </div>
@@ -169,17 +199,22 @@ export function RecipientPicker({
       {hint && (
         <p role="alert" className="text-xs text-warning">
           {hint}{" "}
-          {hint.includes("No payee") && (
-            <Link href="/payees?new=1" className="underline">
+          {(hint.includes("No payee") || directory?.missing) && (
+            <Link href={`/payees?new=1${directory?.handle ? `&handle=${directory.handle}` : ""}`} className="underline">
               Add payee
             </Link>
           )}
         </p>
       )}
 
-      {selected && !hint && (
+      {looking && <p className="flex items-center gap-2 text-xs text-muted-foreground" role="status"><Loader2 className="size-3.5 animate-spin" />Looking up the handle…</p>}
+
+      {selected && !hint && !looking && (
         <p className="text-xs text-muted-foreground">
-          Sending to {nameOf(selected)} · <span className="font-mono">{shortAddress(selected)}</span>
+          Sending to {directory?.address && directory.address.toLowerCase() === selected.toLowerCase() ? <>@{directory.handle} <span className="text-primary">(public handle)</span></> : nameOf(selected)} · <span className="font-mono">{shortAddress(selected)}</span>
+          {directory?.address && !selectedPayee && (
+            <>{" "}<Link href={`/payees?new=1&handle=${directory.handle}&address=${selected}`} className="text-primary underline">Save as payee</Link></>
+          )}
         </p>
       )}
     </div>

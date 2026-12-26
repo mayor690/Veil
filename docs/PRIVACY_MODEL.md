@@ -72,6 +72,18 @@ Decryption happens off chain. The owner's wallet signs a decryption permit, and 
 
 A normal contract reverts when a payment is too large. A revert is public, so it would tell every observer that the payment hit a limit, which leaks the limit. Veil instead settles zero when a payment does not fit, so a refused payment looks the same as a paid one from outside.
 
+## Public handles (optional, off the blockchain)
+
+A handle such as `@beno` is a convenience pointer from a name to a wallet address. It lives in Veil's own directory (the same Upstash or Vercel KV store used for contact backups), not onchain.
+
+- **Never onchain.** A handle is not written to a contract, an event or a transaction. Payments still name only the wallet address. Nothing about handles appears in `VeilPayroll` or in calldata.
+- **What the server stores.** The handle, the wallet address, the time it was claimed, and the signed message that proves the wallet asked for it. No phone number, no email.
+- **How a claim works.** Your wallet signs a plain message ("Veil handle claim, handle, address, timestamp, chainId"). The server checks the signature, that the time is fresh and the chain is right, and that the request is newer than your last one. One handle per address and one address per handle. A new claim releases your old handle. Releasing needs a fresh signature.
+- **Who can look it up.** Anyone who knows a handle can ask the directory for its address, one handle at a time, with a per-IP rate limit. There is no list and no search across all handles. Honest limit: this is the same trust as any username service, so a handle links a name you chose to your wallet address for anyone who knows the name.
+- **Reserved words** such as admin, veil and support cannot be claimed.
+- **Private handles.** You can keep a handle only on your devices and in your encrypted backup. It is never sent to the directory.
+- **Paying a handle.** Veil resolves `@beno` to an address and shows it. You review and sign the payment as usual. A payment request link may carry a handle for display, but the money always goes to the address in the link, and the app warns if the handle belongs to a different wallet.
+
 ## Connecting a wallet
 
 Veil has no accounts of its own. Whichever wallet you sign in with signs everything, including decryption permits, so the only party who can decrypt is whoever controls that wallet. With your own wallet that is only you. With Google or email, it is you, plus whoever can recover that Google or email account, plus the wallet provider (Privy).

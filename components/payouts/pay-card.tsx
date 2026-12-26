@@ -26,6 +26,7 @@ import { MultiPayout } from "./multi-payout";
 import { APPLY_REQUEST, readRequest, type PayRequest } from "@/lib/share";
 import { isSelf, SELF_MESSAGE, SELF_REQUEST_MESSAGE } from "@/lib/veil/self";
 import { PasteRequest } from "@/components/payouts/paste-request";
+import { lookupHandle } from "@/lib/veil/handle-client";
 import { RecipientPicker } from "./recipient-picker";
 
 type Run = ReturnType<typeof usePayroll>["run"];
@@ -116,6 +117,7 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
   const [request, setRequest] = useState<PayRequest>();
   const [pasteOpen, setPasteOpen] = useState(false);
   const [requestError, setRequestError] = useState("");
+  const [handleCheck, setHandleCheck] = useState<"" | "ok" | "mismatch" | "unlisted">("");
   const requestApplied = useRef(false);
   const { nameOf, find } = usePayees(address);
 
@@ -162,6 +164,19 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
     return () => window.removeEventListener(APPLY_REQUEST, on);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // A request link can show a handle, but the money always goes to the address in the link. Check the two agree.
+  useEffect(() => {
+    setHandleCheck("");
+    if (!request?.handle) return;
+    let live = true;
+    void lookupHandle(request.handle).then((res) => {
+      if (!live) return;
+      if (res.status === "found") setHandleCheck(res.address.toLowerCase() === request.to.toLowerCase() ? "ok" : "mismatch");
+      else if (res.status === "missing") setHandleCheck("unlisted");
+    });
+    return () => { live = false; };
+  }, [request]);
 
   // The last few different people you paid, newest first, from both quick sends and spending-rule payments.
   const recent = useMemo(() => {
@@ -296,8 +311,10 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
               <p className="font-medium">Payment request</p>
               <button type="button" aria-label="Remove this request" className="-mr-1.5 -mt-1.5 grid size-8 place-items-center rounded-full text-muted-foreground transition hover:bg-background/60" onClick={() => { setRequest(undefined); setRecipient(""); setAmount(""); }}><X className="size-4" /></button>
             </div>
+            {handleCheck === "mismatch" && <p role="alert" className="mt-2 rounded-xl bg-warning/10 p-3 text-xs leading-relaxed text-warning">This link says it is from @{request.handle}, but that handle belongs to a different wallet. The money would go to {shortAddress(request.to)}. Check with the person before you pay.</p>}
+            {handleCheck === "unlisted" && <p className="mt-2 text-xs text-muted-foreground">@{request.handle} isn’t in the directory right now. The money goes to {shortAddress(request.to)}.</p>}
             <p className="mt-1 text-muted-foreground">
-              From <span className="text-foreground">{nameOf(request.to)}</span>
+              From <span className="text-foreground">{request.handle ? `@${request.handle}` : nameOf(request.to)}</span>
               {request.amount ? <> for <span className="text-foreground">${Number(request.amount).toLocaleString()}</span></> : null}
               {request.memo ? <> · “{request.memo}”</> : null}
             </p>

@@ -129,6 +129,17 @@ Sign-in is one sheet. A wallet comes first: one list shows every wallet installe
 - **Needs your OK.** Payments above your limit wait for you in Activity.
 - **Display currency.** Pick a currency with a flag (for example EUR, BRL, CNY, NGN, GHS). Balances and amounts are shown converted. Money and typed amounts stay USDC. Rates come from Chainlink FX price feeds (Ethereum mainnet), ECB reference rates via Frankfurter, and CoinGecko for currencies the other two do not cover, and are approximate.
 
+### Public handles
+
+Optional. In **More → Settings → Account → Public handle** you can claim `@yourname` so people can pay a name instead of pasting an address. Your wallet signs a short plain message, and Veil's directory stores the handle, your address and the proof. **Handles are never written onchain.** Payments, events and transaction data still show only wallet addresses, and anyone who knows your handle can look up your address through Veil.
+
+- Handles are 3 to 20 characters: lowercase letters, numbers and underscores. Some words (admin, veil, support and others) are reserved.
+- One handle per wallet, one wallet per handle. Claiming a new one releases the old one. You can release yours at any time (your wallet signs that too).
+- On Send, typing `@beno` that isn't one of your payees looks it up, fills in the address and shows "public handle". You still review and sign the payment. If nobody has claimed it, Veil says so and offers to save the person as a payee when they share an address. Ask Veil's "Pay @beno 50" works the same way.
+- Request links you create include your public handle for display. The link still carries your address, and the payer's app warns if the handle belongs to a different wallet.
+- You can keep a handle private: it stays on your devices and in your encrypted backup, and is not in the directory.
+- It uses the same storage as contact backups (`UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`, or Vercel KV). Without it, the handle card says public handles aren't set up and everything else keeps working.
+
 ### Receipts, statements and sharing proof
 
 - **Receipts.** Send, Add money and Withdraw finish with a receipt card. Tapping a payment anywhere shows its full receipt (who, amount, status, date, reference, and a BscScan link for quick sends), with Share receipt.
@@ -278,7 +289,7 @@ The runner encrypts each amount with the Zama SDK, calls `pay` as the agent, and
 | `NEXT_PUBLIC_SITE_URL` | Public | Canonical origin for absolute social-card URLs |
 | `NEXT_PUBLIC_PRIVY_APP_ID` | Public | [Privy](https://dashboard.privy.io) app ID that turns on "Continue with Google or email" (an embedded wallet). Empty hides the option |
 | `NEXT_PUBLIC_NETWORK` | Public | Network name from `lib/chains.ts`. Empty means BNB Chain Testnet |
-| `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | **Secret** | Optional. Turns on encrypted contact backup so names and @handles survive clearing the browser and work on a new device. Use a free [Upstash Redis](https://upstash.com) database. Vercel KV's `KV_REST_API_URL` / `KV_REST_API_TOKEN` also work. Without it, contacts stay in the browser, with file export and import. The server only stores encrypted data |
+| `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | **Secret** | Optional. Turns on encrypted contact backup and the public handle directory. Contact backup keeps names and @handles through clearing the browser and work on a new device. Use a free [Upstash Redis](https://upstash.com) database. Vercel KV's `KV_REST_API_URL` / `KV_REST_API_TOKEN` also work. Without it, contacts stay in the browser, with file export and import. The server only stores encrypted data |
 | `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` | Public | [Reown](https://dashboard.reown.com) project ID that enables WalletConnect. Empty hides the option |
 | `PRIVATE_KEY` | Shell only | Deployer key for `npm run deploy:bsc` |
 | `AGENT_PRIVATE_KEY` | Server | Bot key that signs automated and "Sign once" payments |
@@ -330,6 +341,7 @@ contracts/script/        Deploy script (BNB Chain Testnet)
 app/                     Routes: dashboard, payouts, runs, policies, payees, activity, received, insights, help, settings, onboarding
 app/api/agent/           run (scheduled), pay (signed one-time run), status (agent readiness)
 app/api/book/            Encrypted contacts backup (login and read/write)
+app/api/handles/         Public handle directory (claim, release, look up)
 app/api/rates/           Display-currency rates (Chainlink, ECB, CoinGecko)
 components/live/         Contract-backed UI: dashboard, policies, activity, spend chart
 components/payouts/      Pay, multi-person pay, CSV import, fund and agent cards

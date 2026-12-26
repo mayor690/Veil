@@ -12,6 +12,8 @@ import { CurrencySheet } from "@/components/currency-sheet";
 import { PermissionCard } from "@/components/payouts/permission-card";
 import { RecoveryCard } from "@/components/recovery-card";
 import { BackupCard } from "@/components/payees/backup-card";
+import { HandleCard } from "@/components/settings/handle-card";
+import type { Address } from "viem";
 import { NotificationsCard } from "@/components/notifications-card";
 import { SecurityCard } from "@/components/security-card";
 import { ThemeSwitch } from "@/components/theme-switch";
@@ -138,6 +140,8 @@ export default function Settings() {
                   </div>
                 </Section>
               )}
+
+              {w.address && !w.demo && <HandleCard address={w.address as Address} />}
 
               {w.address && !w.demo && <BackupCard />}
 

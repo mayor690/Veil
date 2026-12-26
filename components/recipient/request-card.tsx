@@ -9,6 +9,7 @@ import { button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { buildRequestLink, requestToQuery } from "@/lib/share";
 import { notify } from "@/lib/toast";
+import { useProfile } from "@/lib/veil/profile";
 
 function Tile({ icon: Icon, title, note, onClick }: { icon: typeof Link2; title: string; note: string; onClick: () => void }) {
   return (
@@ -23,7 +24,9 @@ function Tile({ icon: Icon, title, note, onClick }: { icon: typeof Link2; title:
 function CreateRequest({ address, onClose }: { address: Address; onClose: () => void }) {
   const [amount, setAmount] = useState("");
   const [memo, setMemo] = useState("");
-  const link = useMemo(() => buildRequestLink({ to: address, amount: Number(amount) > 0 ? amount : undefined, memo }), [address, amount, memo]);
+  const [profile] = useProfile(address);
+  const handle = profile.handlePublic ? profile.handle : undefined;
+  const link = useMemo(() => buildRequestLink({ to: address, amount: Number(amount) > 0 ? amount : undefined, memo, handle }), [address, amount, memo, handle]);
   const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
   const copy = async () => {
     try { await navigator.clipboard.writeText(link); notify({ tone: "success", title: "Request link copied" }); }
@@ -44,7 +47,7 @@ function CreateRequest({ address, onClose }: { address: Address; onClose: () => 
           <button type="button" className={button("primary", "flex-1")} onClick={copy}><Copy className="size-4" />Copy link</button>
           {canShare && <button type="button" className={button("secondary", "flex-1")} onClick={() => navigator.share({ title: "Payment request", text: memo || "Pay me with Veil", url: link }).catch(() => {})}><Share2 className="size-4" />Share</button>}
         </div>
-        <p className="text-xs leading-relaxed text-muted-foreground">The link holds only your public address, the amount and the note. Others can see who was paid, never the amount you receive.</p>
+        <p className="text-xs leading-relaxed text-muted-foreground">The link holds your public address, the amount, the note and, if you claimed one, your public handle (for display only). Others can see who was paid, never the amount you receive.</p>
       </div>
     </Sheet>
   );

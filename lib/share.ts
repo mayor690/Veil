@@ -1,4 +1,5 @@
 import { isAddress, parseUnits, type Address } from "viem";
+import { handleProblem, normalizePublicHandle } from "@/lib/handle-rules";
 import { MAX_AMOUNT, TOKENS } from "@/lib/veil/config";
 
 /** The public origin for links people send each other. The configured site URL wins, so previews and proxies never leak into a link. */
@@ -8,7 +9,8 @@ export function shareBase(): string {
   return typeof window === "undefined" ? "" : window.location.origin;
 }
 
-export type PayRequest = { to: Address; amount?: string; memo?: string };
+/** `handle` is only for display. The link always carries the address, and the app checks the two agree before you pay. */
+export type PayRequest = { to: Address; amount?: string; memo?: string; handle?: string };
 const MAX_MEMO = 80;
 const clean = (s: string) => s.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, MAX_MEMO);
 
@@ -18,6 +20,7 @@ export function buildRequestLink(r: PayRequest): string {
   if (r.amount) q.set("amount", r.amount);
   const memo = r.memo ? clean(r.memo) : "";
   if (memo) q.set("memo", memo);
+  if (r.handle && !handleProblem(normalizePublicHandle(r.handle))) q.set("h", normalizePublicHandle(r.handle));
   return `${shareBase()}/payouts?${q.toString()}`;
 }
 
@@ -27,6 +30,7 @@ export const requestToQuery = (r: PayRequest) => {
   const q = new URLSearchParams({ to: r.to });
   if (r.amount) q.set("amount", r.amount);
   if (r.memo) q.set("memo", r.memo);
+  if (r.handle) q.set("h", r.handle);
   return q.toString();
 };
 
@@ -56,5 +60,7 @@ export function readRequest(search: string): PayRequest | undefined {
   }
   const memo = clean(q.get("memo") ?? "");
   if (memo) out.memo = memo;
+  const h = normalizePublicHandle(q.get("h") ?? "");
+  if (h && !handleProblem(h)) out.handle = h;
   return out;
 }

@@ -9,7 +9,7 @@ import { profileStore } from "@/lib/veil/profile";
 import { withTimeout } from "@/lib/veil/timeout";
 
 /** What a backup holds. Add fields here and old backups still load. */
-type BookData = { v: 1; updatedAt: number; payees: Payee[]; profileName: string };
+type BookData = { v: 1; updatedAt: number; payees: Payee[]; profileName: string; profileHandle?: string; profileHandlePublic?: boolean };
 
 export type BackupPhase = "off" | "working" | "synced" | "error" | "unavailable";
 export type BackupState = { phase: BackupPhase; message?: string; at?: number };
@@ -83,11 +83,12 @@ const mergePayees = (primary: Payee[], other: Payee[]) => {
 };
 
 function readLocal(owner: Address): BookData {
-  return { v: 1, updatedAt: readMeta(owner).updatedAt || Date.now(), payees: payeeStore.get(owner), profileName: profileStore.get(owner).name };
+  const p = profileStore.get(owner);
+  return { v: 1, updatedAt: readMeta(owner).updatedAt || Date.now(), payees: payeeStore.get(owner), profileName: p.name, profileHandle: p.handle, profileHandlePublic: p.handlePublic };
 }
-function applyLocal(owner: Address, data: Pick<BookData, "payees" | "profileName">) {
+function applyLocal(owner: Address, data: Pick<BookData, "payees" | "profileName" | "profileHandle" | "profileHandlePublic">) {
   payeeStore.set(owner, data.payees);
-  profileStore.set(owner, { name: data.profileName });
+  profileStore.set(owner, { name: data.profileName, handle: data.profileHandle, handlePublic: data.profileHandlePublic });
 }
 
 /* ---- the sync itself ---- */
@@ -115,7 +116,7 @@ export async function syncNow(owner: Address): Promise<void> {
     if (remote && remoteNewer && !localDirty && meta.syncedAt) {
       merged = remote; // nothing changed here, so take the newer backup
     } else if (remote && (remoteNewer || !meta.syncedAt)) {
-      merged = { v: 1, updatedAt: Date.now(), payees: mergePayees(remote.payees, local.payees), profileName: remote.profileName || local.profileName }; // both sides changed, keep everyone
+      merged = { v: 1, updatedAt: Date.now(), payees: mergePayees(remote.payees, local.payees), profileName: remote.profileName || local.profileName, profileHandle: remote.profileHandle || local.profileHandle, profileHandlePublic: remote.profileHandle ? remote.profileHandlePublic : local.profileHandlePublic }; // both sides changed, keep everyone
     } else if (!remote || localDirty) {
       merged = local; // this device is the newest
     }
@@ -172,7 +173,7 @@ export function importBook(owner: Address, text: string): number {
   if (parsed.app !== "veil" || (!incoming.length && !parsed.profileName)) throw new Error("That file isn't a Veil contacts export.");
   const local = readLocal(owner);
   const merged = mergePayees(local.payees, incoming.map((p) => ({ ...p, id: p.id || crypto.randomUUID(), role: p.role || "Other" })));
-  applyLocal(owner, { payees: merged, profileName: local.profileName || parsed.profileName || "" });
+  applyLocal(owner, { payees: merged, profileName: local.profileName || parsed.profileName || "", profileHandle: local.profileHandle || parsed.profileHandle, profileHandlePublic: local.profileHandle ? local.profileHandlePublic : parsed.profileHandlePublic });
   touchBook(owner);
   return merged.length - local.payees.length;
 }
