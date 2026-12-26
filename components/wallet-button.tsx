@@ -50,6 +50,9 @@ export function WalletButton() {
   }
   const ok = w.demo || w.onNetwork;
   const wrong = w.live && w.chainId !== null && !w.onNetwork;
+  const copyText = async (text: string, title: string) => {
+    try { await navigator.clipboard.writeText(text); notify({ tone: "success", title }); } catch { notify({ tone: "error", title: "Couldn’t copy" }); }
+  };
   const copy = async () => {
     try { await navigator.clipboard.writeText(w.address); notify({ tone: "success", title: "Address copied" }); } catch { /* clipboard blocked */ }
   };
@@ -80,14 +83,21 @@ export function WalletButton() {
           <div className="flex items-center gap-3 rounded-2xl bg-muted p-3">
             <Avatar name={w.demo ? "Demo" : profile.handle ?? ""} address={w.address} className="size-10" />
             <div className="min-w-0 flex-1">
-              {profile.handle && !w.demo && <p className="truncate text-sm font-medium">@{profile.handle}</p>}
-              <p className="truncate font-mono text-xs">{w.demo ? "Demo wallet" : shortAddress(w.address)}</p>
+              {profile.handle && !w.demo && (
+                <div className="flex items-center gap-1">
+                  <p className="truncate text-sm font-medium">@{profile.handle}</p>
+                  <button type="button" onClick={() => void copyText(`@${profile.handle}`, "Username copied")} aria-label="Copy username" className="grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground transition hover:bg-muted hover:text-foreground"><Copy className="size-3.5" /></button>
+                </div>
+              )}
+              <div className="flex items-center gap-1">
+                <p className="truncate font-mono text-xs">{w.demo ? "Demo wallet" : shortAddress(w.address)}</p>
+                {!w.demo && <button type="button" onClick={copy} aria-label="Copy wallet address" className="grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground transition hover:bg-muted hover:text-foreground"><Copy className="size-3.5" /></button>}
+              </div>
               <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
                 <span className={cn("size-1.5 rounded-full", ok ? "bg-success" : "bg-warning")} aria-hidden />
                 {wrong ? "Wrong network" : `${ACTIVE_NETWORK.short} Testnet`}
               </p>
             </div>
-            {!w.demo && <button type="button" onClick={copy} aria-label="Copy address" className="grid size-9 place-items-center rounded-lg text-muted-foreground transition hover:bg-muted hover:text-foreground"><Copy className="size-4" /></button>}
           </div>
           {w.balance && (
             <div className="mt-2 flex items-center justify-between px-3 py-2 text-xs text-muted-foreground">
