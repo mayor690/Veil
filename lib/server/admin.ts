@@ -1,4 +1,4 @@
-import { createPublicClient, formatEther, http, isAddress, type Address } from "viem";
+import { createPublicClient, formatEther, getAddress, http, type Address } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { ACTIVE_NETWORK } from "@/lib/chains";
 import type { FlagId, Flags } from "@/lib/admin-shared";
@@ -9,12 +9,37 @@ import { transakEnabled, transakSandbox } from "@/lib/server/transak";
 import { breetEnabled, breetSandbox } from "@/lib/server/breet";
 
 /**
- * Owner panel. Who may open it is a short list of wallet addresses in the environment (ADMIN_ADDRESSES), so it cannot be
+ * Owner panel. Who may open it is a short list of wallet addresses in the environment, so it cannot be
  * changed from the app. It shows status and flips kill switches. It never shows a private key, a balance of any user,
  * or an amount, and it cannot move money.
  */
-export const adminList = (): string[] => (process.env.ADMIN_ADDRESSES ?? "").split(/[,\s]+/).filter((a) => isAddress(a)).map((a) => a.toLowerCase());
-export const isAdmin = (address: string) => adminList().includes(address.toLowerCase());
+
+/** Accept a pasted address: quotes, brackets, an eip155 prefix, or a checksum that isn't quite right. */
+export function normalizeAddress(raw: string): Address | undefined {
+  let s = raw.trim().replace(/^[\s'"`[\]]+|[\s'"`[\]]+$/g, "");
+  s = s.replace(/^eip155:\d+:/i, "");
+  if (!/^0x[0-9a-fA-F]{40}$/.test(s)) return undefined;
+  try { return getAddress(s.toLowerCase()); } catch { return undefined; }
+}
+
+const adminSources = () =>
+  [process.env.ADMIN_ADDRESSES, process.env.ADMIN_ADDRESS, process.env.OWNER_ADDRESSES, process.env.OWNER_ADDRESS]
+    .filter((v): v is string => Boolean(v?.trim()));
+
+export const adminList = (): string[] => {
+  const out = new Set<string>();
+  for (const src of adminSources()) {
+    for (const part of src.split(/[\s,;]+/)) {
+      const address = normalizeAddress(part);
+      if (address) out.add(address.toLowerCase());
+    }
+  }
+  return [...out];
+};
+export const isAdmin = (address: string) => {
+  const normalized = normalizeAddress(address);
+  return Boolean(normalized && adminList().includes(normalized.toLowerCase()));
+};
 export const adminEnabled = () => adminList().length > 0 && bookConfigured();
 
 export function issueAdminToken(address: string): { token: string; expires: number } {

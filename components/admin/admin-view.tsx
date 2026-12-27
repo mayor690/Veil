@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, LogOut, RefreshCw, ShieldCheck } from "lucide-react";
-import type { Address } from "viem";
+import { getAddress, type Address } from "viem";
 import { Line, Section, Switch } from "@/components/settings/parts";
 import { button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -49,7 +49,7 @@ export function AdminView() {
     if (!w.address) return;
     setBusy("login"); setError("");
     try {
-      const address = w.address as Address;
+      const address = getAddress(w.address as Address);
       const timestamp = Math.floor(Date.now() / 1000);
       const signature = await withTimeout(getWalletClient(address).signMessage({ account: address, message: adminMessage(address, timestamp, ACTIVE_NETWORK.id) }), 90_000, "Your wallet didn’t respond.");
       const res = await fetch("/api/admin/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ address, timestamp, chainId: ACTIVE_NETWORK.id, signature }) });

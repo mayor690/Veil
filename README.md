@@ -148,7 +148,7 @@ Confirm screens say "Network fee: covered by Veil on testnet" only when Veil wil
 | --- | --- |
 | `TRANSAK_API_KEY`, `TRANSAK_API_SECRET`, `TRANSAK_ENV`, `TRANSAK_REFERRER_DOMAIN` | Server | Optional. Turns on **Buy USDC** in Add money. `TRANSAK_ENV` is `staging` (default) or `production`. The referrer domain defaults to the site you are on. |
 | `BREET_APP_ID`, `BREET_APP_SECRET`, `BREET_ENV` | Server | Optional. Turns on **Cash out to bank** (Nigeria). `BREET_ENV` is `sandbox` (default) or `production`. |
-| `ADMIN_ADDRESSES` | Server | Optional. Comma-separated owner wallet addresses allowed to open `/admin`. |
+| `ADMIN_ADDRESSES` | Server | Optional. Comma-separated owner wallet addresses allowed to open `/admin`. `OWNER_ADDRESS` is also accepted. |
 | `SPONSOR_PRIVATE_KEY` (or `RELAYER_PRIVATE_KEY`) | Server secret. A dedicated test wallet funded with test BNB. Turns sponsorship on. Never reuse the auto-pay key. |
 | `SPONSORSHIP_ENABLED` | `false` switches it off. |
 | `SPONSORSHIP_DAILY_TX_LIMIT` | Calls covered per wallet per day. Default 12. |
@@ -194,7 +194,7 @@ Each card in Activity, Received and Quick sends has a small eye. It shows that o
 
 `/admin` is a read-first panel for you, the owner. It shows what is configured, today's network-fee budget, the relayer and auto-pay wallet balances, and a log of what owners did, with kill switches for **network fee sponsorship**, **buying USDC** and **new @username claims**. A switch can only turn a feature off on top of its normal settings, and it takes effect within seconds. It never shows keys, user balances or amounts, and it cannot move money.
 
-- **Who can open it.** Only the wallet addresses in `ADMIN_ADDRESSES` (comma separated). One signature from an owner wallet opens it for an hour. It is not linked from the app, and it needs the storage keys.
+- **Who can open it.** Only the wallet addresses in `ADMIN_ADDRESSES` (comma separated). `OWNER_ADDRESS` counts too. One signature from an owner wallet opens it for an hour. It is not linked from the app, and it needs the storage keys.
 - **Limits and keys** (fee limits, budgets, provider keys) are still changed in your environment settings. Editing them from the panel would mean storing secrets in the app, and I'd rather keep them out.
 
 ### Shared with me, and proof links
