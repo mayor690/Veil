@@ -6,6 +6,7 @@ import { PAYROLL_ADDRESS } from "@/lib/veil/config";
 import { bookConfigured, cmd, macFor } from "@/lib/server/book-store";
 import { DAILY_TX_LIMIT, sponsorshipEnabled } from "@/lib/server/sponsor";
 import { moonpayEnabled, moonpaySandbox } from "@/lib/server/moonpay";
+import { breetEnabled, breetSandbox } from "@/lib/server/breet";
 
 /**
  * Owner panel. Who may open it is a short list of wallet addresses in the environment (ADMIN_ADDRESSES), so it cannot be
@@ -98,6 +99,7 @@ export async function gatherStatus() {
     },
     moonpay: { configuredByEnv: moonpayEnabled(), sandbox: moonpaySandbox(), switchedOff: Boolean(flags.moonpay) },
     handles: { switchedOff: Boolean(flags.handles) },
+    breet: { configuredByEnv: breetEnabled(), sandbox: breetSandbox(), switchedOff: Boolean(flags.breet) },
     agent: { configured: Boolean(process.env.AGENT_PRIVATE_KEY?.trim()), wallet: agent ?? null, cronSecretSet: Boolean(process.env.CRON_SECRET?.trim()) },
     flags,
   };

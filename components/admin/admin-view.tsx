@@ -136,6 +136,12 @@ export function AdminView() {
             <Line title="Status">{!s.moonpay.configuredByEnv ? "Off" : s.moonpay.switchedOff ? "Paused by an owner" : "Running"}</Line>
           </Section>
 
+          <Section title="Cash out to a bank (Breet)">
+            <Line title="Configured" note="Needs an app ID, an app secret and storage">{yes(s.breet.configuredByEnv)}</Line>
+            <Line title="Environment">{s.breet.sandbox ? "Test (sandbox)" : "Live"}</Line>
+            <Line title="Status">{!s.breet.configuredByEnv ? "Off" : s.breet.switchedOff ? "Paused by an owner" : "Running"}</Line>
+          </Section>
+
           <Section title="Auto-pay wallet">
             <Line title="Configured">{yes(s.agent.configured)}</Line>
             <Line title="Wallet" note={s.agent.wallet?.address ?? "No key set"}>{s.agent.wallet ? `${s.agent.wallet.balance} ${ACTIVE_NETWORK.currency.symbol}` : "—"}</Line>

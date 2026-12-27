@@ -15,6 +15,8 @@ export const moonpaySandbox = () => !publishable().startsWith("pk_live_");
 /** On only when both keys are set and they belong to the same environment (test with test, live with live). */
 export function moonpayEnabled(): boolean {
   const pk = publishable(), sk = secret();
+  // Veil only holds USDC. A code for another token (such as USDT) would deliver money Veil cannot move into private, so stay off.
+  if (!/^usdc/i.test(moonpayCurrency())) return false;
   return /^pk_(test|live)_\S+$/.test(pk) && /^sk_(test|live)_\S+$/.test(sk) && pk.split("_")[1] === sk.split("_")[1];
 }
 

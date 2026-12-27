@@ -119,7 +119,7 @@ function ReceivePanel({ address, onBack }: { address: Address; onBack: () => voi
 
 function SoonPanel({ source, onBack }: { source: Source; onBack: () => void }) {
   const copy = source === "card"
-    ? { title: "Buy with a card or bank", body: "This will open a payment partner that checks your identity and sends USDC to your wallet. It lands in your public balance first, and you then move it to private. It needs a partner that supports your country and network, so it isn’t switched on yet." }
+    ? { title: "Buy with a card or bank", body: "This will open a payment partner that checks your identity and sends USDC to your wallet. It lands in your public balance first, and you then move it to private. It needs a partner that supports your country and network, so it isn’t switched on yet. Paying in naira by bank transfer isn’t available yet either." }
     : { title: "Bring money from another network", body: "This will move USDC from another network into your wallet. It lands in your public balance first, and you then move it to private. It isn’t switched on yet." };
   return (
     <div className="rounded-3xl bg-muted p-5">
@@ -238,7 +238,7 @@ export function AddMoneySheet({ address, run, busy, onClose }: { address: Addres
 }
 
 /** Move money from your private balance back to your public wallet balance. */
-export function WithdrawSheet({ address, run, busy, onClose, onSendOut }: { address: Address; run: Run; busy: string; onClose: () => void; onSendOut?: () => void }) {
+export function WithdrawSheet({ address, run, busy, onClose, onSendOut, onCashOut }: { address: Address; run: Run; busy: string; onClose: () => void; onSendOut?: () => void; onCashOut?: () => void }) {
   const [token, setToken] = useState<VeilToken>(DEFAULT_TOKEN);
   const { state: t } = useTokenState(address, token);
   const clear = useRevealed();
@@ -338,7 +338,10 @@ export function WithdrawSheet({ address, run, busy, onClose, onSendOut }: { addr
             <p className="text-xs text-muted-foreground">{COPY.publicBalance}</p>
             <p className="mt-0.5 text-sm font-medium tabular-nums">{money(t.usdc)}</p>
           </div>
-          <button type="button" className={button("secondary", "shrink-0 px-3.5 py-2 text-sm")} onClick={onSendOut}>Send out</button>
+          <div className="flex shrink-0 gap-2">
+            {onCashOut && <button type="button" className={button("secondary", "px-3.5 py-2 text-sm")} onClick={onCashOut}>Cash out to bank</button>}
+            <button type="button" className={button("secondary", "px-3.5 py-2 text-sm")} onClick={onSendOut}>Send out</button>
+          </div>
         </div>
       )}
       {!done && onSendOut && <p className="mt-3 text-xs leading-relaxed text-muted-foreground">To send money to an exchange or another wallet, use Send out from your public balance. Your private balance stays inside Veil.</p>}

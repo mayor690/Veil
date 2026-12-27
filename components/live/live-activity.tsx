@@ -26,6 +26,7 @@ import { PeekButton, RevealButton, Secret } from "./secret";
 import { StatementSheet } from "./statement-sheet";
 import { formatDisplay } from "@/lib/currency-store";
 import { QuickSends } from "./quick-sends";
+import { CashOuts } from "./cash-outs";
 import { TransactionSheet } from "./transaction-sheet";
 import { useDirectSends } from "@/lib/veil/direct-sends";
 
@@ -255,6 +256,7 @@ export function LiveActivity() {
       </PageHeader>
 
       <div className="max-w-3xl">
+        <CashOuts me={address} />
         <QuickSends me={address} />
         {loading && !snap ? (
           <div className="h-40 animate-pulse rounded-3xl bg-card" role="status" aria-label="Loading activity" />

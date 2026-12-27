@@ -147,6 +147,7 @@ Confirm screens say "Network fee: covered by Veil on testnet" only when Veil wil
 | Variable | What it does |
 | --- | --- |
 | `NEXT_PUBLIC_MOONPAY_API_KEY`, `MOONPAY_SECRET_KEY`, `MOONPAY_CURRENCY_CODE` | Public key, server secret | Optional. Turns on **Buy with card or Apple Pay** in Add money. Use matching test or live keys. Currency code defaults to `usdc_bsc`. |
+| `BREET_APP_ID`, `BREET_APP_SECRET`, `BREET_ENV` | Server | Optional. Turns on **Cash out to bank** (Nigeria). `BREET_ENV` is `sandbox` (default) or `production`. |
 | `ADMIN_ADDRESSES` | Server | Optional. Comma-separated owner wallet addresses allowed to open `/admin`. |
 | `SPONSOR_PRIVATE_KEY` (or `RELAYER_PRIVATE_KEY`) | Server secret. A dedicated test wallet funded with test BNB. Turns sponsorship on. Never reuse the auto-pay key. |
 | `SPONSORSHIP_ENABLED` | `false` switches it off. |
@@ -160,6 +161,17 @@ There is also an older **Get free gas** banner button that sends a one-off top-u
 ### App lock
 
 **More → Settings → Security → App lock** adds a PIN screen (4 or 6 digits) when you open Veil or come back after being away (right away, 1, 5 or 15 minutes). Face ID, fingerprint or your device unlock can be added as a faster way in, and the PIN always works too. Five wrong tries start a wait that grows up to five minutes. **Lock app** is also in the wallet menu. Be clear about what it is: a screen lock for this device, so a stranger holding your unlocked phone cannot just read it. It does not encrypt anything and it is not a wallet password. The PIN is stored only as a salted hash on this device, never sent anywhere, and a forgotten PIN cannot be recovered: you sign out, which removes the lock.
+
+### Cash out to a Nigerian bank (Breet)
+
+**Withdraw → Cash out to bank** turns USDC into naira in a Nigerian bank account. It works from your **public balance**, so withdraw from private first. You pick your bank, type your account number, and Veil shows the name on the account so you can check it is yours. You enter an amount and confirm, and the USDC goes to a deposit address made for your account. Breet converts it and pays your bank. Progress shows in **Activity → Cash outs** as Pending, Sent to your bank, or Failed. Breet's payout fee comes out of what you receive.
+
+- **Server only.** Every Breet call goes through the app's own routes (`/api/breet/...`). The app secret never reaches the browser. A person signs one message to open a one-hour cash out session. Bank details go to Breet only to set up the payout. Veil keeps only the last four digits on your device.
+- **Set up.** Add `BREET_APP_ID`, `BREET_APP_SECRET` and `BREET_ENV` (`sandbox` or `production`; default `sandbox`) from the Breet dashboard. It also needs the storage keys, which remember each person's deposit address so it is made once. Keep "who pays the payout fee" set to the user in the Breet dashboard. Without the keys the option is hidden and everything else works.
+- **Test mode.** Breet's test environment has only test networks, so it can't receive Veil's test USDC. In test mode Veil asks Breet to pretend the deposit arrived, so you can see the whole flow with no real money or tokens.
+- **Asset.** Veil looks for USDC, then USDT, on BNB Smart Chain in Breet's list. If neither is enabled on your Breet account in live mode, cash out stays off.
+- **No naira on-ramp through Breet.** Breet's "on-ramp" sells crypto from a business's own balance. It has no way for a person to pay naira and receive USDC, so Veil does not offer one. Buying with a card is a separate option (MoonPay).
+- **MoonPay and USDC.** MoonPay only works here if it can deliver **USDC** on BNB Smart Chain. Veil refuses a MoonPay currency code that isn't USDC, because other tokens couldn't be moved into your private balance.
 
 ### Buy USDC with a card (MoonPay)
 
