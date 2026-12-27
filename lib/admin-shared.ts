@@ -7,7 +7,7 @@ export const adminMessage = (address: string, ts: number, chainId: number) =>
 /** Switches an owner can flip without redeploying. Each one can only turn a feature OFF on top of its normal settings. */
 export const FLAGS = [
   { id: "sponsorship", label: "Network fee sponsorship", note: "Stops all free network fees and free gas top-ups." },
-  { id: "moonpay", label: "Buy with card (MoonPay)", note: "Hides the card option in Add money." },
+  { id: "transak", label: "Buy with card or bank (Transak)", note: "Hides the buy option in Add money." },
   { id: "breet", label: "Cash out to a bank (Breet)", note: "Hides cash out to a Nigerian bank." },
   { id: "handles", label: "New @username claims", note: "Stops new claims and releases. Looking up a username keeps working." },
 ] as const;

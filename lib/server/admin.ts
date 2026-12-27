@@ -5,7 +5,7 @@ import type { FlagId, Flags } from "@/lib/admin-shared";
 import { PAYROLL_ADDRESS } from "@/lib/veil/config";
 import { bookConfigured, cmd, macFor } from "@/lib/server/book-store";
 import { DAILY_TX_LIMIT, sponsorshipEnabled } from "@/lib/server/sponsor";
-import { moonpayEnabled, moonpaySandbox } from "@/lib/server/moonpay";
+import { transakEnabled, transakSandbox } from "@/lib/server/transak";
 import { breetEnabled, breetSandbox } from "@/lib/server/breet";
 
 /**
@@ -97,7 +97,7 @@ export async function gatherStatus() {
       topUpsToday: drips,
       relayer: relayer ?? null,
     },
-    moonpay: { configuredByEnv: moonpayEnabled(), sandbox: moonpaySandbox(), switchedOff: Boolean(flags.moonpay) },
+    transak: { configuredByEnv: transakEnabled(), sandbox: transakSandbox(), switchedOff: Boolean(flags.transak) },
     handles: { switchedOff: Boolean(flags.handles) },
     breet: { configuredByEnv: breetEnabled(), sandbox: breetSandbox(), switchedOff: Boolean(flags.breet) },
     agent: { configured: Boolean(process.env.AGENT_PRIVATE_KEY?.trim()), wallet: agent ?? null, cronSecretSet: Boolean(process.env.CRON_SECRET?.trim()) },

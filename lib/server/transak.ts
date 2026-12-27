@@ -1,0 +1,116 @@
+import { bookConfigured, cmd } from "@/lib/server/book-store";
+
+/**
+ * Transak hosted on-ramp. A person buys USDC on BNB Smart Chain with a card, Apple Pay or a bank transfer, and it is
+ * sent straight to their wallet. Transak checks identity and takes payment, so Veil never sees card details.
+ *
+ * The widget is opened with a one-time link that Transak makes for us. We make it on the server with our API secret,
+ * so the secret never reaches the browser. The link works for five minutes and only once.
+ */
+const apiKey = () => (process.env.TRANSAK_API_KEY ?? "").trim();
+const apiSecret = () => (process.env.TRANSAK_API_SECRET ?? "").trim();
+export const transakSandbox = () => (process.env.TRANSAK_ENV ?? "staging").trim().toLowerCase() !== "production";
+export const transakEnabled = () => Boolean(apiKey() && apiSecret());
+
+const base = () => {
+  const o = (process.env.TRANSAK_API_BASE_OVERRIDE ?? "").trim().replace(/\/$/, ""); // for tests only
+  if (o) return { partners: o, gateway: o };
+  return transakSandbox()
+    ? { partners: "https://api-stg.transak.com", gateway: "https://api-gateway-stg.transak.com" }
+    : { partners: "https://api.transak.com", gateway: "https://api-gateway.transak.com" };
+};
+
+export class TransakError extends Error {
+  constructor(message: string, public status = 502) { super(message); }
+}
+
+// ---- partner access token: valid 7 days, and asking for a new one cancels the old one, so every server shares one copy
+const TOKEN_KEY = () => `veil:transak:token:${transakSandbox() ? "stg" : "prod"}`;
+const LOCK_KEY = () => `veil:transak:lock:${transakSandbox() ? "stg" : "prod"}`;
+type Stored = { token: string; expiresAt: number };
+let memory: Stored | undefined;
+const fresh = (t?: Stored) => !!t && t.expiresAt * 1000 - Date.now() > 3_600_000;
+
+async function readStored(): Promise<Stored | undefined> {
+  if (fresh(memory)) return memory;
+  if (!bookConfigured()) return undefined;
+  try {
+    const raw = await cmd<string | null>(["GET", TOKEN_KEY()]);
+    const t = raw ? (JSON.parse(raw) as Stored) : undefined;
+    if (fresh(t)) return (memory = t);
+  } catch { /* fall through to a refresh */ }
+  return undefined;
+}
+
+async function refreshToken(): Promise<Stored> {
+  const res = await fetch(`${base().partners}/partners/api/v2/refresh-token`, {
+    method: "POST",
+    headers: { accept: "application/json", "content-type": "application/json", "api-secret": apiSecret(), "x-api-key": apiKey() },
+    body: JSON.stringify({ apiKey: apiKey() }),
+    cache: "no-store",
+    signal: AbortSignal.timeout(15_000),
+  }).catch(() => undefined);
+  const json = (await res?.json().catch(() => ({}))) as { data?: { accessToken?: string; expiresAt?: number }; error?: { message?: string } } | undefined;
+  if (!res?.ok || !json?.data?.accessToken) {
+    console.error("transak: could not get an access token", res?.status, json?.error?.message ?? "");
+    throw new TransakError("Buying isn’t available right now. Try again later.", 503);
+  }
+  const t = { token: json.data.accessToken, expiresAt: Number(json.data.expiresAt ?? Math.floor(Date.now() / 1000) + 6 * 86_400) };
+  memory = t;
+  if (bookConfigured()) await cmd(["SET", TOKEN_KEY(), JSON.stringify(t)]).catch(() => undefined);
+  return t;
+}
+
+async function accessToken(force = false): Promise<string> {
+  if (!force) { const have = await readStored(); if (have) return have.token; }
+  if (!bookConfigured()) return (await refreshToken()).token;
+  // Only one server asks for a new token at a time. The others wait and use the one it got.
+  const got = await cmd<string | null>(["SET", LOCK_KEY(), "1", "NX", "EX", 20]).catch(() => "OK");
+  if (got) { try { return (await refreshToken()).token; } finally { await cmd(["DEL", LOCK_KEY()]).catch(() => undefined); } }
+  for (let i = 0; i < 6; i++) {
+    await new Promise((r) => setTimeout(r, 700));
+    memory = undefined;
+    const have = await readStored();
+    if (have) return have.token;
+  }
+  return (await refreshToken()).token;
+}
+
+export type BuyInput = { address: string; ip: string; referrerDomain: string; theme?: "dark" | "light"; returnUrl?: string; orderId: string };
+
+/** A one-time widget link for this wallet. USDC on BNB Smart Chain, the address locked, nothing else for us to hold. */
+export async function createWidgetUrl(i: BuyInput): Promise<string> {
+  const widgetParams: Record<string, unknown> = {
+    apiKey: apiKey(),
+    referrerDomain: i.referrerDomain,
+    productsAvailed: "BUY",
+    cryptoCurrencyCode: "USDC",
+    network: "bsc",
+    walletAddress: i.address,
+    disableWalletAddressForm: true,
+    themeColor: "6a55e0",
+    hideMenu: true,
+    exchangeScreenTitle: "Buy USDC",
+    partnerOrderId: i.orderId,
+  };
+  if (i.theme) widgetParams.colorMode = i.theme === "dark" ? "DARK" : "LIGHT";
+  if (i.returnUrl?.startsWith("https://")) widgetParams.redirectURL = i.returnUrl;
+
+  const send = async (token: string) => fetch(`${base().gateway}/api/v2/auth/session`, {
+    method: "POST",
+    headers: { accept: "application/json", "content-type": "application/json", "access-token": token, "x-api-key": apiKey(), "x-user-ip": i.ip },
+    body: JSON.stringify({ widgetParams }),
+    cache: "no-store",
+    signal: AbortSignal.timeout(15_000),
+  }).catch(() => undefined);
+
+  let res = await send(await accessToken());
+  if (res?.status === 401) res = await send(await accessToken(true)); // the token may have been replaced elsewhere
+  const json = (await res?.json().catch(() => ({}))) as { data?: { widgetUrl?: string }; error?: { message?: string } } | undefined;
+  const url = json?.data?.widgetUrl;
+  if (!res?.ok || !url || !/^https:\/\/([\w-]+\.)*transak\.com(\/|\?|$)/.test(url)) {
+    console.error("transak: could not create a widget link", res?.status, json?.error?.message ?? "");
+    throw new TransakError(res?.status === 400 ? "That request isn’t valid." : "Buying isn’t available right now. Try again later.", res?.status === 400 ? 400 : 503);
+  }
+  return url;
+}

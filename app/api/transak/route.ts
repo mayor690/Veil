@@ -1,0 +1,44 @@
+import { NextResponse } from "next/server";
+import { getAddress, isAddress } from "viem";
+import { randomBytes } from "node:crypto";
+import { flagOff } from "@/lib/server/admin";
+import { bookConfigured } from "@/lib/server/book-store";
+import { underLimit } from "@/lib/server/handle-store";
+import { fail, noStore } from "@/lib/server/handle-http";
+import { clientIpOf } from "@/lib/server/ip";
+import { createWidgetUrl, TransakError, transakEnabled, transakSandbox } from "@/lib/server/transak";
+
+export const runtime = "nodejs";
+export const maxDuration = 30;
+
+/** Is buying switched on, and is it the test environment? */
+export async function GET() {
+  return NextResponse.json({ enabled: transakEnabled() && !(await flagOff("transak")), sandbox: transakSandbox() }, { headers: noStore });
+}
+
+/** A one-time Transak link for this wallet. The secret stays here. */
+export async function POST(req: Request) {
+  if (!transakEnabled() || (await flagOff("transak"))) return fail("Buying isn’t switched on yet.", 503);
+  const body = (await req.json().catch(() => null)) as { address?: string; theme?: string } | null;
+  if (!body?.address || !isAddress(body.address)) return fail("That wallet address isn’t valid.", 400);
+  const ip = clientIpOf(req);
+  if (!ip) return fail("We couldn’t tell which network you are on. Try again from your phone’s browser.", 400);
+  if (bookConfigured()) {
+    try { if (!(await underLimit("transak", ip, 12, 3600))) return fail("Too many tries. Wait a little and try again.", 429); } catch { /* the limit is a bonus, not a blocker */ }
+  }
+  const origin = req.headers.get("origin") ?? "";
+  const host = (process.env.TRANSAK_REFERRER_DOMAIN ?? "").trim() || (req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? "").split(":")[0];
+  try {
+    const url = await createWidgetUrl({
+      address: getAddress(body.address),
+      ip,
+      referrerDomain: host,
+      theme: body.theme === "light" ? "light" : body.theme === "dark" ? "dark" : undefined,
+      returnUrl: origin.startsWith("https://") ? `${origin}/dashboard?bought=1` : undefined,
+      orderId: `veil-${Date.now()}-${randomBytes(4).toString("hex")}`,
+    });
+    return NextResponse.json({ url }, { headers: noStore });
+  } catch (e) {
+    return fail(e instanceof TransakError ? e.message : "Buying isn’t available right now.", e instanceof TransakError ? e.status : 503);
+  }
+}

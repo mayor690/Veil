@@ -146,7 +146,7 @@ Confirm screens say "Network fee: covered by Veil on testnet" only when Veil wil
 
 | Variable | What it does |
 | --- | --- |
-| `NEXT_PUBLIC_MOONPAY_API_KEY`, `MOONPAY_SECRET_KEY`, `MOONPAY_CURRENCY_CODE` | Public key, server secret | Optional. Turns on **Buy with card or Apple Pay** in Add money. Use matching test or live keys. Currency code defaults to `usdc_bsc`. |
+| `TRANSAK_API_KEY`, `TRANSAK_API_SECRET`, `TRANSAK_ENV`, `TRANSAK_REFERRER_DOMAIN` | Server | Optional. Turns on **Buy USDC** in Add money. `TRANSAK_ENV` is `staging` (default) or `production`. The referrer domain defaults to the site you are on. |
 | `BREET_APP_ID`, `BREET_APP_SECRET`, `BREET_ENV` | Server | Optional. Turns on **Cash out to bank** (Nigeria). `BREET_ENV` is `sandbox` (default) or `production`. |
 | `ADMIN_ADDRESSES` | Server | Optional. Comma-separated owner wallet addresses allowed to open `/admin`. |
 | `SPONSOR_PRIVATE_KEY` (or `RELAYER_PRIVATE_KEY`) | Server secret. A dedicated test wallet funded with test BNB. Turns sponsorship on. Never reuse the auto-pay key. |
@@ -174,17 +174,17 @@ After clearing your browser or signing in on a new phone, Veil brings your thing
 - **Set up.** Add `BREET_APP_ID`, `BREET_APP_SECRET` and `BREET_ENV` (`sandbox` or `production`; default `sandbox`) from the Breet dashboard. It also needs the storage keys, which remember each person's deposit address so it is made once. Keep "who pays the payout fee" set to the user in the Breet dashboard. Without the keys the option is hidden and everything else works.
 - **Test mode.** Breet's test environment has only test networks, so it can't receive Veil's test USDC. In test mode Veil asks Breet to pretend the deposit arrived, so you can see the whole flow with no real money or tokens.
 - **Asset.** Veil looks for USDC, then USDT, on BNB Smart Chain in Breet's list. If neither is enabled on your Breet account in live mode, cash out stays off.
-- **No naira on-ramp through Breet.** Breet's "on-ramp" sells crypto from a business's own balance. It has no way for a person to pay naira and receive USDC, so Veil does not offer one. Buying with a card is a separate option (MoonPay).
-- **MoonPay and USDC.** MoonPay only works here if it can deliver **USDC** on BNB Smart Chain. Veil refuses a MoonPay currency code that isn't USDC, because other tokens couldn't be moved into your private balance.
+- **No naira on-ramp through Breet.** Breet's "on-ramp" sells crypto from a business's own balance. It has no way for a person to pay naira and receive USDC, so Veil does not offer one. Buying USDC is a separate option (Transak).
 
-### Buy USDC with a card (MoonPay)
+### Buy USDC (Transak)
 
-**Add money → Card or bank** opens MoonPay's hosted checkout so you can buy USDC on BNB Smart Chain with a card or Apple Pay. MoonPay checks your identity and takes the payment. Veil never sees card details. The USDC lands in your **public balance** first. Veil then watches for it, says "Your USDC arrived", and offers **Move it to private**. The free test-money option under **My wallet** is unchanged, and so are shield and withdraw.
+**Add money → Card or bank** opens Transak's hosted checkout so you can buy USDC on BNB Smart Chain with a card, Apple Pay or a bank transfer, in the payment methods Transak offers for your country. Transak checks your identity and takes the payment. Veil never sees card details. The USDC lands in your **public balance**. Veil then watches for it, says "Your USDC arrived", and offers **Move it to private**. The free test money under **My wallet** is unchanged, and so are shield and withdraw.
 
-- **Signed links.** Because the wallet address is pre-filled, MoonPay requires the link to be signed with your secret key and tied to the buyer's network address. That happens on the server (`/api/moonpay`). The secret key never reaches the browser.
-- **Set up.** Add `NEXT_PUBLIC_MOONPAY_API_KEY` (a `pk_test_` or `pk_live_` key) and `MOONPAY_SECRET_KEY` (the matching `sk_test_` or `sk_live_` key, same environment) from your MoonPay dashboard. The currency code defaults to `usdc_bsc`. Check it in your dashboard and override it with `MOONPAY_CURRENCY_CODE` if yours differs. Without both keys the option stays labelled "Soon".
-- **Test mode is a rehearsal.** MoonPay's sandbox lets you walk through the checkout, but it does not send tokens to BNB Chain Testnet, so no USDC arrives. The panel says so. Real USDC arrives only with live keys on a real-money network.
-- **Going live** needs MoonPay's approval of your account, including their IP check, which the signed link already includes.
+- **One-time links, made on the server.** Transak requires a one-time link for each purchase, made with your API secret. Veil makes it in `/api/transak`, locked to USDC on BNB Smart Chain and to your wallet address. The secret never reaches the browser. The link works for five minutes and once.
+- **Set up.** Add `TRANSAK_API_KEY`, `TRANSAK_API_SECRET` and `TRANSAK_ENV` (`staging` or `production`; default `staging`) from the Transak partner dashboard. `TRANSAK_REFERRER_DOMAIN` is optional and defaults to the site you are on. Without the keys the option stays labelled "Soon".
+- **Allow-listing (important).** Transak only accepts these calls from server IP addresses you have registered with them, and every call includes the buyer's IP. Register your server's static outbound IPs in Transak's partner checklist. On Vercel that needs its static IPs feature. Ordinary serverless functions have no fixed address.
+- **Test mode is a rehearsal.** Transak's staging checkout lets you walk through the flow with their test accounts, but it does not send tokens to BNB Chain Testnet, so no USDC arrives. The panel says so. Real USDC arrives only with production keys on a real-money network.
+- **Going live** needs Transak to approve your production account.
 
 ### Showing one amount on its own
 
@@ -192,10 +192,10 @@ Each card in Activity, Received and Quick sends has a small eye. It shows that o
 
 ### Owner panel
 
-`/admin` is a read-first panel for you, the owner. It shows what is configured, today's network-fee budget, the relayer and auto-pay wallet balances, and a log of what owners did, with kill switches for **network fee sponsorship**, **buying with a card** and **new @username claims**. A switch can only turn a feature off on top of its normal settings, and it takes effect within seconds. It never shows keys, user balances or amounts, and it cannot move money.
+`/admin` is a read-first panel for you, the owner. It shows what is configured, today's network-fee budget, the relayer and auto-pay wallet balances, and a log of what owners did, with kill switches for **network fee sponsorship**, **buying USDC** and **new @username claims**. A switch can only turn a feature off on top of its normal settings, and it takes effect within seconds. It never shows keys, user balances or amounts, and it cannot move money.
 
 - **Who can open it.** Only the wallet addresses in `ADMIN_ADDRESSES` (comma separated). One signature from an owner wallet opens it for an hour. It is not linked from the app, and it needs the storage keys.
-- **Limits and keys** (fee limits, budgets, MoonPay keys) are still changed in your environment settings. Editing them from the panel would mean storing secrets in the app, and I'd rather keep them out.
+- **Limits and keys** (fee limits, budgets, provider keys) are still changed in your environment settings. Editing them from the panel would mean storing secrets in the app, and I'd rather keep them out.
 
 ### Shared with me, and proof links
 

@@ -1,5 +1,5 @@
 "use client";
-import { BuyPanel, useMoonpay } from "@/components/payouts/buy-panel";
+import { BuyPanel, useTransak } from "@/components/payouts/buy-panel";
 import { FeeNote } from "@/components/ui/fee-note";
 import { ACTIVE_NETWORK, isTestnet } from "@/lib/chains";
 import { notify } from "@/lib/toast";
@@ -131,8 +131,8 @@ function SoonPanel({ source, onBack }: { source: Source; onBack: () => void }) {
 export function AddMoneySheet({ address, run, busy, onClose }: { address: Address; run: Run; busy: string; onClose: () => void }) {
   const [token, setToken] = useState<VeilToken>(DEFAULT_TOKEN);
   const [source, setSource] = useState<Source>("wallet");
-  const moonpay = useMoonpay();
-  const cardOn = !!moonpay?.enabled;
+  const transak = useTransak();
+  const cardOn = !!transak?.enabled;
   const { state: t } = useTokenState(address, token);
   const stage = useStage();
   const [amount, setAmount] = useState("100");
@@ -199,7 +199,7 @@ export function AddMoneySheet({ address, run, busy, onClose }: { address: Addres
       ) : (
         <>
           <SourceTabs value={source} onChange={setSource} disabled={!!busy} cardOn={cardOn} />
-          {source === "receive" ? <ReceivePanel address={address} onBack={() => setSource("wallet")} /> : source === "card" && moonpay?.enabled ? <BuyPanel address={address} status={moonpay} onMove={(a) => { setAmount(a); setSource("wallet"); }} /> : source !== "wallet" ? <SoonPanel source={source} onBack={() => setSource("wallet")} /> : (
+          {source === "receive" ? <ReceivePanel address={address} onBack={() => setSource("wallet")} /> : source === "card" && transak?.enabled ? <BuyPanel address={address} status={transak} onMove={(a) => { setAmount(a); setSource("wallet"); }} /> : source !== "wallet" ? <SoonPanel source={source} onBack={() => setSource("wallet")} /> : (
         <>
           <TokenPicker value={token} onChange={setToken} />
           {t && t.usdc > 0n && (

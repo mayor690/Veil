@@ -130,10 +130,10 @@ export function AdminView() {
             <Line title="Calls covered per wallet per day">{s.sponsorship.dailyTxLimitPerWallet}</Line>
           </Section>
 
-          <Section title="Buying with a card">
-            <Line title="Configured" note="Needs a publishable key and a secret key from the same MoonPay environment">{yes(s.moonpay.configuredByEnv)}</Line>
-            <Line title="Environment">{s.moonpay.sandbox ? "Test (sandbox)" : "Live"}</Line>
-            <Line title="Status">{!s.moonpay.configuredByEnv ? "Off" : s.moonpay.switchedOff ? "Paused by an owner" : "Running"}</Line>
+          <Section title="Buying USDC (Transak)">
+            <Line title="Configured" note="Needs an API key and an API secret">{yes(s.transak.configuredByEnv)}</Line>
+            <Line title="Environment">{s.transak.sandbox ? "Test (staging)" : "Live"}</Line>
+            <Line title="Status">{!s.transak.configuredByEnv ? "Off" : s.transak.switchedOff ? "Paused by an owner" : "Running"}</Line>
           </Section>
 
           <Section title="Cash out to a bank (Breet)">
