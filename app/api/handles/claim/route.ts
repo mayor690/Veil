@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { flagOff } from "@/lib/server/admin";
 import { ACTIVE_NETWORK } from "@/lib/chains";
 import { handleMessage } from "@/lib/handle-rules";
 import { claim } from "@/lib/server/handle-store";
@@ -8,6 +9,7 @@ export const runtime = "nodejs";
 
 /** POST /api/handles/claim: claim @handle for the wallet that signed the message. */
 export async function POST(req: Request) {
+  if (await flagOff("handles")) return fail("New @username claims are paused for now.", 503);
   const blocked = await guard(req, "claim", 10);
   if (blocked) return blocked;
   const body = (await req.json().catch(() => null)) as SignedBody | null;

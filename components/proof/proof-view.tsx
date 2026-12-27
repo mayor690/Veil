@@ -7,7 +7,7 @@ import { Receipt } from "@/components/ui/receipt";
 import { EmptyState, Page } from "@/components/ui/page";
 import { AppLoader } from "@/components/ui/app-loader";
 import { button } from "@/components/ui/button";
-import { money } from "@/components/live/secret";
+import { PeekButton, money } from "@/components/live/secret";
 import { openConnect } from "@/lib/connect-ui";
 import { friendlyError } from "@/lib/veil/actions";
 import { usePayees } from "@/lib/veil/book";
@@ -62,6 +62,7 @@ export function ProofReceipt({ payment, me }: { payment: LivePayment; me: Addres
               : "Someone shared this proof with you. Opening it doesn’t move any money and doesn’t change your balance."}
           </span>
         }
+        peekKey={`proof-${payment.id}`}
         shareText={`Veil payment proof #${payment.id}`}
         actions={
           <div className="space-y-3">
@@ -70,6 +71,7 @@ export function ProofReceipt({ payment, me }: { payment: LivePayment; me: Addres
                 {busy ? <Loader2 className="size-4 animate-spin" /> : <ShieldCheck className="size-4" />}{busy ? "Unlocking" : "Show the amount"}
               </button>
             )}
+            {units !== undefined && <PeekButton label="Show this amount" peekKey={`proof-${payment.id}`} user={me} contract={PAYROLL_ADDRESS!} handles={[payment.sent]} className="w-full justify-center py-2.5" />}
             {denied && <p role="alert" className="rounded-2xl bg-warning/10 p-3.5 text-sm leading-relaxed text-warning">This wallet ({shortAddress(me)}) doesn’t have access to this payment. Ask the person who paid to share it with this wallet.</p>}
             {err && <p role="alert" className="text-sm text-warning">{err}</p>}
             <Link href="/activity?view=shared" className={button("ghost", "w-full")}>Back to Shared with me</Link>

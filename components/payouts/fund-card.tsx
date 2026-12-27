@@ -1,4 +1,5 @@
 "use client";
+import { BuyPanel, useMoonpay } from "@/components/payouts/buy-panel";
 import { FeeNote } from "@/components/ui/fee-note";
 import { ACTIVE_NETWORK, isTestnet } from "@/lib/chains";
 import { notify } from "@/lib/toast";
@@ -64,10 +65,12 @@ const SOURCES: { id: Source; label: string; icon: typeof Wallet; soon?: boolean 
 ];
 
 /** Where the money comes from. Everything outside Veil lands in your public balance first, then you move it to private. */
-function SourceTabs({ value, onChange, disabled }: { value: Source; onChange: (s: Source) => void; disabled?: boolean }) {
+function SourceTabs({ value, onChange, disabled, cardOn }: { value: Source; onChange: (s: Source) => void; disabled?: boolean; cardOn?: boolean }) {
   return (
     <div role="tablist" aria-label="Where is the money coming from?" className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
-      {SOURCES.map(({ id, label, icon: Icon, soon }) => (
+      {SOURCES.map(({ id, label, icon: Icon, soon: soonRaw }) => {
+        const soon = id === "card" && cardOn ? false : soonRaw;
+        return (
         <button key={id} role="tab" type="button" aria-selected={value === id} disabled={disabled} onClick={() => onChange(id)}
           className={cn("relative flex min-h-[4.25rem] flex-col items-center justify-center gap-1.5 rounded-2xl border px-2 py-2.5 text-xs font-medium transition active:scale-[0.98] disabled:opacity-50",
             value === id ? "border-primary bg-primary/10 text-foreground" : "border-border text-muted-foreground hover:border-border-strong hover:text-foreground")}>
@@ -75,7 +78,8 @@ function SourceTabs({ value, onChange, disabled }: { value: Source; onChange: (s
           {label}
           {soon && <span className="absolute right-1.5 top-1.5 rounded-full bg-muted px-1.5 py-px text-[9px] font-medium uppercase tracking-wide text-muted-foreground">Soon</span>}
         </button>
-      ))}
+        );
+      })}
     </div>
   );
 }
@@ -130,6 +134,8 @@ function SoonPanel({ source, onBack }: { source: Source; onBack: () => void }) {
 export function AddMoneySheet({ address, run, busy, onClose }: { address: Address; run: Run; busy: string; onClose: () => void }) {
   const [token, setToken] = useState<VeilToken>(DEFAULT_TOKEN);
   const [source, setSource] = useState<Source>("wallet");
+  const moonpay = useMoonpay();
+  const cardOn = !!moonpay?.enabled;
   const { state: t } = useTokenState(address, token);
   const stage = useStage();
   const [amount, setAmount] = useState("100");
@@ -173,9 +179,9 @@ export function AddMoneySheet({ address, run, busy, onClose }: { address: Addres
         added ? (
           <button type="button" className={button("primary", "w-full py-3")} onClick={onClose}>Done</button>
         ) : (
-          <button type="button" className={button("primary", "w-full py-3")} disabled={source === "receive" ? false : !!busy || !valid || !t || notEnough || source !== "wallet"} onClick={source === "receive" ? onClose : submit}>
+          <button type="button" className={button("primary", "w-full py-3")} disabled={source === "receive" || (source === "card" && cardOn) ? false : !!busy || !valid || !t || notEnough || source !== "wallet"} onClick={source === "receive" || (source === "card" && cardOn) ? onClose : submit}>
             {working && <Loader2 className="size-4 animate-spin" />}
-            {source === "receive" ? "Done" : source !== "wallet" ? "Coming soon" : working ? stage?.label ?? "Working" : valid ? `Add ${money(units!)}` : COPY.addMoney}
+            {source === "receive" || (source === "card" && cardOn) ? "Done" : source !== "wallet" ? "Coming soon" : working ? stage?.label ?? "Working" : valid ? `Add ${money(units!)}` : COPY.addMoney}
           </button>
         )
       }
@@ -195,8 +201,8 @@ export function AddMoneySheet({ address, run, busy, onClose }: { address: Addres
         </div>
       ) : (
         <>
-          <SourceTabs value={source} onChange={setSource} disabled={!!busy} />
-          {source === "receive" ? <ReceivePanel address={address} onBack={() => setSource("wallet")} /> : source !== "wallet" ? <SoonPanel source={source} onBack={() => setSource("wallet")} /> : (
+          <SourceTabs value={source} onChange={setSource} disabled={!!busy} cardOn={cardOn} />
+          {source === "receive" ? <ReceivePanel address={address} onBack={() => setSource("wallet")} /> : source === "card" && moonpay?.enabled ? <BuyPanel address={address} status={moonpay} onMove={(a) => { setAmount(a); setSource("wallet"); }} /> : source !== "wallet" ? <SoonPanel source={source} onBack={() => setSource("wallet")} /> : (
         <>
           <TokenPicker value={token} onChange={setToken} />
           {t && t.usdc > 0n && (

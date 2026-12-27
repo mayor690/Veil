@@ -24,6 +24,8 @@ export type ReceiptProps = {
   note?: React.ReactNode;
   /** Transaction hash for the "View on BscScan" link. */
   hash?: string;
+  /** Show this receipt's amount on its own while the main eye is off. */
+  peekKey?: string;
   /** Plain text copied or shared by "Share receipt". */
   shareText?: string;
   actions?: React.ReactNode;
@@ -35,7 +37,7 @@ export type ReceiptProps = {
  */
 const USD = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 
-export function Receipt({ title, tone = "success", amount, amountUsd, secondary = "local", status, person, rows, note, hash, shareText, actions }: ReceiptProps) {
+export function Receipt({ title, tone = "success", amount, amountUsd, secondary = "local", status, person, rows, note, hash, peekKey, shareText, actions }: ReceiptProps) {
   const { active, format } = useCurrency();
   const [copied, setCopied] = useState(false);
   const Icon = tone === "success" ? Check : TriangleAlert;
@@ -57,8 +59,8 @@ export function Receipt({ title, tone = "success", amount, amountUsd, secondary 
             <Icon className="size-7" strokeWidth={2.4} />
           </span>
           <h2 className="relative mt-4 text-lg font-medium">{title}</h2>
-          {amount && <p className="relative mt-2 text-[2.5rem] font-medium leading-none tracking-tight tabular-nums"><Veiled width="7ch">{amount}</Veiled></p>}
-          {amount && amountUsd !== undefined && active !== "USD" && <p className="relative mt-1.5 text-sm text-white/80 tabular-nums"><Veiled width="6ch">≈ {secondary === "usd" ? USD.format(amountUsd) : format(amountUsd)}</Veiled></p>}
+          {amount && <p className="relative mt-2 text-[2.5rem] font-medium leading-none tracking-tight tabular-nums"><Veiled width="7ch" peekKey={peekKey}>{amount}</Veiled></p>}
+          {amount && amountUsd !== undefined && active !== "USD" && <p className="relative mt-1.5 text-sm text-white/80 tabular-nums"><Veiled width="6ch" peekKey={peekKey}>≈ {secondary === "usd" ? USD.format(amountUsd) : format(amountUsd)}</Veiled></p>}
           {person && (
             <p className="relative mt-4 inline-flex items-center gap-2 rounded-full bg-white/15 py-1 pl-1 pr-3.5 text-sm">
               <Avatar name={person.name} address={person.address} className="size-7 text-[10px]" />

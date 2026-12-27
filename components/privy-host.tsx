@@ -1,11 +1,12 @@
 "use client";
 import dynamic from "next/dynamic";
+import { softLoad } from "@/lib/lazy";
 import { useEffect, useState } from "react";
 import { useConnectOpen } from "@/lib/connect-ui";
 import { privyEnabled, usePrivyRequested } from "@/lib/privy-ui";
 import { rememberedWalletId } from "@/lib/wallet";
 
-const Inner = dynamic(() => import("./privy-inner"), { ssr: false });
+const Inner = dynamic(softLoad(() => import("./privy-inner")), { ssr: false });
 
 /**
  * Mounted once at the root, and only when email and Google sign-in is set up. The sign-in code loads

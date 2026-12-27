@@ -1,0 +1,152 @@
+"use client";
+import { useCallback, useEffect, useState } from "react";
+import { Loader2, LogOut, RefreshCw, ShieldCheck } from "lucide-react";
+import type { Address } from "viem";
+import { Line, Section, Switch } from "@/components/settings/parts";
+import { button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { adminMessage, FLAGS, type FlagId } from "@/lib/admin-shared";
+import { ACTIVE_NETWORK } from "@/lib/chains";
+import { openConnect } from "@/lib/connect-ui";
+import { notify } from "@/lib/toast";
+import { useWallet } from "@/lib/use-wallet";
+import { getWalletClient } from "@/lib/veil/clients";
+import { withTimeout } from "@/lib/veil/timeout";
+import { shortAddress } from "@/lib/wallet";
+
+type Status = Awaited<ReturnType<typeof import("@/lib/server/admin").gatherStatus>>;
+type Log = { at: number; by: string; action: string }[];
+const KEY = "veil:admin-session";
+const yes = (v: boolean) => (v ? "Yes" : "No");
+
+/** Owner panel. It shows status and flips kill switches. It never shows keys, user balances or amounts. */
+export function AdminView() {
+  const w = useWallet();
+  const [token, setToken] = useState<string>();
+  const [data, setData] = useState<{ status: Status; log: Log }>();
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    document.title = "Owner panel · Veil";
+    try { const s = JSON.parse(sessionStorage.getItem(KEY) ?? "null") as { token: string; expires: number } | null; if (s && s.expires > Date.now()) setToken(s.token); } catch { /* none */ }
+  }, []);
+
+  const load = useCallback(async (t = token) => {
+    if (!t) return;
+    setBusy("load"); setError("");
+    try {
+      const res = await fetch("/api/admin/status", { headers: { Authorization: `Bearer ${t}` }, cache: "no-store" });
+      if (res.status === 401) { sessionStorage.removeItem(KEY); setToken(undefined); setData(undefined); setError("Your session ended. Sign in again."); return; }
+      if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? "Couldn’t load the status.");
+      setData(await res.json());
+    } catch (e) { setError(e instanceof Error ? e.message : "Couldn’t load the status."); }
+    finally { setBusy(""); }
+  }, [token]);
+  useEffect(() => { if (token) void load(token); }, [token, load]);
+
+  async function signIn() {
+    if (!w.address) return;
+    setBusy("login"); setError("");
+    try {
+      const address = w.address as Address;
+      const timestamp = Math.floor(Date.now() / 1000);
+      const signature = await withTimeout(getWalletClient(address).signMessage({ account: address, message: adminMessage(address, timestamp, ACTIVE_NETWORK.id) }), 90_000, "Your wallet didn’t respond.");
+      const res = await fetch("/api/admin/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ address, timestamp, chainId: ACTIVE_NETWORK.id, signature }) });
+      const d = (await res.json().catch(() => ({}))) as { token?: string; expires?: number; error?: string };
+      if (!res.ok || !d.token) throw new Error(d.error ?? "Couldn’t sign in.");
+      sessionStorage.setItem(KEY, JSON.stringify(d));
+      setToken(d.token);
+    } catch (e) { setError(e instanceof Error ? e.message : "Couldn’t sign in."); }
+    finally { setBusy(""); }
+  }
+
+  async function flip(id: FlagId, running: boolean) {
+    if (!token) return;
+    setBusy(`flag-${id}`);
+    try {
+      const res = await fetch("/api/admin/flags", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ flag: id, off: running }) });
+      if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? "Couldn’t save that.");
+      notify({ tone: "success", title: running ? "Switched off" : "Switched on", body: FLAGS.find((f) => f.id === id)?.label });
+      await load();
+    } catch (e) { notify({ tone: "error", title: "Couldn’t change it", body: e instanceof Error ? e.message : undefined }); }
+    finally { setBusy(""); }
+  }
+
+  const s = data?.status;
+  const running = (id: FlagId) => !s?.flags[id];
+
+  return (
+    <main className="mx-auto max-w-3xl px-5 pb-24 pt-10 md:pt-14">
+      <div className="mb-8 flex items-start justify-between gap-4">
+        <div>
+          <p className="flex items-center gap-2 text-xs font-medium uppercase tracking-[0.1em] text-primary"><ShieldCheck className="size-4" />Owner panel</p>
+          <h1 className="mt-2 text-2xl font-medium md:text-3xl">Veil status</h1>
+          <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-muted-foreground">What is running, what is switched on, and kill switches. It never shows keys, user balances or amounts. Limits and keys are changed in your environment settings.</p>
+        </div>
+        {token && (
+          <div className="flex shrink-0 gap-2">
+            <button type="button" aria-label="Refresh" className={button("secondary", "px-3")} disabled={busy === "load"} onClick={() => void load()}>{busy === "load" ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}</button>
+            <button type="button" aria-label="Sign out" className={button("secondary", "px-3")} onClick={() => { sessionStorage.removeItem(KEY); setToken(undefined); setData(undefined); }}><LogOut className="size-4" /></button>
+          </div>
+        )}
+      </div>
+
+      {!token && (
+        <Card className="p-6 text-center">
+          <p className="font-medium">Owners only</p>
+          <p className="mt-1.5 text-sm text-muted-foreground">Sign in with an owner wallet. One signature opens the panel for an hour.</p>
+          {!w.address || w.demo
+            ? <button type="button" className={button("primary", "mt-5 w-full max-w-xs py-3")} onClick={openConnect}>Connect a wallet</button>
+            : <button type="button" className={button("primary", "mt-5 w-full max-w-xs py-3")} disabled={busy === "login"} onClick={() => void signIn()}>{busy === "login" && <Loader2 className="size-4 animate-spin" />}{busy === "login" ? "Waiting for your wallet" : `Sign in as ${shortAddress(w.address)}`}</button>}
+        </Card>
+      )}
+      {error && <p role="alert" className="mt-4 rounded-2xl bg-warning/10 p-3.5 text-sm text-warning">{error}</p>}
+
+      {token && !s && busy === "load" && <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" />Loading…</p>}
+      {s && (
+        <div className="space-y-7">
+          <Section title="Switches" note="Each switch can only turn a feature off. A feature that is not configured stays off either way.">
+            {FLAGS.map((f) => (
+              <Line key={f.id} title={f.label} note={f.note}>
+                {busy === `flag-${f.id}` ? <Loader2 className="size-4 animate-spin" /> : <Switch label={f.label} on={running(f.id)} onChange={() => void flip(f.id, running(f.id))} />}
+              </Line>
+            ))}
+          </Section>
+
+          <Section title="Network and storage">
+            <Line title={s.network.name} note={`Chain ID ${s.network.chainId}`}>{s.network.testnet ? "Test network" : "Real money"}</Line>
+            <Line title="Network reachable" note={s.network.block ? `Latest block ${s.network.block}` : undefined}>{yes(s.network.rpcReachable)}</Line>
+            <Line title="Storage connected" note="Needed for handles, contact backup, proofs and limits">{yes(s.storage.configured)}</Line>
+            <Line title="Payroll contract" note={s.payroll.address ?? "Not set"} />
+          </Section>
+
+          <Section title="Network fee sponsorship">
+            <Line title="Configured" note="Needs a relayer key and storage">{yes(s.sponsorship.configuredByEnv)}</Line>
+            <Line title="Status">{!s.sponsorship.configuredByEnv ? "Off" : s.sponsorship.switchedOff ? "Paused by an owner" : "Running"}</Line>
+            <Line title="Relayer wallet" note={s.sponsorship.relayer?.address ?? "No key set"}>{s.sponsorship.relayer ? `${s.sponsorship.relayer.balance} ${ACTIVE_NETWORK.currency.symbol}` : "—"}</Line>
+            <Line title="Today’s budget" note={`Limit ${s.sponsorship.dailyBudget} ${ACTIVE_NETWORK.currency.symbol}`}>{s.sponsorship.budgetUsedToday} used</Line>
+            <Line title="Free gas top-ups today">{s.sponsorship.topUpsToday}</Line>
+            <Line title="Calls covered per wallet per day">{s.sponsorship.dailyTxLimitPerWallet}</Line>
+          </Section>
+
+          <Section title="Buying with a card">
+            <Line title="Configured" note="Needs a publishable key and a secret key from the same MoonPay environment">{yes(s.moonpay.configuredByEnv)}</Line>
+            <Line title="Environment">{s.moonpay.sandbox ? "Test (sandbox)" : "Live"}</Line>
+            <Line title="Status">{!s.moonpay.configuredByEnv ? "Off" : s.moonpay.switchedOff ? "Paused by an owner" : "Running"}</Line>
+          </Section>
+
+          <Section title="Auto-pay wallet">
+            <Line title="Configured">{yes(s.agent.configured)}</Line>
+            <Line title="Wallet" note={s.agent.wallet?.address ?? "No key set"}>{s.agent.wallet ? `${s.agent.wallet.balance} ${ACTIVE_NETWORK.currency.symbol}` : "—"}</Line>
+            <Line title="Scheduled runs secret set">{yes(s.agent.cronSecretSet)}</Line>
+          </Section>
+
+          <Section title="Recent owner activity">
+            {data!.log.length === 0 ? <Line title="Nothing yet" /> : data!.log.map((l, i) => <Line key={i} title={l.action} note={`${l.by} · ${new Date(l.at).toLocaleString()}`} />)}
+          </Section>
+        </div>
+      )}
+    </main>
+  );
+}

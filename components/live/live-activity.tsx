@@ -22,7 +22,7 @@ import type { LivePayment, LivePolicy } from "@/lib/veil/reads";
 import { useRevealed } from "@/lib/veil/revealed";
 import { usePayroll } from "@/lib/veil/use-live";
 import { shortAddress } from "@/lib/wallet";
-import { RevealButton, Secret } from "./secret";
+import { PeekButton, RevealButton, Secret } from "./secret";
 import { StatementSheet } from "./statement-sheet";
 import { formatDisplay } from "@/lib/currency-store";
 import { QuickSends } from "./quick-sends";
@@ -98,18 +98,21 @@ type RowProps = { p: LivePayment; policy?: LivePolicy; me: Address; name: string
 /** One payment on one line. Tap to see its details and actions. */
 function Item({ p, policy, me, name, named, busy, run, onError, open, onToggle, muted, savedHeld }: RowProps) {
   const clear = useRevealed();
-  const { revealed } = usePrivacy();
+  const { revealed, peeked } = usePrivacy();
+  const peekKey = `pay-${p.id}`;
+  const shown = revealed || peeked.has(peekKey);
   const slips = usePayslips(me);
   const [receipt, setReceipt] = useState(false);
     const outcome = outcomeOf(p, clear, savedHeld);
   const decrypted = p.sent in clear && p.pending in clear;
-  const known = outcome !== "private" && decrypted && revealed;
+  const known = outcome !== "private" && decrypted && shown;
   const canDecide = outcome === "held";
   const byAgent = p.submitter.toLowerCase() !== me.toLowerCase();
 
   return (
     <li className={cn("transition-colors", open && "bg-muted/50")}>
-      <button type="button" onClick={onToggle} aria-expanded={open} className="flex min-h-[4.25rem] w-full items-center gap-3.5 px-4 py-3 text-left md:px-5">
+      <div className="flex items-center">
+      <button type="button" onClick={onToggle} aria-expanded={open} className="flex min-h-[4.25rem] min-w-0 flex-1 items-center gap-3.5 px-4 py-3 text-left md:px-5">
         <Avatar name={named} address={p.recipient} className={cn("size-10 text-xs", muted && "opacity-60")} />
         <span className="min-w-0 flex-1">
           <span className={cn("block truncate text-sm", muted ? "text-muted-foreground" : "font-medium")}>{name}</span>
@@ -117,18 +120,20 @@ function Item({ p, policy, me, name, named, busy, run, onError, open, onToggle, 
         </span>
         <span className="shrink-0 text-right">
           {known && outcome === "paid" && <span className="block text-sm font-medium tabular-nums">{usd(clear[p.sent])}</span>}
-          {outcome === "held" && <><span className="block text-sm font-medium tabular-nums">{known ? usd(clear[p.pending]) : <Secret handle={p.pending} width="5ch" />}</span><span className="mt-0.5 block text-[11px] text-warning">{COPY.needsOk}</span></>}
+          {outcome === "held" && <><span className="block text-sm font-medium tabular-nums">{known ? usd(clear[p.pending]) : <Secret handle={p.pending} width="5ch" peekKey={peekKey} />}</span><span className="mt-0.5 block text-[11px] text-warning">{COPY.needsOk}</span></>}
           {known && (outcome === "not-paid" || outcome === "declined") && <span className="block text-xs text-muted-foreground">{outcome === "declined" ? "Declined" : COPY.notSent}</span>}
-          {!known && outcome !== "held" && <><span className="block"><Secret handle={p.sent} width="5ch" /></span><span className="mt-0.5 block text-[11px] text-muted-foreground">Private</span></>}
+          {!known && outcome !== "held" && <><span className="block"><Secret handle={p.sent} width="5ch" peekKey={peekKey} /></span><span className="mt-0.5 block text-[11px] text-muted-foreground">Private</span></>}
         </span>
         <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} aria-hidden />
       </button>
+      <PeekButton peekKey={peekKey} user={me} contract={PAYROLL_ADDRESS!} handles={[p.sent, p.pending]} onError={onError} className="mr-3 md:mr-4" />
+      </div>
 
       {open && (
         <div className="space-y-4 px-4 pb-4 md:px-5">
           <dl className="grid grid-cols-2 gap-3 rounded-2xl bg-muted p-4 text-sm sm:grid-cols-4">
-            <div><dt className="text-xs text-muted-foreground">Sent</dt><dd className="mt-1"><Secret handle={p.sent} /></dd></div>
-            <div><dt className="text-xs text-muted-foreground">{COPY.waiting}</dt><dd className="mt-1"><Secret handle={p.pending} /></dd></div>
+            <div><dt className="text-xs text-muted-foreground">Sent</dt><dd className="mt-1"><Secret handle={p.sent} peekKey={peekKey} /></dd></div>
+            <div><dt className="text-xs text-muted-foreground">{COPY.waiting}</dt><dd className="mt-1"><Secret handle={p.pending} peekKey={peekKey} /></dd></div>
             <div><dt className="text-xs text-muted-foreground">Payment</dt><dd className="mt-1 tabular-nums">#{p.id}</dd></div>
             <div><dt className="text-xs text-muted-foreground">Wallet</dt><dd className="mt-1 font-mono text-xs">{shortAddress(p.recipient)}</dd></div>
           </dl>
@@ -143,7 +148,8 @@ function Item({ p, policy, me, name, named, busy, run, onError, open, onToggle, 
                 </button>
               </>
             )}
-            {outcome === "private" && <RevealButton user={me} contract={PAYROLL_ADDRESS!} handles={[p.sent, p.pending]} label={COPY.showAmount} onError={onError} />}
+            {!revealed && <PeekButton label={COPY.showAmount} peekKey={peekKey} user={me} contract={PAYROLL_ADDRESS!} handles={[p.sent, p.pending]} onError={onError} />}
+            {revealed && outcome === "private" && <RevealButton user={me} contract={PAYROLL_ADDRESS!} handles={[p.sent, p.pending]} label={COPY.showAmount} onError={onError} />}
             <button type="button" className={button("ghost", "px-3 py-2")} onClick={() => setReceipt(true)}><ReceiptText className="size-3.5" />Receipt</button>
             <ShareProof p={p} me={me} name={name} run={run} busy={busy} slips={slips} />
           </div>

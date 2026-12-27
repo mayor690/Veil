@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { flagOff } from "@/lib/server/admin";
 import { getAddress, isAddress } from "viem";
 import { ACTIVE_NETWORK } from "@/lib/chains";
 import { sponsorMessage } from "@/lib/sponsor-shared";
@@ -10,7 +11,7 @@ export const runtime = "nodejs";
 
 /** One signature proves the wallet is yours. The session lasts a day and only works for network-fee requests. */
 export async function POST(req: Request) {
-  if (!sponsorshipEnabled()) return fail("Network fee sponsorship is off.", 503);
+  if (!sponsorshipEnabled() || (await flagOff("sponsorship"))) return fail("Network fee sponsorship is off.", 503);
   const limited = await guard(req, "sponsor-login", 30);
   if (limited) return limited;
   const body = (await req.json().catch(() => null)) as { address?: string; timestamp?: number; chainId?: number; signature?: `0x${string}` } | null;

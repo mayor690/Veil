@@ -1,5 +1,6 @@
 "use client";
 import dynamic from "next/dynamic";
+import { softLoad } from "@/lib/lazy";
 import { useMemo } from "react";
 import { formatUnits, type Address } from "viem";
 import { Card } from "@/components/ui/card";
@@ -9,7 +10,7 @@ import type { LivePayment } from "@/lib/veil/reads";
 import { useRevealed } from "@/lib/veil/revealed";
 import { RevealButton } from "./secret";
 
-const SpendArea = dynamic(() => import("./spend-area"), { ssr: false, loading: () => <div className="h-52 animate-pulse rounded-xl bg-muted/40" aria-hidden /> });
+const SpendArea = dynamic(softLoad(() => import("./spend-area")), { ssr: false, loading: () => <div className="h-52 animate-pulse rounded-xl bg-muted/40" aria-hidden /> });
 const DAYS = 14;
 
 /**

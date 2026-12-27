@@ -146,6 +146,8 @@ Confirm screens say "Network fee: covered by Veil on testnet" only when Veil wil
 
 | Variable | What it does |
 | --- | --- |
+| `NEXT_PUBLIC_MOONPAY_API_KEY`, `MOONPAY_SECRET_KEY`, `MOONPAY_CURRENCY_CODE` | Public key, server secret | Optional. Turns on **Buy with card or Apple Pay** in Add money. Use matching test or live keys. Currency code defaults to `usdc_bsc`. |
+| `ADMIN_ADDRESSES` | Server | Optional. Comma-separated owner wallet addresses allowed to open `/admin`. |
 | `SPONSOR_PRIVATE_KEY` (or `RELAYER_PRIVATE_KEY`) | Server secret. A dedicated test wallet funded with test BNB. Turns sponsorship on. Never reuse the auto-pay key. |
 | `SPONSORSHIP_ENABLED` | `false` switches it off. |
 | `SPONSORSHIP_DAILY_TX_LIMIT` | Calls covered per wallet per day. Default 12. |
@@ -158,6 +160,26 @@ There is also an older **Get free gas** banner button that sends a one-off top-u
 ### App lock
 
 **More → Settings → Security → App lock** adds a PIN screen (4 or 6 digits) when you open Veil or come back after being away (right away, 1, 5 or 15 minutes). Face ID, fingerprint or your device unlock can be added as a faster way in, and the PIN always works too. Five wrong tries start a wait that grows up to five minutes. **Lock app** is also in the wallet menu. Be clear about what it is: a screen lock for this device, so a stranger holding your unlocked phone cannot just read it. It does not encrypt anything and it is not a wallet password. The PIN is stored only as a salted hash on this device, never sent anywhere, and a forgotten PIN cannot be recovered: you sign out, which removes the lock.
+
+### Buy USDC with a card (MoonPay)
+
+**Add money → Card or bank** opens MoonPay's hosted checkout so you can buy USDC on BNB Smart Chain with a card or Apple Pay. MoonPay checks your identity and takes the payment. Veil never sees card details. The USDC lands in your **public balance** first. Veil then watches for it, says "Your USDC arrived", and offers **Move it to private**. The free test-money option under **My wallet** is unchanged, and so are shield and withdraw.
+
+- **Signed links.** Because the wallet address is pre-filled, MoonPay requires the link to be signed with your secret key and tied to the buyer's network address. That happens on the server (`/api/moonpay`). The secret key never reaches the browser.
+- **Set up.** Add `NEXT_PUBLIC_MOONPAY_API_KEY` (a `pk_test_` or `pk_live_` key) and `MOONPAY_SECRET_KEY` (the matching `sk_test_` or `sk_live_` key, same environment) from your MoonPay dashboard. The currency code defaults to `usdc_bsc`. Check it in your dashboard and override it with `MOONPAY_CURRENCY_CODE` if yours differs. Without both keys the option stays labelled "Soon".
+- **Test mode is a rehearsal.** MoonPay's sandbox lets you walk through the checkout, but it does not send tokens to BNB Chain Testnet, so no USDC arrives. The panel says so. Real USDC arrives only with live keys on a real-money network.
+- **Going live** needs MoonPay's approval of your account, including their IP check, which the signed link already includes.
+
+### Showing one amount on its own
+
+Each card in Activity, Received and Quick sends has a small eye. It shows that one amount, and hides it again, while the eye in the header stays off. Nothing else is revealed. The header eye still shows or hides everything, and turning it off puts single amounts away too, as does leaving the app.
+
+### Owner panel
+
+`/admin` is a read-first panel for you, the owner. It shows what is configured, today's network-fee budget, the relayer and auto-pay wallet balances, and a log of what owners did, with kill switches for **network fee sponsorship**, **buying with a card** and **new @username claims**. A switch can only turn a feature off on top of its normal settings, and it takes effect within seconds. It never shows keys, user balances or amounts, and it cannot move money.
+
+- **Who can open it.** Only the wallet addresses in `ADMIN_ADDRESSES` (comma separated). One signature from an owner wallet opens it for an hour. It is not linked from the app, and it needs the storage keys.
+- **Limits and keys** (fee limits, budgets, MoonPay keys) are still changed in your environment settings. Editing them from the panel would mean storing secrets in the app, and I'd rather keep them out.
 
 ### Shared with me, and proof links
 

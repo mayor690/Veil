@@ -45,6 +45,8 @@ export function HelpView() {
   const reveal = useRevealStatus();
 
   async function copyDetails() {
+    let lastError = "none";
+    try { const e = JSON.parse(localStorage.getItem("veil:last-error") ?? "null") as { at: number; name?: string; message?: string } | null; if (e) lastError = `${new Date(e.at).toISOString()} ${e.name ?? ""} ${e.message ?? ""}`.trim(); } catch { /* none */ }
     const lines = [
       "Veil support details",
       `Time: ${new Date().toISOString()}`,
@@ -55,6 +57,7 @@ export function HelpView() {
       `Amounts: ${reveal}`,
       `Payroll contract: ${PAYROLL_ADDRESS ?? "not set"}`,
       `Page: ${typeof location !== "undefined" ? location.pathname : ""}`,
+      `Last error screen: ${lastError}`,
     ].join("\n");
     try { await navigator.clipboard.writeText(lines); notify({ tone: "success", title: "Details copied", body: "Paste them into your message. They contain no balances or amounts." }); }
     catch { notify({ tone: "error", title: "Couldn’t copy", body: "Your browser blocked copying." }); }

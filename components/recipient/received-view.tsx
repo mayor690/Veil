@@ -2,7 +2,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Inbox, Loader2, RefreshCw } from "lucide-react";
 import type { Address } from "viem";
-import { RevealButton, Secret } from "@/components/live/secret";
+import { PeekButton, RevealButton, Secret } from "@/components/live/secret";
+import { usePrivacy } from "@/components/privacy";
 import { RequestCard } from "./request-card";
 import { Badge } from "@/components/ui/badge";
 import { button } from "@/components/ui/button";
@@ -30,6 +31,8 @@ function formatWhen(ts: number) {
 }
 
 function PaymentRow({ p, me }: { p: LivePayment; me: Address }) {
+  const { revealed } = usePrivacy();
+  const peekKey = `recv-${p.id}`;
   const { nameOf } = usePayees(me);
   const [err, setErr] = useState("");
   const clear = useRevealed();
@@ -51,8 +54,8 @@ function PaymentRow({ p, me }: { p: LivePayment; me: Address }) {
         <Badge tone={status.tone}>{status.label}</Badge>
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2">
-        <div><p className="text-xs text-muted-foreground">Amount</p><p className="mt-1 min-w-16 text-sm"><Secret handle={p.sent} /></p></div>
-        <RevealButton user={me} contract={TOKENS.cusdc} handles={[p.sent]} label="Show amount" onError={setErr} />
+        <div><p className="text-xs text-muted-foreground">Amount</p><p className="mt-1 min-w-16 text-sm"><Secret handle={p.sent} peekKey={peekKey} /></p></div>
+        {revealed ? <RevealButton user={me} contract={TOKENS.cusdc} handles={[p.sent]} label="Show amount" onError={setErr} /> : <PeekButton label="Show amount" peekKey={peekKey} user={me} contract={TOKENS.cusdc} handles={[p.sent]} onError={setErr} />}
       </div>
       {err && (
         <p role="alert" className="mt-2 text-xs text-warning">
@@ -136,7 +139,8 @@ function DirectRow({ d, me }: { d: InboundDirect; me: Address }) {
         <p className="truncate text-sm font-medium">{nameOf(d.from) || shortAddress(d.from)}</p>
         <p className="mt-0.5 text-xs text-muted-foreground">Quick send · {new Date(d.at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</p>
       </div>
-      <div className="text-right text-sm"><Secret handle={d.handle} /><Badge tone={status.tone} className="mt-1">{status.label}</Badge></div>
+      <div className="text-right text-sm"><Secret handle={d.handle} peekKey={`recv-${d.hash}`} /><Badge tone={status.tone} className="mt-1">{status.label}</Badge></div>
+      <PeekButton peekKey={`recv-${d.hash}`} user={me} contract={TOKENS.cusdc} handles={[d.handle]} />
     </li>
   );
 }

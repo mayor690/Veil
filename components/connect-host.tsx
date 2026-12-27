@@ -1,9 +1,10 @@
 "use client";
 import dynamic from "next/dynamic";
+import { softLoad } from "@/lib/lazy";
 import { useEffect, useState } from "react";
 import { useConnectOpen } from "@/lib/connect-ui";
 
-const Sheet = dynamic(() => import("./connect-sheet").then((m) => m.ConnectSheet), { ssr: false });
+const Sheet = dynamic(softLoad(() => import("./connect-sheet").then((m) => ({ default: m.ConnectSheet }))), { ssr: false });
 
 /** Mounted once at the root. The wallet picker code loads the first time someone opens it. */
 export function ConnectHost() {

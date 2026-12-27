@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { flagOff } from "@/lib/server/admin";
 import { isAddress } from "viem";
 import { checkIntents, fund, quota, readSponsorToken, sponsorshipEnabled, DAILY_TX_LIMIT } from "@/lib/server/sponsor";
 import { clientIp, fail, guard, noStore } from "@/lib/server/handle-http";
@@ -8,7 +9,7 @@ export const maxDuration = 45;
 
 /** Is fee sponsorship on, and how much is left today for this wallet? No balances or other wallets are exposed. */
 export async function GET(req: Request) {
-  if (!sponsorshipEnabled()) return NextResponse.json({ enabled: false }, { headers: noStore });
+  if (!sponsorshipEnabled() || (await flagOff("sponsorship"))) return NextResponse.json({ enabled: false }, { headers: noStore });
   const address = new URL(req.url).searchParams.get("address");
   let remaining: number | undefined;
   if (address && isAddress(address)) { try { remaining = (await quota(address)).remaining; } catch { /* store down: treat as unknown */ } }
@@ -17,7 +18,7 @@ export async function GET(req: Request) {
 
 /** Top a wallet up with just enough test BNB for the actions it is about to sign. Needs a signed-in session. */
 export async function POST(req: Request) {
-  if (!sponsorshipEnabled()) return fail("Network fee sponsorship is off.", 503);
+  if (!sponsorshipEnabled() || (await flagOff("sponsorship"))) return fail("Network fee sponsorship is off.", 503);
   const limited = await guard(req, "sponsor", 60);
   if (limited) return limited;
   const owner = readSponsorToken(req.headers.get("authorization"));

@@ -1,5 +1,6 @@
 "use client";
 import dynamic from "next/dynamic";
+import { softLoad } from "@/lib/lazy";
 import { useEffect } from "react";
 import { LineChart } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -15,7 +16,7 @@ import { LimitsHealth } from "./limits-health";
 import { LiveSpend } from "./live-spend";
 import { TreasuryHealth } from "./treasury-health";
 
-const SpendChart = dynamic(() => import("@/components/spend-chart").then((m) => m.SpendChart), {
+const SpendChart = dynamic(softLoad(() => import("@/components/spend-chart").then((m) => ({ default: m.SpendChart }))), {
   ssr: false,
   loading: () => <div className="h-56 animate-pulse rounded-xl bg-muted" aria-hidden />,
 });

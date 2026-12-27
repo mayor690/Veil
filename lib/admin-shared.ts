@@ -1,0 +1,14 @@
+import { ACTIVE_NETWORK } from "@/lib/chains";
+
+/** Shared by the admin page and the server so the signed text always matches. */
+export const adminMessage = (address: string, ts: number, chainId: number) =>
+  `Veil admin sign-in\nOpen the owner panel on ${ACTIVE_NETWORK.name}.\naddress: ${address}\ntimestamp: ${ts}\nchainId: ${chainId}`;
+
+/** Switches an owner can flip without redeploying. Each one can only turn a feature OFF on top of its normal settings. */
+export const FLAGS = [
+  { id: "sponsorship", label: "Network fee sponsorship", note: "Stops all free network fees and free gas top-ups." },
+  { id: "moonpay", label: "Buy with card (MoonPay)", note: "Hides the card option in Add money." },
+  { id: "handles", label: "New @username claims", note: "Stops new claims and releases. Looking up a username keeps working." },
+] as const;
+export type FlagId = (typeof FLAGS)[number]["id"];
+export type Flags = Partial<Record<FlagId, boolean>>; // true means switched off

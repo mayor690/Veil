@@ -1,4 +1,6 @@
 "use client";
+import { TOKENS } from "@/lib/veil/config";
+import { PeekButton } from "./secret";
 import { ExternalLink, Zap } from "lucide-react";
 import type { Address } from "viem";
 import { Avatar } from "@/components/ui/avatar";
@@ -37,9 +39,10 @@ export function QuickSends({ me }: { me: Address }) {
                 <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground"><Zap className="size-3" />Quick send · {when(s.at)}</p>
               </div>
               <div className="text-right">
-                <p className="text-sm tabular-nums"><Veiled width="5ch">{money(BigInt(s.units))}</Veiled></p>
+                <p className="text-sm tabular-nums"><Veiled width="5ch" peekKey={`quick-${s.hash}`}>{money(BigInt(s.units))}</Veiled></p>
                 <Badge tone={status.tone} className="mt-1">{status.label}</Badge>
               </div>
+              <PeekButton peekKey={`quick-${s.hash}`} user={me} contract={TOKENS.cusdc} handles={[]} />
               <a href={explorerTx(s.hash)} target="_blank" rel="noreferrer" aria-label="View on BscScan" onClick={(e) => e.stopPropagation()} className="grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground transition hover:bg-muted"><ExternalLink className="size-4" /></a>
             </li>
           );

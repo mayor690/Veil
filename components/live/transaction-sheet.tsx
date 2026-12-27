@@ -6,12 +6,13 @@ import { Sheet } from "@/components/ui/sheet";
 import { button } from "@/components/ui/button";
 import { COPY } from "@/lib/copy";
 import { usePayees } from "@/lib/veil/book";
-import { TOKENS } from "@/lib/veil/config";
+import { PAYROLL_ADDRESS, TOKENS } from "@/lib/veil/config";
 import type { DirectSend } from "@/lib/veil/direct-sends";
 import type { LivePayment, LivePolicy } from "@/lib/veil/reads";
 import { useRevealed } from "@/lib/veil/revealed";
 import { shortAddress } from "@/lib/wallet";
-import { money, usdMoney } from "./secret";
+import { PeekButton, money, usdMoney } from "./secret";
+import { Veiled } from "@/components/privacy";
 
 export type Detail = { payment: LivePayment } | { direct: DirectSend };
 
@@ -25,6 +26,10 @@ export function TransactionSheet({ owner, detail, policies, onClose }: { owner: 
   const to = isDirect ? detail.direct.to : detail.payment.recipient;
   const at = isDirect ? detail.direct.at : detail.payment.submittedAt * 1000;
   const name = nameOf(to);
+  // One key per transaction, shared with its card, so showing it in either place shows it in both and nothing else.
+  const peekKey = isDirect ? `quick-${detail.direct.hash}` : `pay-${detail.payment.id}`;
+  const peekHandles = isDirect ? (detail.direct.handle ? [detail.direct.handle] : []) : [detail.payment.sent, detail.payment.pending];
+  const peekContract = isDirect ? TOKENS.cusdc : PAYROLL_ADDRESS!;
 
   let units: bigint | undefined;
   let status: { label: string; tone: "success" | "warning" | "neutral" };
@@ -71,15 +76,19 @@ export function TransactionSheet({ owner, detail, policies, onClose }: { owner: 
             [isDirect ? "Type" : COPY.rule, kind],
             ["Date", when(at)],
             ["Reference", reference],
-            ...(units !== undefined ? ([["Exact amount", usdMoney(units)]] as [string, React.ReactNode][]) : []),
+            ...(units !== undefined ? ([["Exact amount", <Veiled key="exact" width="6ch" peekKey={peekKey}>{usdMoney(units)}</Veiled>]] as [string, React.ReactNode][]) : []),
           ]}
           note={units === undefined ? "Only you can see the amount. Show amounts to see it here." : undefined}
           hash={hash}
+          peekKey={peekKey}
           shareText={`Payment to ${name} on ${when(at)}${amountText ? `: ${amountText}` : ""}. Sent privately with Veil. Reference ${reference}.`}
           actions={
+            <div className="space-y-3">
+            <PeekButton label="Show this amount" peekKey={peekKey} user={owner} contract={peekContract} handles={peekHandles} className="w-full justify-center py-2.5" />
             <div className="grid grid-cols-2 gap-2">
               {isDirect ? <Link href="/activity" onClick={onClose} className={button("secondary")}>All activity</Link> : <Link href="/activity" onClick={onClose} className={button("secondary")}>Open in Activity</Link>}
               <button type="button" className={button("primary")} onClick={onClose}>Done</button>
+            </div>
             </div>
           }
         />
