@@ -162,6 +162,10 @@ There is also an older **Get free gas** banner button that sends a one-off top-u
 
 **More → Settings → Security → App lock** adds a PIN screen (4 or 6 digits) when you open Veil or come back after being away (right away, 1, 5 or 15 minutes). Face ID, fingerprint or your device unlock can be added as a faster way in, and the PIN always works too. Five wrong tries start a wait that grows up to five minutes. **Lock app** is also in the wallet menu. Be clear about what it is: a screen lock for this device, so a stranger holding your unlocked phone cannot just read it. It does not encrypt anything and it is not a wallet password. The PIN is stored only as a salted hash on this device, never sent anywhere, and a forgotten PIN cannot be recovered: you sign out, which removes the lock.
 
+### Automatic restore on a new device
+
+After clearing your browser or signing in on a new phone, Veil brings your things back on its own. Your **@username** returns straight away with no sign-in, because it is in the public directory. Your **contacts** come back from your encrypted backup. With a Google or email sign-in this is silent. With a wallet app it asks you to sign once, and if you decline it won't ask again for a day. The backup is encrypted with a key only your wallet can make, so the server only ever holds scrambled data. For Google and email sign-ins, backup also switches itself on the first time you have contacts, so your next device just works. It needs the storage keys, and wallets that sign differently each time can use Export and Import instead.
+
 ### Cash out to a Nigerian bank (Breet)
 
 **Withdraw → Cash out to bank** turns USDC into naira in a Nigerian bank account. It works from your **public balance**, so withdraw from private first. You pick your bank, type your account number, and Veil shows the name on the account so you can check it is yours. You enter an amount and confirm, and the USDC goes to a deposit address made for your account. Breet converts it and pays your bank. Progress shows in **Activity → Cash outs** as Pending, Sent to your bank, or Failed. Breet's payout fee comes out of what you receive.

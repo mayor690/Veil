@@ -145,8 +145,8 @@ export function CashOutSheet({ address, run, busy, onClose }: { address: Address
             <div className="flex justify-between gap-4 px-4 py-3"><dt className="text-muted-foreground">To</dt><dd className="text-right">{target?.bankName} · •••• {acct.slice(-4)}</dd></div>
             <div className="flex justify-between gap-4 px-4 py-3"><dt className="text-muted-foreground">Account name</dt><dd className="text-right">{who?.accountName}</dd></div>
           </dl>
-          {(target?.testNetworkOnly || target?.sandbox) && <p className="rounded-2xl bg-primary/8 p-3.5 text-xs leading-relaxed text-muted-foreground"><b className="font-medium text-foreground">Test mode.</b> No real money or tokens moved. Breet pretended the deposit arrived so you could see the whole flow.</p>}
-          <p className="text-xs text-muted-foreground">Find this later in Activity under Cash outs.</p>
+          {(target?.testNetworkOnly || target?.sandbox) && <p className="rounded-2xl bg-primary/8 p-3.5 text-xs text-muted-foreground"><b className="font-medium text-foreground">Test mode.</b> No real money moved.</p>}
+          
         </div>
       ) : step === "review" ? (
         <div className="space-y-4 pb-2">
@@ -161,7 +161,7 @@ export function CashOutSheet({ address, run, busy, onClose }: { address: Address
             <div className="flex justify-between gap-4 px-4 py-3"><dt className="text-muted-foreground">Sent from</dt><dd className="text-right">{COPY.publicBalance}</dd></div>
             <div className="flex justify-between gap-4 px-4 py-3"><dt className="text-muted-foreground">Network</dt><dd className="text-right">{testNet ? asset?.network ?? "Test network" : "BNB Smart Chain"} · {asset?.symbol ?? "USDC"}</dd></div>
           </dl>
-          <p className="text-xs leading-relaxed text-muted-foreground">Breet’s payout fee comes out of what you receive. {sandbox ? "" : "Once the USDC is sent it can’t be undone."}</p>
+          <p className="text-xs text-muted-foreground">Breet’s fee comes out of what you receive.</p>
           <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-border p-3.5 text-sm">
             <input type="checkbox" className="mt-0.5 size-4 accent-[var(--color-primary)]" checked={ack} onChange={(e) => setAck(e.target.checked)} />
             <span>This is my account and the details are right.</span>
@@ -172,13 +172,13 @@ export function CashOutSheet({ address, run, busy, onClose }: { address: Address
         </div>
       ) : (
         <div className="space-y-5 pb-2">
-          {testNet && <p className="rounded-2xl bg-primary/8 p-3.5 text-xs leading-relaxed text-muted-foreground"><b className="font-medium text-foreground">Test mode.</b> Breet’s test environment only has test networks, so this rehearses the flow with no real money.</p>}
+          {testNet && <p className="rounded-2xl bg-primary/8 p-3.5 text-xs text-muted-foreground"><b className="font-medium text-foreground">Test mode.</b> No real money.</p>}
           {status && !status.offramp.ready && <p role="alert" className="rounded-2xl bg-warning/10 p-3.5 text-sm text-warning">{status.offramp.reason ?? "Cash out isn’t available right now."}</p>}
 
           <div className="rounded-2xl bg-muted p-3.5 text-sm">
             <p className="text-xs text-muted-foreground">{COPY.publicBalance}</p>
             <p className="mt-0.5 font-medium tabular-nums">{usdMoney(publicBal)}</p>
-            {publicBal === 0n && <p className="mt-1 text-xs text-muted-foreground">Cash out sends from your public balance. Withdraw from your private balance first.</p>}
+            {publicBal === 0n && <p className="mt-1 text-xs text-muted-foreground">Withdraw from private first.</p>}
           </div>
 
           <div>
@@ -198,13 +198,12 @@ export function CashOutSheet({ address, run, busy, onClose }: { address: Address
               {checking ? <><Loader2 className="size-3.5 animate-spin" /><span className="text-muted-foreground">Checking the name on the account…</span></>
                 : who ? <><Landmark className="size-3.5 text-success" /><span className="font-medium text-foreground">{who.accountName}</span></>
                 : err ? <span role="alert" className="text-warning">{err}</span>
-                : <span className="text-muted-foreground">Only your own account. The name on it must match you.</span>}
+                : <span className="text-muted-foreground">Use your own account.</span>}
             </p>
           </div>
 
           <AmountInput label="Amount to cash out (USDC)" id="co-amount" value={amount} onChange={setAmount} chips={["50", "100", "500"]} hint={estimate ? `About ${ngn(estimate)} before fees${min ? ` · minimum $${min}` : ""}` : min ? `Minimum $${min}` : undefined} error={over ? "That is more than your public balance." : tooSmall ? `The minimum is $${min}.` : undefined} />
           {publicBal > 0n && <button type="button" className="text-xs text-primary underline" onClick={() => setAmount(formatUnits(publicBal, TOKENS.decimals))}>Use my whole public balance</button>}
-          <p className="text-xs leading-relaxed text-muted-foreground">Bank details are sent to our payout partner only to set up this cash out. Veil doesn’t keep your full account number.</p>
         </div>
       )}
     </Sheet>

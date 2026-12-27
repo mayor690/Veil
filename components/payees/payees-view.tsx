@@ -73,7 +73,7 @@ function PayeeSheet({
   return (
     <Sheet
       title={initial?.id ? "Edit payee" : "Add payee"}
-      subtitle="Names and handles are saved in this browser only. Onchain, a payee is just an address."
+      subtitle="Saved to this wallet"
       onClose={onClose}
       footer={
         <button type="button" className={button("primary", "w-full py-3")} onClick={submit}>
@@ -211,7 +211,7 @@ function Live() {
 
   return (
     <>
-      <PageHeader title="Payees" note="Everyone you pay, with names and optional @handles. Turn on backup to keep them on any device.">
+      <PageHeader title="Payees">
         {payees.length > 0 && add}
       </PageHeader>
       <BackupCard />
@@ -237,7 +237,7 @@ function Live() {
         <EmptyState
           icon={Users}
           title="Save the people you pay"
-          note="Add a name and optional @handle. Send, auto-pay and activity then resolve @nina to a wallet."
+          note="Add a name and an optional @handle."
         >
           {add}
         </EmptyState>
@@ -320,11 +320,11 @@ export function PayeesView() {
         <Live />
       ) : (
         <>
-          <PageHeader title="Payees" note="Everyone you pay, with names and optional @handles." />
+          <PageHeader title="Payees" />
           <EmptyState
             icon={Users}
             title="Connect to manage payees"
-            note="Your address book is saved per wallet. Connect a wallet on BNB Chain Testnet to start."
+            note="Connect a wallet to start."
           />
         </>
       )}

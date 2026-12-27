@@ -108,10 +108,7 @@ function ReceivePanel({ address, onBack }: { address: Address; onBack: () => voi
         <p className="mt-4 break-all font-mono text-xs leading-relaxed text-foreground">{address}</p>
         <button type="button" onClick={copy} className={button("secondary", "mt-3 px-4 py-2")}>{copied ? <Check className="size-4 text-success" /> : <Copy className="size-4" />}{copied ? "Copied" : "Copy address"}</button>
       </div>
-      <p className="rounded-2xl bg-muted p-3.5 text-xs leading-relaxed text-muted-foreground">
-        Send <b className="font-medium text-foreground">USDC on {ACTIVE_NETWORK.name}</b> to this address, from another wallet or an exchange. It arrives in your <b className="font-medium text-foreground">public balance</b>. Then come back here, choose <b className="font-medium text-foreground">My wallet</b> and tap <b className="font-medium text-foreground">Use all</b> to move it to your private balance.
-      </p>
-      <p className="text-xs leading-relaxed text-muted-foreground">Other tokens, or USDC on another network, can be lost. This address is public: anyone who has it can see the balance it holds.</p>
+      <p className="text-center text-xs text-muted-foreground">Only send USDC on {ACTIVE_NETWORK.name}. It arrives in your public balance.</p>
       <button type="button" className={button("ghost", "w-full")} onClick={onBack}>Back to my wallet</button>
     </div>
   );
@@ -119,8 +116,8 @@ function ReceivePanel({ address, onBack }: { address: Address; onBack: () => voi
 
 function SoonPanel({ source, onBack }: { source: Source; onBack: () => void }) {
   const copy = source === "card"
-    ? { title: "Buy with a card or bank", body: "This will open a payment partner that checks your identity and sends USDC to your wallet. It lands in your public balance first, and you then move it to private. It needs a partner that supports your country and network, so it isn’t switched on yet. Paying in naira by bank transfer isn’t available yet either." }
-    : { title: "Bring money from another network", body: "This will move USDC from another network into your wallet. It lands in your public balance first, and you then move it to private. It isn’t switched on yet." };
+    ? { title: "Buy with card", body: "Coming soon." }
+    : { title: "Bridge from another network", body: "Coming soon." };
   return (
     <div className="rounded-3xl bg-muted p-5">
       <p className="font-medium">{copy.title}</p>
@@ -310,11 +307,6 @@ export function WithdrawSheet({ address, run, busy, onClose, onSendOut, onCashOu
               </button>
             )}
           </p>
-          {balance === undefined && (
-            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-              Right after a payment the privacy network can take a minute to read your newest balance. You can still withdraw. If it asks you to wait, it will try again by itself.
-            </p>
-          )}
           <div className="mt-3">
             <AmountInput
               value={amount}
@@ -344,7 +336,6 @@ export function WithdrawSheet({ address, run, busy, onClose, onSendOut, onCashOu
           </div>
         </div>
       )}
-      {!done && onSendOut && <p className="mt-3 text-xs leading-relaxed text-muted-foreground">To send money to an exchange or another wallet, use Send out from your public balance. Your private balance stays inside Veil.</p>}
     </Sheet>
   );
 }

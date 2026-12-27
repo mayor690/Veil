@@ -148,7 +148,7 @@ export function RunsPanel({ embedded = false }: { embedded?: boolean }) {
           </div>
         )
       ) : (
-        <PageHeader title="Auto-pay" note="Schedule payments once, then run them in a tap or let your auto-pay wallet send them. Your spending rule limits still apply.">
+        <PageHeader title="Auto-pay">
           {runs.length > 0 && create}
         </PageHeader>
       )}
@@ -163,7 +163,7 @@ export function RunsPanel({ embedded = false }: { embedded?: boolean }) {
         <EmptyState
           icon={CalendarClock}
           title="Pay your team in one tap"
-          note="Add your people once with amounts and a schedule. Run it in the app, or export a pack to run on your own schedule. Veil never holds your keys."
+          note="Add your people once, then run it in a tap."
         >
           {create}
         </EmptyState>
@@ -262,11 +262,11 @@ export function RunsView() {
         <RunsPanel />
       ) : (
         <>
-          <PageHeader title="Auto-pay" note="Save a payment schedule once, then run it in a few taps." />
+          <PageHeader title="Auto-pay" />
           <EmptyState
             icon={CalendarClock}
             title="Connect to schedule payments"
-            note="Auto-pay uses your spending rules. Connect a wallet on BNB Chain Testnet to set one up."
+            note="Connect a wallet to set up auto-pay."
           />
         </>
       )}

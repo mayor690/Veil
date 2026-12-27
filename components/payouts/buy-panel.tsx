@@ -73,10 +73,9 @@ export function BuyPanel({ address, status, onMove }: { address: Address; status
         <div role="status" className="rounded-3xl bg-success/10 p-5 text-center">
           <CheckCircle2 className="mx-auto size-9 text-success" strokeWidth={1.7} />
           <p className="mt-3 font-medium">Your USDC arrived</p>
-          <p className="mt-1 text-sm text-muted-foreground">{money(got)} reached your {COPY.publicBalance.toLowerCase()}.</p>
+          <p className="mt-1 text-sm text-muted-foreground">{money(got)}</p>
         </div>
         <button type="button" className={button("primary", "w-full py-3")} onClick={() => onMove(formatUnits(t.usdc, TOKENS.decimals))}>Move it to private</button>
-        <p className="text-center text-xs leading-relaxed text-muted-foreground">It is in your public balance for now. Moving it to private takes one confirmation.</p>
       </div>
     );
   }
@@ -97,7 +96,7 @@ export function BuyPanel({ address, status, onMove }: { address: Address; status
               className={cn("rounded-full border px-3.5 py-1.5 text-sm transition", Number(amount) === c ? "border-primary bg-primary/10" : "border-border text-muted-foreground hover:border-border-strong")}>${c}</button>
           ))}
         </div>
-        <p id="buy-hint" className="mt-2 text-xs text-muted-foreground">{valid ? `About ${formatDisplay(value)} of USDC, before MoonPay’s fee.` : "Between $20 and $10,000. MoonPay sets the final minimum, fee and limits."}</p>
+        <p id="buy-hint" className="mt-2 text-xs text-muted-foreground">{valid ? `About ${formatDisplay(value)} before fees` : "$20 to $10,000"}</p>
       </div>
 
       <button type="button" className={button("primary", "w-full py-3")} disabled={!valid || phase === "working"} onClick={() => void start()}>
@@ -109,18 +108,11 @@ export function BuyPanel({ address, status, onMove }: { address: Address; status
       {link && <a href={link} target="_blank" rel="noopener noreferrer" className={button("secondary", "w-full")}>Tap here if MoonPay didn’t open</a>}
       {opened && !arrived && (
         <p role="status" className="flex items-start gap-2.5 rounded-2xl bg-muted p-3.5 text-sm leading-relaxed text-muted-foreground">
-          <Loader2 className="mt-0.5 size-4 shrink-0 animate-spin" />Finish your purchase in the MoonPay tab. We’ll show it here when the USDC arrives, usually within a few minutes.
-        </p>
+          <Loader2 className="mt-0.5 size-4 shrink-0 animate-spin" />Finish in the MoonPay tab. We’ll show it here when the USDC arrives.</p>
       )}
 
-      {(isTestnet || status.sandbox) && (
-        <p className="rounded-2xl bg-primary/8 p-3.5 text-xs leading-relaxed text-muted-foreground">
-          <b className="font-medium text-foreground">Test mode.</b> MoonPay’s test environment lets you try the checkout, but it doesn’t send any tokens to the test network. For money to practise with, use free test money under <b className="font-medium text-foreground">My wallet</b>.
-        </p>
-      )}
-      <p className="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
-        <ShieldCheck className="mt-0.5 size-3.5 shrink-0" />MoonPay checks your identity and takes your payment. Veil never sees your card. The USDC arrives on BNB Smart Chain in your public balance first, and then you move it to private.
-      </p>
+      {(isTestnet || status.sandbox) && <p className="rounded-2xl bg-primary/8 p-3.5 text-xs text-muted-foreground"><b className="font-medium text-foreground">Test mode.</b> MoonPay’s test checkout doesn’t send tokens.</p>}
+      <p className="flex items-center justify-center gap-2 text-xs text-muted-foreground"><ShieldCheck className="size-3.5 shrink-0" />Paid through MoonPay. Veil never sees your card.</p>
     </div>
   );
 }

@@ -84,7 +84,7 @@ export function LockCard() {
 
   return (
     <>
-      <Section title="App lock" note="A PIN screen when you open Veil or come back to it. It protects against someone picking up your unlocked phone. It does not encrypt anything, and your PIN never leaves this device.">
+      <Section title="App lock" note="Ask for a PIN when you open Veil.">
         {!cfg ? (
           <Line title="Turn on app lock" note="Choose a 4 or 6 digit PIN." onClick={() => setSheet("set")} chevron />
         ) : (
@@ -95,7 +95,7 @@ export function LockCard() {
               </select>
             </Line>
             {bio && (
-              <Line title="Face ID or fingerprint" note="Unlock with your device instead of typing the PIN. Your PIN still works.">
+              <Line title="Face ID or fingerprint" note="Unlock with your device.">
                 {busy ? <Loader2 className="size-4 animate-spin" /> : <Switch label="Face ID or fingerprint" on={!!cfg.credId} onChange={() => void toggleBio()} />}
               </Line>
             )}

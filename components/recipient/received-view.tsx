@@ -114,7 +114,7 @@ function InboundList({ address }: { address: Address }) {
         <EmptyState
           icon={Inbox}
           title="No payments yet"
-          note="When someone pays this wallet through Veil, it shows up here. Amounts stay private."
+          note="Payments sent to you show up here."
         />
       )}
 
@@ -177,7 +177,7 @@ export function ReceivedPanel({ address }: { address: Address }) {
 function LiveReceived({ address }: { address: Address }) {
   return (
     <>
-      <PageHeader title="Received" note="Payments sent to this wallet. Amounts show once the sender shares them with you." />
+      <PageHeader title="Received" />
       <ReceivedPanel address={address} />
     </>
   );
@@ -200,7 +200,7 @@ export function ReceivedView() {
         <LiveReceived address={address} />
       ) : (
         <>
-          <PageHeader title="Received" note="See payments sent to this wallet." />
+          <PageHeader title="Received" />
           <EmptyState
             icon={Inbox}
             title="Connect to see payments to you"

@@ -122,7 +122,7 @@ export function SendOutSheet({ address, run, busy, onClose }: { address: Address
               ["Network", ACTIVE_NETWORK.name],
               ["Date", done.at.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })],
             ]}
-            note="This was a public transfer. Anyone can see the amount and the address on the network."
+            note="A public transfer."
             hash={done.hash}
             shareText={`Sent ${money(done.units)} to ${shortAddress(done.to)} on ${ACTIVE_NETWORK.name}.`}
           />
@@ -138,14 +138,14 @@ export function SendOutSheet({ address, run, busy, onClose }: { address: Address
           {check?.warnings.map((w) => (
             <p key={w} className="flex gap-2.5 rounded-2xl bg-warning/10 p-3.5 text-xs leading-relaxed text-warning"><TriangleAlert className="mt-0.5 size-4 shrink-0" />{w}</p>
           ))}
-          <p className="flex gap-2.5 rounded-2xl bg-muted p-3.5 text-xs leading-relaxed text-muted-foreground"><ShieldAlert className="mt-0.5 size-4 shrink-0 text-primary" />Sending to an exchange? Use the deposit address it shows for USDC on {ACTIVE_NETWORK.name}. Sending on the wrong network can lose the money, and transfers can’t be undone.</p>
+          <p className="flex gap-2.5 rounded-2xl bg-muted p-3.5 text-xs leading-relaxed text-muted-foreground"><ShieldAlert className="mt-0.5 size-4 shrink-0 text-primary" />Use the USDC deposit address on {ACTIVE_NETWORK.name}. The wrong network can lose the money.</p>
           <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-border p-3.5 text-sm">
             <input type="checkbox" className="mt-0.5 size-4 accent-[var(--color-primary)]" checked={ack} onChange={(e) => setAck(e.target.checked)} />
             <span>I checked the address and the network. I know this can’t be undone.</span>
           </label>
           <FeeNote address={address} />
           <a href={explorerAddress(to)} target="_blank" rel="noopener noreferrer" className="block text-center text-xs text-primary underline">Look this address up on BscScan</a>
-          {partial && <p role="alert" className="rounded-2xl bg-warning/10 p-3.5 text-xs leading-relaxed text-warning">Your withdrawal worked, but the send didn’t finish. The money is safe in your public balance. Close this and use Send out to try again.</p>}
+          {partial && <p role="alert" className="rounded-2xl bg-warning/10 p-3.5 text-xs leading-relaxed text-warning">Your withdrawal worked but the send didn’t finish. Your money is safe in your public balance. Try Send out again.</p>}
         </div>
       ) : (
         <div className="space-y-5 pb-2">
@@ -165,9 +165,6 @@ export function SendOutSheet({ address, run, busy, onClose }: { address: Address
             </p>
             <AmountInput value={amount} onChange={setAmount} chips={["100", "500", "1000"]} error={over ? `That is more than your ${fromPrivate ? "private" : "public"} balance.` : ""} disabled={!!busy} size="lg" />
           </div>
-          <p className="text-xs leading-relaxed text-muted-foreground">
-            {fromPrivate ? "Money leaves your private balance, so the transfer itself is public." : "This is a normal public transfer. Anyone can see the amount and the address."} You’ll review everything before anything is sent.
-          </p>
         </div>
       )}
     </Sheet>

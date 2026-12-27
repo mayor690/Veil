@@ -58,7 +58,6 @@ function CreateRequest({ address, onClose }: { address: Address; onClose: () => 
             <p className="mt-3 text-xs text-muted-foreground">Someone can scan this with their phone camera to open your request.</p>
           </div>
         )}
-        <p className="text-xs leading-relaxed text-muted-foreground">The link holds your public address, the amount, the note and, if you claimed one, your public handle (for display only). Others can see who was paid, never the amount you receive.</p>
       </div>
     </Sheet>
   );
@@ -68,10 +67,9 @@ function CreateRequest({ address, onClose }: { address: Address; onClose: () => 
 function PayRequest({ me, onClose }: { me: Address; onClose: () => void }) {
   const router = useRouter();
   return (
-    <Sheet title="Pay a request" subtitle="Paste the link you were sent. Veil fills in the rest." onClose={onClose}>
+    <Sheet title="Pay a request" subtitle="Paste the link you were sent" onClose={onClose}>
       <div className="space-y-3 pb-2">
         <PasteRequest autoFocus self={me} onApply={(r) => { onClose(); router.push(`/payouts?${requestToQuery(r)}`); }} />
-        <p className="text-xs leading-relaxed text-muted-foreground">You can also use an @username or a wallet address. You will review everything on the Send screen before anything is sent.</p>
       </div>
     </Sheet>
   );

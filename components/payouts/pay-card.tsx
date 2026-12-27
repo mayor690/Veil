@@ -1,7 +1,7 @@
 "use client";
 import { FeeNote } from "@/components/ui/fee-note";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, ClipboardPaste, Loader2, Lock, X } from "lucide-react";
+import { Check, Loader2, Lock, X } from "lucide-react";
 import { isAddress, parseUnits, type Address } from "viem";
 import { RevealButton } from "@/components/live/secret";
 import { AmountEntry } from "./amount-entry";
@@ -26,7 +26,7 @@ import Link from "next/link";
 import { MultiPayout } from "./multi-payout";
 import { APPLY_REQUEST, PREFILL_RECIPIENT, readRequest, type PayRequest } from "@/lib/share";
 import { isSelf, SELF_MESSAGE, SELF_REQUEST_MESSAGE } from "@/lib/veil/self";
-import { PasteRequest } from "@/components/payouts/paste-request";
+import { RequestTiles } from "@/components/payouts/paste-request";
 import { lookupHandle } from "@/lib/veil/handle-client";
 import { rememberHandle } from "@/lib/veil/known-handles";
 import { RecipientPicker } from "./recipient-picker";
@@ -117,7 +117,6 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
   const [many, setMany] = useState(false);
   const [phase, setPhase] = useState("");
   const [request, setRequest] = useState<PayRequest>();
-  const [pasteOpen, setPasteOpen] = useState(false);
   const [requestError, setRequestError] = useState("");
   const [handleCheck, setHandleCheck] = useState<"" | "ok" | "mismatch" | "unlisted">("");
   const requestApplied = useRef(false);
@@ -168,12 +167,11 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
 
   // A request pasted into the Send screen, or sent here from the search box while Send is already open.
   const applyRequest = (r: PayRequest) => {
-    if (isSelf(r.to, address)) { setRequestError(SELF_REQUEST_MESSAGE); setPasteOpen(false); return; }
+    if (isSelf(r.to, address)) { setRequestError(SELF_REQUEST_MESSAGE); return; }
     setRequestError("");
     setRequest(r);
     setRecipient(r.to);
     setAmount(r.amount ?? "");
-    setPasteOpen(false);
     requestApplied.current = true;
   };
   useEffect(() => {
@@ -294,13 +292,12 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
       {many ? (
         policy ? (
           <>
-            <p className="mb-1 text-sm text-muted-foreground">Paying several people uses a spending rule.</p>
             {rulePicker}
             <div className="mt-6"><MultiPayout key={policy.id} owner={address} policy={policy} ready={ready} onAddFunds={onAddFunds} refresh={refresh} /></div>
           </>
         ) : (
           <div className="py-6 text-center">
-            <p className="text-sm text-muted-foreground">To pay several people at once, add them to a spending rule first. Sending to one person sets up a rule for you.</p>
+            <p className="text-sm text-muted-foreground">Several people need a spending rule.</p>
             <Link href="/policies?new=1" className={button("primary", "mt-5")}>Create a spending rule</Link>
           </div>
         )
@@ -312,34 +309,25 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
             <button type="button" aria-label="Dismiss" className="-mr-1 -mt-1 grid size-8 shrink-0 place-items-center rounded-full hover:bg-warning/10" onClick={() => setRequestError("")}><X className="size-4" /></button>
           </div>
         )}
-        {!request && (
-          <div className="mb-5">
-            {pasteOpen ? (
-              <PasteRequest autoFocus self={address} onApply={applyRequest} />
-            ) : (
-              <button type="button" onClick={() => setPasteOpen(true)} className="flex min-h-11 w-full items-center gap-3 rounded-2xl bg-muted px-4 text-left text-sm text-muted-foreground transition hover:text-foreground">
-                <ClipboardPaste className="size-4 shrink-0 text-primary" />Got a payment request? Paste the link
-              </button>
-            )}
-          </div>
-        )}
+        {!request && <div className="mb-6"><RequestTiles self={address} onApply={applyRequest} /></div>}
         {request && (
           <div className="mb-6 rounded-2xl bg-primary/8 p-4 text-sm">
             <div className="flex items-start justify-between gap-3">
-              <p className="font-medium">Payment request</p>
-              <button type="button" aria-label="Remove this request" className="-mr-1.5 -mt-1.5 grid size-8 place-items-center rounded-full text-muted-foreground transition hover:bg-background/60" onClick={() => { setRequest(undefined); setRecipient(""); setAmount(""); }}><X className="size-4" /></button>
+              <p className="min-w-0">
+                <span className="block font-medium">Payment request</span>
+                <span className="mt-0.5 block text-muted-foreground">
+                  From <span className="text-foreground">{request.handle ? `@${request.handle}` : nameOf(request.to)}</span>
+                  {request.amount ? <> for <span className="text-foreground">${Number(request.amount).toLocaleString()}</span></> : null}
+                  {request.memo ? <> · “{request.memo}”</> : null}
+                </span>
+              </p>
+              <button type="button" aria-label="Remove this request" className="-mr-1.5 -mt-1.5 grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground transition hover:bg-background/60" onClick={() => { setRequest(undefined); setRecipient(""); setAmount(""); setHandleCheck(""); requestApplied.current = false; }}><X className="size-4" /></button>
             </div>
-            {handleCheck === "mismatch" && <p role="alert" className="mt-2 rounded-xl bg-warning/10 p-3 text-xs leading-relaxed text-warning">This link says it is from @{request.handle}, but that handle belongs to a different wallet. The money would go to {shortAddress(request.to)}. Check with the person before you pay.</p>}
-            {handleCheck === "unlisted" && <p className="mt-2 text-xs text-muted-foreground">@{request.handle} isn’t in the directory right now. The money goes to {shortAddress(request.to)}.</p>}
-            <p className="mt-1 text-muted-foreground">
-              From <span className="text-foreground">{request.handle ? `@${request.handle}` : nameOf(request.to)}</span>
-              {request.amount ? <> for <span className="text-foreground">${Number(request.amount).toLocaleString()}</span></> : null}
-              {request.memo ? <> · “{request.memo}”</> : null}
-            </p>
+            {handleCheck === "mismatch" && <p role="alert" className="mt-2 rounded-xl bg-warning/10 p-3 text-xs leading-relaxed text-warning">This link says @{request.handle}, but that name belongs to a different wallet. The money would go to {shortAddress(request.to)}.</p>}
           </div>
         )}
-        <fieldset>
-          <legend className="mb-2.5 text-sm">To</legend>
+        <fieldset className="m-0 min-w-0 border-0 p-0">
+          <legend className="mb-2.5 p-0 text-sm font-medium">To</legend>
           {recent.length > 0 && (
             <div className="mb-3 -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1" role="group" aria-label="Recent recipients">
               {recent.map((a) => {
@@ -357,7 +345,8 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
           <RecipientPicker owner={address} allowed={useRule ? policy?.recipients ?? [] : []} value={selfPick ? "" : to} onChange={(a) => setRecipient(a)} />
         </fieldset>
 
-        <div className="mt-7">
+        <div className="mt-7 min-w-0">
+          <p className="mb-2.5 text-sm font-medium">Amount</p>
           <TokenPicker value={token} onChange={setPickedToken} only={useRule ? TOKEN_LIST.filter((x) => x.payroll).map((x) => x.id) : undefined} />
           <AmountEntry id="payout-amount" value={amount} onChange={setAmount} chips={["100", "500", "1000", "2500"]} />
         </div>
@@ -365,8 +354,8 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
         <div className="mt-6 rounded-2xl bg-muted p-4">
           <label className="flex cursor-pointer items-center justify-between gap-4">
             <span className="min-w-0">
-              <span className="block text-sm font-medium">Use a spending rule</span>
-              <span className="mt-0.5 block text-xs text-muted-foreground">Optional. Adds limits and asks for your OK on big payments.</span>
+              <span className="block text-sm font-medium">Spending rule</span>
+              <span className="mt-0.5 block text-xs text-muted-foreground">Limits and approvals</span>
             </span>
             <input type="checkbox" role="switch" className="peer sr-only" checked={useRule} onChange={(e) => setUseRule(e.target.checked)} />
             <span aria-hidden className="relative h-7 w-12 shrink-0 rounded-full bg-border-strong transition peer-checked:bg-primary peer-focus-visible:ring-2 peer-focus-visible:ring-ring after:absolute after:left-0.5 after:top-0.5 after:size-6 after:rounded-full after:bg-white after:shadow after:transition peer-checked:after:translate-x-5" />
@@ -374,21 +363,14 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
           {useRule && (
             <div className="mt-3 border-t border-border pt-3">
               {rulePicker}
-              {!policy && (
-                <p className="text-xs leading-relaxed text-muted-foreground">
-                  This sets up an <span className="text-foreground">{EVERYDAY.label}</span> rule: up to {usd0(EVERYDAY.daily)} a day and {usd0(EVERYDAY.weekly)} a week, and your OK above {usd0(EVERYDAY.threshold)}. You can change it under {COPY.rules}.
-                </p>
-              )}
+              {!policy && <p className="text-xs text-muted-foreground">Sets up “{EVERYDAY.label}” for you.</p>}
               {policy && usable.length === 1 && <p className="text-xs text-muted-foreground">Paying under <span className="text-foreground">{policy.label}</span>.</p>}
-              {policy && !!to && !onRule && (
-                <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{nameOf(to)} will be added to <span className="text-foreground">{policy.label}</span> when you send.</p>
-              )}
             </div>
           )}
         </div>
 
-        {tooMuch && <p role="alert" className="mt-4 text-sm text-warning">That is more than your private balance.</p>}
-        {waitingBalance && <p role="status" className="mt-4 rounded-2xl bg-muted p-3.5 text-sm text-muted-foreground">Your private balance is still updating after your last payment. You can send as soon as it shows, usually within a minute or two.</p>}
+        {tooMuch && <p role="alert" className="mt-4 text-sm text-warning">More than your private balance.</p>}
+        {waitingBalance && <p role="status" className="mt-4 text-sm text-muted-foreground">Updating your balance…</p>}
         {!shielded && (
           <p className="mt-6 rounded-2xl bg-warning/10 p-3.5 text-sm text-warning">
             Add money first so you can send. <button type="button" onClick={onAddFunds} className="font-medium underline">{COPY.addMoney}</button>
@@ -400,7 +382,6 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
           {busy === "pay" ? phase || "Sending" : valid ? `Send $${Number(amount).toLocaleString()} to ${nameOf(to)}` : "Choose who and how much"}
         </button>
         <FeeNote address={address} className="mt-3 justify-center" />
-        <p className="mt-3 text-center text-xs text-muted-foreground">Others can see who was paid and when. Not the amount.</p>
       </form>
       )}
     </Card>

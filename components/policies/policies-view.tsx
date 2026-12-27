@@ -29,7 +29,7 @@ function DemoPolicies() {
   };
   return (
     <Page>
-      <PageHeader title="Spending rules" note="Set how much can go out each day and week, and when it needs your OK.">{items.length > 0 && create}</PageHeader>
+      <PageHeader title="Spending rules">{items.length > 0 && create}</PageHeader>
       {items.length ? (
         <>
         <Card className="mb-6 grid grid-cols-3 divide-x divide-border text-sm">
@@ -46,7 +46,7 @@ function DemoPolicies() {
         </div>
         </>
       ) : (
-        <EmptyState icon={ShieldCheck} title="Create your first spending rule" note="Choose who can be paid and how much. Nothing is sent until a rule allows it.">{create}</EmptyState>
+        <EmptyState icon={ShieldCheck} title="Create your first spending rule" note="Choose who can be paid and how much.">{create}</EmptyState>
       )}
       {editing && <PolicySheet policy={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} onSave={save} />}
     </Page>

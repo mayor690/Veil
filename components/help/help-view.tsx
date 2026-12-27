@@ -65,7 +65,7 @@ export function HelpView() {
 
   return (
     <Page>
-      <PageHeader title="Help" note="Quick answers, and what to send us if something looks wrong." />
+      <PageHeader title="Help" />
       <div className="max-w-3xl space-y-6">
         <Card className="overflow-hidden p-0">
           <ul className="divide-y divide-border">{TOPICS.map((t) => <Topic key={t.q} {...t} />)}</ul>

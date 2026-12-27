@@ -78,10 +78,9 @@ export function ScanSheet({ self, onApply, onClose }: { self?: string; onApply: 
             {status === "starting" && <div className="absolute inset-0 grid place-items-center text-white"><Loader2 className="size-6 animate-spin" /></div>}
           </div>
         )}
-        {status === "blocked" && <p role="alert" className="rounded-2xl bg-warning/10 p-4 text-sm leading-relaxed text-warning">Camera access is off. Allow it in your browser settings, or paste the link instead.</p>}
-        {status === "unsupported" && <p role="alert" className="rounded-2xl bg-muted p-4 text-sm leading-relaxed text-muted-foreground">This browser can’t use the camera here. Paste the link instead.</p>}
+        {status === "blocked" && <p role="alert" className="rounded-2xl bg-warning/10 p-4 text-sm leading-relaxed text-warning">Camera is off. Allow it in settings, or paste the link.</p>}
+        {status === "unsupported" && <p role="alert" className="rounded-2xl bg-muted p-4 text-sm leading-relaxed text-muted-foreground">No camera here. Paste the link instead.</p>}
         {hint && <p role="status" className="text-center text-xs text-warning">{hint}</p>}
-        <p className="text-center text-xs leading-relaxed text-muted-foreground">Veil only reads the code on your phone. It fills in Send and you review everything before anything is sent.</p>
         <button type="button" className={button("ghost", "w-full")} onClick={onClose}>Paste a link instead</button>
       </div>
     </Sheet>

@@ -93,7 +93,7 @@ export function HandleCard({ address }: { address: Address }) {
   })();
 
   return (
-    <Section title="Your @username" note="This is your name in Veil. It shows in your greeting, on Home and on requests you share. Claim it publicly so people can pay @you, or keep it private.">
+    <Section title="Your @username" note="Your name in Veil. Claim it publicly so people can pay @you, or keep it private.">
       <div className="space-y-4 px-5 py-4 md:px-6">
         {live && live === current && listed && (
           <div role="status" className="rounded-2xl bg-success/10 p-4">

@@ -185,7 +185,7 @@ export function LivePolicies() {
 
   return (
     <>
-      <PageHeader title="Spending rules" note="Set how much can go out each day and week, and when it needs your OK. Only you can see the limits.">{items.length > 0 && create}</PageHeader>
+      <PageHeader title="Spending rules">{items.length > 0 && create}</PageHeader>
       {loading && !snap ? (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">{[0, 1].map((i) => <div key={i} className="h-56 animate-pulse rounded-3xl bg-card" role="status" aria-label="Loading spending rules" />)}</div>
       ) : items.length ? (
@@ -193,7 +193,7 @@ export function LivePolicies() {
           {items.map((p) => <PolicyCard key={p.id} p={p} ctx={ctx} onEdit={() => setEditing(p)} />)}
         </div>
       ) : (
-        <EmptyState icon={ShieldCheck} title="Create your first spending rule" note="Pick a starting point, set limits and add who can be paid. It takes under a minute. Sending to someone new also sets one up for you.">{create}</EmptyState>
+        <EmptyState icon={ShieldCheck} title="Create your first spending rule" note="Pick a starting point and set your limits.">{create}</EmptyState>
       )}
       {deleting && (
         <dialog open className="fixed inset-0 z-50 m-auto w-[calc(100%-2rem)] max-w-sm rounded-3xl border border-border bg-card p-6 text-foreground shadow-[var(--shadow-pop)]">

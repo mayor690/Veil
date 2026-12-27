@@ -148,7 +148,7 @@ export function NotificationsBell() {
       {open && (
         <Sheet
           title="Notifications"
-          subtitle="Payments you received, payments that need your OK, and auto-pay that is due."
+          subtitle="Received, needs your OK, and auto-pay due"
           onClose={() => setOpen(false)}
           footer={
             hasApproval ? (

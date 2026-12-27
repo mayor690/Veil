@@ -7,6 +7,8 @@ import { decryptJson, encryptJson, keyFromSignature, keyMessage } from "@/lib/ve
 import { payeeStore, type Payee } from "@/lib/veil/book";
 import { profileStore } from "@/lib/veil/profile";
 import { withTimeout } from "@/lib/veil/timeout";
+import { notify } from "@/lib/toast";
+import { rememberedWalletId } from "@/lib/wallet";
 
 /** What a backup holds. Add fields here and old backups still load. */
 type BookData = { v: 1; updatedAt: number; payees: Payee[]; profileName: string; profileHandle?: string; profileHandlePublic?: boolean };
@@ -163,6 +165,70 @@ export function disableBackup(owner: Address) {
   set({ phase: "off" });
 }
 
+
+/* ---- automatic restore: a new device, or a browser that was cleared ---- */
+const DAY = 86_400_000;
+const kDeclined = (o: string) => `veil:book-restore-declined:${o.toLowerCase()}`;
+const kTried = (o: string) => `veil:book-restore-tried:${o.toLowerCase()}`;
+const tried = new Set<string>();
+
+/** Your public @username comes back with no sign-in at all: it is already in the public directory. */
+async function restoreHandle(owner: Address) {
+  if (profileStore.get(owner).handle) return;
+  try {
+    const res = await fetch(`/api/handles/of/${owner}`, { cache: "no-store" });
+    if (!res.ok) return;
+    const { handle } = (await res.json()) as { handle?: string };
+    if (handle && !profileStore.get(owner).handle) profileStore.set(owner, { ...profileStore.get(owner), handle, handlePublic: true });
+  } catch { /* the directory is a convenience: try again next time */ }
+}
+
+/** Is there a backup for this wallet? A plain yes or no. */
+async function backupExists(owner: Address): Promise<boolean> {
+  try {
+    const res = await fetch(`/api/book?exists=${owner}`, { cache: "no-store" });
+    return res.ok && Boolean(((await res.json()) as { exists?: boolean }).exists);
+  } catch { return false; }
+}
+
+/**
+ * Called when someone signs in and backup is not on for this browser. It brings back your username straight away, and
+ * your contacts too when a backup exists. Hosted sign-ins (Google or email) do this silently. A wallet app may ask to
+ * sign once. If you say no, it won't ask again for a day.
+ */
+export async function autoRestore(owner: Address): Promise<void> {
+  const id = owner.toLowerCase();
+  if (tried.has(id)) return;
+  tried.add(id);
+  await restoreHandle(owner);
+  const declined = Number(ls.get(kDeclined(owner)) ?? 0);
+  if (declined && Date.now() - declined < DAY) return;
+  if (!(await backupAvailable())) return;
+  if (!(await backupExists(owner))) {
+    // Nothing saved yet. A hosted sign-in can switch backup on quietly, so your next device just works.
+    const hosted = rememberedWalletId() === "privy";
+    const hasData = payeeStore.get(owner).length > 0 || Boolean(profileStore.get(owner).name);
+    if (hosted && hasData && !ls.get(kTried(owner))) { ls.set(kTried(owner), "1"); await enableBackup(owner); }
+    return;
+  }
+  const before = payeeStore.get(owner).length;
+  set({ phase: "working", message: "Restoring your contacts" });
+  try {
+    ls.set(kKey(owner), await keyFromSignature(await sign(owner, keyMessage(owner))));
+    ls.set(kOn(owner), "1");
+    running = false;
+    await syncNow(owner);
+    if (state.phase !== "synced") throw new Error(state.message ?? "Couldn't restore your contacts.");
+    const added = payeeStore.get(owner).length - before;
+    if (added > 0) notify({ tone: "success", title: "Welcome back", body: `${added} ${added === 1 ? "contact" : "contacts"} restored` });
+  } catch (e) {
+    const message = e instanceof Error ? e.message : "";
+    disableBackup(owner);
+    if (/didn.?t respond|reject|denied|cancel/i.test(message)) ls.set(kDeclined(owner), String(Date.now()));
+    set({ phase: "off" });
+  }
+}
+
 /* ---- export and import: works anywhere, no server needed ---- */
 export function exportBook(owner: Address): string {
   return JSON.stringify({ app: "veil", kind: "contacts", ...readLocal(owner) }, null, 2);
@@ -182,9 +248,10 @@ export function importBook(owner: Address, text: string): number {
 export function useBackupSync(owner?: Address) {
   useEffect(() => {
     if (!owner) { set({ phase: "off" }); return; }
-    if (!backupEnabled(owner)) { set({ phase: "off" }); return; }
-    void syncNow(owner);
+    if (backupEnabled(owner)) void syncNow(owner);
+    else { set({ phase: "off" }); void autoRestore(owner); }
     let timer: number | undefined;
+    // Always listening, so turning backup on mid-session (by hand or automatically) keeps it current right away.
     const onChange = (e: Event) => {
       if ((e as CustomEvent<string>).detail !== owner.toLowerCase() || !backupEnabled(owner)) return;
       window.clearTimeout(timer);

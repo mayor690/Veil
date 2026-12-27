@@ -26,7 +26,7 @@ export function EarnView() {
 
   return (
     <Page>
-      <PageHeader title="Save & earn" note="Put idle money to work, privately, once it can be done safely." />
+      <PageHeader title="Save & earn" />
       <div className="mx-auto max-w-2xl space-y-5">
         <Card className="relative overflow-hidden p-6 md:p-8">
           <div aria-hidden className="pointer-events-none absolute -right-12 -top-16 size-52 rounded-full bg-primary/10 blur-3xl" />

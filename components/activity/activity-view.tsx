@@ -36,7 +36,7 @@ function DemoActivity() {
 
   return (
     <>
-      <PageHeader title="Activity" note="Sample payments. Connect a wallet to see your own. Only you can see the amounts.">
+      <PageHeader title="Activity">
         <div className="flex gap-2 max-sm:w-full">
           <button type="button" className={button("secondary", "max-sm:flex-1")} onClick={exportCsv}>
             <Download className="size-4" />
@@ -79,12 +79,12 @@ export function ActivityView({ initial = "sent" }: { initial?: View }) {
       </div>
       {view === "sent" ? <LiveActivity /> : view === "shared" ? (
         <>
-          <PageHeader title="Shared with me" note="Payment proofs other people chose to share with this wallet. Opening one never moves money or changes your balance." />
+          <PageHeader title="Shared with me" />
           <SharedWithMe address={address} />
         </>
       ) : (
         <>
-          <PageHeader title="Received" note="Payments sent to this wallet, and a link to ask someone to pay you." />
+          <PageHeader title="Received" />
           <ReceivedPanel address={address} />
         </>
       )}

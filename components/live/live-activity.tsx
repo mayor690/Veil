@@ -245,7 +245,7 @@ export function LiveActivity() {
 
   return (
     <>
-      <PageHeader title="Activity" note="Every payment you have sent. Only you can see the amounts.">
+      <PageHeader title="Activity">
         {(payments.length > 0 || quick.length > 0) && (
           <div className="flex gap-2 max-sm:w-full">
             <button className={button("secondary", "px-3 max-sm:flex-1")} onClick={() => setStatement(true)}><ReceiptText className="size-4" />Statement</button>

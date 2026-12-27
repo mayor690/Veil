@@ -63,7 +63,7 @@ export function PayoutsView() {
   const { ready, live } = useLive();
   return (
     <Page>
-      <PageHeader title="Send" note="Pay one person or several. Amounts stay private." />
+      <PageHeader title="Send" />
       {!ready ? <div className="h-48 animate-pulse rounded-2xl bg-card" role="status" aria-label="Loading" /> : live ? <Live /> : <GoLive />}
     </Page>
   );

@@ -43,7 +43,7 @@ export function SharedWithMe({ address }: { address: Address }) {
     return <EmptyState icon={ShieldCheck} title="Couldn’t load shared proofs" note="Check your connection and open this tab again."><button type="button" className={button("secondary", "mt-5")} onClick={() => window.location.reload()}>Try again</button></EmptyState>;
   }
   if (proofs.length === 0) {
-    return <EmptyState icon={ShieldCheck} title="Nothing shared with you yet" note="When someone shares the proof of a payment with this wallet, it shows up here. Opening a proof never moves money and never changes your balance." />;
+    return <EmptyState icon={ShieldCheck} title="Nothing shared with you yet" note="Proofs shared with this wallet show up here." />;
   }
 
   return (

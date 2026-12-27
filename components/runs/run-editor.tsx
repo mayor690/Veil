@@ -61,7 +61,7 @@ export function RunEditor({ owner, run, prefill, policies, onClose, onSave }: {
   };
 
   return (
-    <Sheet title={run ? "Edit schedule" : "New schedule"} subtitle="Save who gets paid and how much. You confirm every run." onClose={onClose}
+    <Sheet title={run ? "Edit schedule" : "New schedule"} subtitle="You confirm every run" onClose={onClose}
       footer={
         <div className="pb-1">
           <div className="mb-3 flex items-center justify-between text-sm"><span className="text-muted-foreground">Total per run</span><span className="text-right tabular-nums">{usdWithLocal(total)}</span></div>

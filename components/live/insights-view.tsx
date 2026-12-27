@@ -55,7 +55,7 @@ export function InsightsView() {
   const { ready, live } = useLive();
   return (
     <Page>
-      <PageHeader title="Insights" note="How you spend, how long your money lasts, and how close you are to your limits." />
+      <PageHeader title="Insights" />
       {!ready ? (
         <div className="h-48 animate-pulse rounded-3xl bg-card" role="status" aria-label="Loading" />
       ) : live ? (
@@ -67,7 +67,7 @@ export function InsightsView() {
             <p className="mb-5 mt-1 text-sm text-muted-foreground">Sample data. Connect a wallet to see your own.</p>
             <SpendChart />
           </Card>
-          <EmptyState icon={LineChart} title="Connect to see your insights" note="Insights use your own private payments. Connect a wallet on BNB Chain Testnet." />
+          <EmptyState icon={LineChart} title="Connect to see your insights" note="Connect a wallet to see your insights." />
         </div>
       )}
     </Page>

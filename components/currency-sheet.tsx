@@ -15,7 +15,7 @@ export function CurrencySheet({ onClose }: { onClose: () => void }) {
     return CURRENCIES.filter((c) => !n || `${c.code} ${c.name}`.toLowerCase().includes(n));
   }, [q]);
   return (
-    <Sheet title="Display currency" subtitle="Amounts are shown in this currency. Your money stays in USDC." onClose={onClose}
+    <Sheet title="Display currency" subtitle="Your money stays in USDC" onClose={onClose}
       footer={<p className="pb-1 text-[11px] leading-relaxed text-muted-foreground">
         Rates come from Chainlink price feeds, European Central Bank reference rates (Frankfurter) and CoinGecko, and are approximate.
         {updatedAt ? ` Updated ${new Date(updatedAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}.` : ""} Amounts you type, like payments, stay in USD.
