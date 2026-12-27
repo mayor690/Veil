@@ -31,6 +31,7 @@ export function WalletButton() {
   const [profile] = useProfile(w.address || undefined);
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
+  const lockOn = useLockConfig() !== "null"; // a hook: it has to run on every render, before any early return
 
   useEffect(() => {
     if (!open) return;
@@ -53,7 +54,6 @@ export function WalletButton() {
   }
   const ok = w.demo || w.onNetwork;
   const wrong = w.live && w.chainId !== null && !w.onNetwork;
-  const lockOn = useLockConfig() !== "null";
   const copyText = async (text: string, title: string) => {
     try { await navigator.clipboard.writeText(text); notify({ tone: "success", title }); } catch { notify({ tone: "error", title: "Couldn’t copy" }); }
   };
