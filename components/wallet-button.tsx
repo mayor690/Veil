@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, Copy, ExternalLink, Loader2, LogOut, RefreshCw, Settings, Wallet } from "lucide-react";
+import { ChevronDown, Copy, ExternalLink, Loader2, Lock, LogOut, RefreshCw, Settings, Wallet } from "lucide-react";
+import { lockNow, useLockConfig } from "@/lib/veil/app-lock";
 import { Avatar } from "@/components/ui/avatar";
 import { Mark } from "@/components/logo";
 import { notify } from "@/lib/toast";
@@ -52,6 +53,7 @@ export function WalletButton() {
   }
   const ok = w.demo || w.onNetwork;
   const wrong = w.live && w.chainId !== null && !w.onNetwork;
+  const lockOn = useLockConfig() !== "null";
   const copyText = async (text: string, title: string) => {
     try { await navigator.clipboard.writeText(text); notify({ tone: "success", title }); } catch { notify({ tone: "error", title: "Couldn’t copy" }); }
   };
@@ -113,6 +115,7 @@ export function WalletButton() {
             {!w.demo && <MenuItem href={explorerAddress(w.address)} onClick={() => setOpen(false)}><ExternalLink className="size-4 text-muted-foreground" />View on BscScan</MenuItem>}
           </div>
           <div className="mt-1 border-t border-border pt-1">
+            {lockOn && <MenuItem onClick={() => { setOpen(false); lockNow(); }}><Lock className="size-4" />Lock app</MenuItem>}
             <MenuItem danger onClick={disconnect}><LogOut className="size-4" />Sign out</MenuItem>
           </div>
         </div>

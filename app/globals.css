@@ -148,3 +148,8 @@ p { text-wrap: pretty; }
 @media (prefers-reduced-motion: reduce) {
   .veil-orbit, .veil-breathe, .veil-dot { animation: none; }
 }
+
+/* App lock: hide the app from the very first paint while it is locked. The lock screen is not inside #app-root. */
+html[data-locked] #app-root { visibility: hidden; }
+@keyframes veil-shake { 0%, 100% { transform: translateX(0) } 20% { transform: translateX(-8px) } 40% { transform: translateX(8px) } 60% { transform: translateX(-5px) } 80% { transform: translateX(5px) } }
+@media (prefers-reduced-motion: reduce) { [class*="veil-shake"] { animation: none !important; } }

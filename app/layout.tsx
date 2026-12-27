@@ -39,7 +39,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className={`${GeistSans.variable} ${GeistMono.variable}`} suppressHydrationWarning>
       <head>
         {/* Apply a saved light or dark choice before first paint so the page never flashes. */}
-        <script dangerouslySetInnerHTML={{ __html: `try{var t=localStorage.getItem("veil:theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}` }} />
+        <script dangerouslySetInnerHTML={{ __html: `try{var t=localStorage.getItem("veil:theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}try{var l=JSON.parse(localStorage.getItem("veil:lock")||"null");if(l&&l.enabled)document.documentElement.dataset.locked="1"}catch(e){}` }} />
       </head>
       <body>
         {children}

@@ -10,6 +10,7 @@ import { useEffect, useState } from "react";
 import { Sheet } from "./ui/sheet";
 import { CommandPalette, openPalette } from "./command-palette";
 import { AssistantFab } from "./assistant/fab";
+import { AppLock } from "./app-lock";
 import { AutoReveal } from "./auto-reveal";
 import { isTestnet } from "@/lib/chains";
 import { NetworkBanner } from "@/components/network-banner";
@@ -213,7 +214,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     <MotionConfig reducedMotion="user">
       <LazyMotion features={() => import("@/lib/motion-features").then((r) => r.default)}>
       <PrivacyProvider>
-        <div className="min-h-dvh md:grid md:grid-cols-[256px_1fr]">
+        <div id="app-root" className="min-h-dvh md:grid md:grid-cols-[256px_1fr]">
           <aside className="sticky top-0 hidden h-dvh flex-col gap-6 overflow-y-auto p-4 md:flex">
             <Link href="/" className="block px-3 pt-2"><Logo /></Link>
             <nav aria-label="Main" className="space-y-1">
@@ -238,6 +239,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <Notifications />
         <CommandPalette />
         <Warmup />
+        <AppLock />
         <AutoReveal />
         <NoticeWatcher />
         <BackupSync />

@@ -23,6 +23,7 @@ export const payrollAbi = parseAbi([
   "function getPolicyHandles(address owner, uint256 policyId) view returns (bytes32 dailyLimit, bytes32 weeklyLimit, bytes32 threshold, bytes32 spentDay, bytes32 spentWeek)",
   "function getPayment(uint256 paymentId) view returns (address owner, address submitter, address recipient, uint256 policyId, uint64 submittedAt, bool resolved, bytes32 sent, bytes32 pending)",
   "function currentWindow() view returns (uint64 dayIndex, uint64 weekIndex)",
+  "event AuditGranted(address indexed owner, address indexed auditor, uint256 indexed id, bool isPayment)",
   "error NotAuthorized()",
   "error OwnerPaused()",
   "error UnknownPolicy()",

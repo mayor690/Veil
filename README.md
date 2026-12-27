@@ -155,6 +155,23 @@ It needs the same storage keys as contact backups for its limits. **Threat model
 
 There is also an older **Get free gas** banner button that sends a one-off top-up to a wallet that is nearly empty. It shares the same key and kill switch.
 
+### App lock
+
+**More → Settings → Security → App lock** adds a PIN screen (4 or 6 digits) when you open Veil or come back after being away (right away, 1, 5 or 15 minutes). Face ID, fingerprint or your device unlock can be added as a faster way in, and the PIN always works too. Five wrong tries start a wait that grows up to five minutes. **Lock app** is also in the wallet menu. Be clear about what it is: a screen lock for this device, so a stranger holding your unlocked phone cannot just read it. It does not encrypt anything and it is not a wallet password. The PIN is stored only as a salted hash on this device, never sent anywhere, and a forgotten PIN cannot be recovered: you sign out, which removes the lock.
+
+### Shared with me, and proof links
+
+**Share proof** already lets you give one payment's amount to another wallet. That wallet now has somewhere to open it:
+
+- **Activity → Shared with me** lists the payment proofs shared with the connected wallet. Each row says "Proof from …" and "Shared with you", never "Received", and opening one never moves money or changes a balance.
+- **`/proof/<payment number>`** is a link to one proof. After you share, **Copy proof link** gives you that link. Anyone can open the page, but only a wallet you shared the payment with can unlock the amount. Anyone else sees "This wallet doesn't have access". A visitor who is not signed in is asked to sign in first.
+- **How it works.** The contract already records every share in an `AuditGranted` event and keeps the decrypt permission in its access list, so no contract change was needed. The app finds shares from that event, and from a small index (the same storage as contact backups) that only holds payment numbers. The server adds an entry only after it reads the transaction itself and sees the event, so it cannot be faked, and it never sees an amount. Without storage keys the app still finds recent shares straight from the chain.
+- **Unchanged:** the owner's Activity, the recipient's Received tab and payment-request links.
+
+### Where your money went
+
+**More → Insights** has a monthly breakdown by person or by spending rule, with a month picker, the total, and how it compares with last month. It counts only amounts you can already see, and says how many are still private.
+
 ### Pay by scanning
 
 On Send, and in **Received → Pay a request**, a scan button next to Paste opens the camera. Point it at a Veil request QR or at someone's wallet QR (like the one in **Add money → Receive**). It fills in Send, and you review everything before anything is sent. It uses the browser's built-in QR reader where there is one and a small fallback otherwise, and the video never leaves your phone. Your own code is refused.

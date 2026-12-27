@@ -1,4 +1,5 @@
 "use client";
+import { LockCard } from "@/components/settings/lock-card";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -149,6 +150,7 @@ export default function Settings() {
 
           {tab === "security" && (
             <>
+              <LockCard />
               <SecurityCard />
               <PermissionCard />
               <Section title="Privacy">

@@ -1,4 +1,5 @@
 "use client";
+import { SharedWithMe } from "@/components/proof/shared-with-me";
 import { useEffect, useState } from "react";
 import { Page, PageHeader } from "@/components/ui/page";
 import { button } from "@/components/ui/button";
@@ -52,13 +53,14 @@ function DemoActivity() {
   );
 }
 
-type View = "sent" | "received";
+type View = "sent" | "received" | "shared";
 
 export function ActivityView({ initial = "sent" }: { initial?: View }) {
   const { ready, live, address } = useLive();
   const [view, setView] = useState<View>(initial);
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("view") === "received") setView("received");
+    const v = new URLSearchParams(window.location.search).get("view");
+    if (v === "received" || v === "shared") setView(v);
   }, []);
   if (!ready)
     return (
@@ -69,13 +71,18 @@ export function ActivityView({ initial = "sent" }: { initial?: View }) {
   if (!live || !address) return <Page><DemoActivity /></Page>;
   return (
     <Page>
-      <div className="mb-6 grid max-w-xs grid-cols-2 gap-1 rounded-2xl bg-muted p-1" role="tablist" aria-label="Activity">
-        {([["sent", "Sent"], ["received", "Received"]] as const).map(([id, label]) => (
+      <div className="mb-6 grid max-w-md grid-cols-3 gap-1 rounded-2xl bg-muted p-1" role="tablist" aria-label="Activity">
+        {([["sent", "Sent"], ["received", "Received"], ["shared", "Shared with me"]] as const).map(([id, label]) => (
           <button key={id} type="button" role="tab" aria-selected={view === id} onClick={() => setView(id)}
             className={cn("min-h-11 rounded-xl text-sm transition", view === id ? "bg-card font-medium text-foreground shadow-[var(--shadow-soft)]" : "text-muted-foreground hover:text-foreground")}>{label}</button>
         ))}
       </div>
-      {view === "sent" ? <LiveActivity /> : (
+      {view === "sent" ? <LiveActivity /> : view === "shared" ? (
+        <>
+          <PageHeader title="Shared with me" note="Payment proofs other people chose to share with this wallet. Opening one never moves money or changes your balance." />
+          <SharedWithMe address={address} />
+        </>
+      ) : (
         <>
           <PageHeader title="Received" note="Payments sent to this wallet, and a link to ask someone to pay you." />
           <ReceivedPanel address={address} />

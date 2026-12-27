@@ -67,3 +67,6 @@ export function readRequest(search: string): PayRequest | undefined {
   if (h && !handleProblem(h)) out.handle = h;
   return out;
 }
+
+/** A link to one shared proof. It holds only the payment number. Opening it still needs a wallet that was given access. */
+export const proofLink = (id: number) => `${shareBase()}/proof/${id}`;

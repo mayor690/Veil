@@ -108,3 +108,8 @@ Veil has no accounts of its own. Whichever wallet you sign in with signs everyth
 - If the owner lowers a limit below what was already spent, the remaining allowance is clamped to zero instead of wrapping around.
 - A payment above the threshold is held. When the owner approves, limits are checked again at that moment.
 - A payment settles all or nothing. It never pays part of an amount.
+
+
+## Shared proofs
+
+Sharing a payment gives the chosen wallet permission to decrypt that payment's amount through the contract's access list, and the contract emits `AuditGranted(owner, auditor, id, isPayment)`. The event, the payment number and both wallet addresses are public. The amount is not. Veil's optional index (`/api/proofs`) only repeats those public events, one wallet at a time, after checking the transaction itself. A proof link carries only the payment number. A stranger who opens it sees the public parts of the payment and cannot read the amount. A share cannot be undone.

@@ -1,0 +1,76 @@
+"use client";
+import { useEffect, useState } from "react";
+import { getAddress, type Address } from "viem";
+import { payrollAbi } from "./abi";
+import { logsClient, publicClient } from "./clients";
+import { PAYROLL_ADDRESS } from "./config";
+import { createLocalStore } from "@/lib/local-store";
+import type { LivePayment } from "./reads";
+
+export type SharedProof = { id: number; owner: Address; at: number };
+
+// ---- shares I made, kept on this device so the app can say "already shared"
+export type ShareRecord = { id: number; auditor: Address; at: number };
+const mine = createLocalStore<ShareRecord[]>("veil:shared-by-me", []);
+export const useSharedByMe = mine.useStoreValue;
+export function rememberShare(owner: Address, id: number, auditor: string) {
+  const list = mine.get(owner);
+  if (list.some((r) => r.id === id && r.auditor.toLowerCase() === auditor.toLowerCase())) return;
+  mine.set(owner, [{ id, auditor: getAddress(auditor), at: Date.now() }, ...list].slice(0, 300));
+}
+
+/** Tell the index about a share so the other wallet sees it quickly. Best effort: the share itself is already onchain. */
+export async function recordShare(hash: string): Promise<void> {
+  try { await fetch("/api/proofs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ hash }) }); } catch { /* the chain scan still finds it */ }
+}
+
+const grantEvent = payrollAbi.find((x) => x.type === "event" && x.name === "AuditGranted")!;
+
+/** Payment proofs shared with this wallet: the fast index first, plus a look at recent chain events, merged. */
+export async function loadSharedWithMe(me: Address): Promise<SharedProof[]> {
+  const found = new Map<number, SharedProof>();
+  try {
+    const res = await fetch(`/api/proofs?viewer=${me}`, { cache: "no-store" });
+    if (res.ok) for (const p of ((await res.json()) as { proofs: SharedProof[] }).proofs) found.set(p.id, p);
+  } catch { /* index unavailable: rely on the chain */ }
+
+  if (PAYROLL_ADDRESS) {
+    try {
+      const head = await logsClient.getBlockNumber();
+      const STEP = 10_000n;
+      const ranges = [0n, 1n, 2n].map((i) => ({ to: head - i * STEP, from: head - (i + 1n) * STEP + 1n })).filter((r) => r.to > 0n);
+      const chunks = await Promise.all(ranges.map((r) => logsClient.getLogs({
+        address: PAYROLL_ADDRESS, event: grantEvent as never, args: { auditor: me } as never, fromBlock: r.from < 0n ? 0n : r.from, toBlock: r.to,
+      }).catch(() => [])));
+      for (const l of chunks.flat() as { args: { owner?: Address; id?: bigint; isPayment?: boolean } }[]) {
+        const a = l.args;
+        if (!a.isPayment || a.id === undefined || !a.owner) continue;
+        if (!found.has(Number(a.id))) found.set(Number(a.id), { id: Number(a.id), owner: a.owner, at: 0 });
+      }
+    } catch { /* recent scan is a bonus */ }
+  }
+  return [...found.values()].sort((a, b) => b.at - a.at || b.id - a.id);
+}
+
+/** One payment's public record. Everything here is already public onchain except the amount, which stays encrypted. */
+export async function readPayment(id: number): Promise<LivePayment | undefined> {
+  if (!PAYROLL_ADDRESS || !Number.isInteger(id) || id < 1) return undefined;
+  try {
+    const [owner, submitter, recipient, policyId, submittedAt, resolved, sent, pending] = await publicClient.readContract({ address: PAYROLL_ADDRESS, abi: payrollAbi, functionName: "getPayment", args: [BigInt(id)] });
+    if (submittedAt === 0n) return undefined;
+    return { id, owner, submitter, recipient, policyId: Number(policyId), submittedAt: Number(submittedAt), resolved, sent, pending };
+  } catch { return undefined; }
+}
+
+/** Proofs shared with the connected wallet, with a loading and a failed state so the screen never lies. */
+export function useSharedWithMe(me?: Address) {
+  const [state, setState] = useState<{ status: "loading" | "ready" | "error"; proofs: SharedProof[] }>({ status: "loading", proofs: [] });
+  useEffect(() => {
+    if (!me) return;
+    let live = true;
+    setState((s) => ({ ...s, status: "loading" }));
+    void loadSharedWithMe(me).then((proofs) => { if (live) setState({ status: "ready", proofs }); }).catch(() => { if (live) setState({ status: "error", proofs: [] }); });
+    return () => { live = false; };
+  }, [me]);
+  return state;
+}

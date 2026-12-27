@@ -10,6 +10,7 @@ import { isSelf, SELF_MESSAGE } from "@/lib/veil/self";
 import { DEFAULT_TOKEN, type VeilToken } from "./tokens";
 import { encryptUint64 as encrypt, getSdk } from "./zama";
 import { sponsorFor } from "./sponsor";
+import { recordShare, rememberShare } from "./proofs";
 
 export type Tx = { hash: `0x${string}` };
 
@@ -258,6 +259,8 @@ export const declinePayment = (account: Address, id: number) =>
 export async function grantPaymentAudit(account: Address, id: number, auditor: string): Promise<Tx> {
   if (!isAddress(auditor)) throw new Error("Enter a valid wallet address to share with.");
   const tx = await send(account, { address: payroll(), abi: payrollAbi, functionName: "grantPaymentAudit", args: [BigInt(id), auditor] });
+  void recordShare(tx.hash);
+  rememberShare(account, id, auditor);
   logSecurity("proof-shared", `Payment #${id} shared with ${auditor.slice(0, 6)}…${auditor.slice(-4)}`);
   return tx;
 }

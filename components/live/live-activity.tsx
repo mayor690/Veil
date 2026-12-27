@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { Check, ChevronDown, Download, Loader2, ReceiptText, Search, ShieldQuestion, X } from "lucide-react";
+import { Check, ChevronDown, Download, Link2, Loader2, ReceiptText, Search, ShieldQuestion, X } from "lucide-react";
 import { formatUnits, isAddress, type Address } from "viem";
 import { usePrivacy } from "@/components/privacy";
 import { COPY } from "@/lib/copy";
@@ -14,6 +14,9 @@ import * as act from "@/lib/veil/actions";
 import { usePayees } from "@/lib/veil/book";
 import { PAYROLL_ADDRESS, TOKENS } from "@/lib/veil/config";
 import { usePayslips } from "@/lib/veil/payslips";
+import { useSharedByMe } from "@/lib/veil/proofs";
+import { proofLink } from "@/lib/share";
+import { notify } from "@/lib/toast";
 import { usePendingApprovals } from "@/lib/veil/pending";
 import type { LivePayment, LivePolicy } from "@/lib/veil/reads";
 import { useRevealed } from "@/lib/veil/revealed";
@@ -53,6 +56,9 @@ const PAGE = 20;
 function ShareProof({ p, me, name, run, busy, slips }: { p: LivePayment; me: Address; name: string; run: Run; busy: string; slips: ReturnType<typeof usePayslips> }) {
   const [open, setOpen] = useState(false);
   const [other, setOther] = useState("");
+  const { nameOf } = usePayees(me);
+  const [mine] = useSharedByMe(me);
+  const shares = mine.filter((r) => r.id === p.id);
   const toPayee = p.recipient.toLowerCase() !== me.toLowerCase() && !slips.has(p.id);
   if (!open) {
     return <button className={button("ghost", "px-3 py-2")} onClick={() => setOpen(true)}><ShieldQuestion className="size-3.5" />{COPY.shareProof}</button>;
@@ -73,6 +79,12 @@ function ShareProof({ p, me, name, run, busy, slips }: { p: LivePayment; me: Add
         </button>
       )}
       {!toPayee && p.recipient.toLowerCase() !== me.toLowerCase() && <Badge tone="success">Already shared with {name}</Badge>}
+      {shares.filter((r) => r.auditor.toLowerCase() !== p.recipient.toLowerCase()).map((r) => <Badge key={r.auditor} tone="success">Already shared with {nameOf(r.auditor)}</Badge>)}
+      {(shares.length > 0 || !toPayee) && (
+        <button type="button" className={button("secondary", "w-full justify-start px-3")} onClick={async () => { try { await navigator.clipboard.writeText(proofLink(p.id)); notify({ tone: "success", title: "Proof link copied", body: "Only wallets you shared this payment with can open it." }); } catch { notify({ tone: "error", title: "Couldn’t copy" }); } }}>
+          <Link2 className="size-3.5" />Copy proof link
+        </button>
+      )}
       <form className="flex w-full gap-2" onSubmit={async (e) => { e.preventDefault(); if (await run(`audit-${p.id}`, () => act.grantPaymentAudit(me, p.id, other), "Proof shared")) { setOther(""); setOpen(false); } }}>
         <input className="field font-mono text-xs" placeholder="Someone else: wallet address 0x…" value={other} onChange={(e) => setOther(e.target.value)} aria-label="Wallet address to share with" />
         <button className={button("primary", "px-3")} disabled={!isAddress(other) || !!busy}>Share</button>
