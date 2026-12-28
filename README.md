@@ -266,7 +266,8 @@ Veil is a web app you can add to your Home Screen. On Android and Chrome the pro
 
 | Contract | Address |
 | --- | --- |
-| `VeilPayroll` | [`0xfF2AF9cece22cb658d1B626c9024588DF2E301C8`](https://testnet.bscscan.com/address/0xfF2AF9cece22cb658d1B626c9024588DF2E301C8) |
+| `VeilPayroll` v2 (schedules, batch share, fee hook) | [`0x94B9548861De13e4781101Eb89Ec08015478b0b4`](https://testnet.bscscan.com/address/0x94B9548861De13e4781101Eb89Ec08015478b0b4) |
+| `VeilPayroll` v1 (previous) | [`0xfF2AF9cece22cb658d1B626c9024588DF2E301C8`](https://testnet.bscscan.com/address/0xfF2AF9cece22cb658d1B626c9024588DF2E301C8) |
 | Confidential USDC (Mock) `cUSDCMock` | [`0xbD875FBC6048461f703691793049Da082CeF9e78`](https://testnet.bscscan.com/address/0xbD875FBC6048461f703691793049Da082CeF9e78) |
 | USDC (Mock) `USDCMock` | [`0xF468c93b4F9c5Fc72698d0674B7C5c61ceD124DC`](https://testnet.bscscan.com/address/0xF468c93b4F9c5Fc72698d0674B7C5c61ceD124DC) |
 

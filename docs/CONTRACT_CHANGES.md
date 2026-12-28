@@ -6,6 +6,10 @@ noted so the cost of waiting is clear.
 
 Last updated 28 Dec 2026 (added: auto-pay wallet can share proofs).
 
+## Status (28 Dec 2026)
+
+Built as `VeilPayroll` v2 and deployed to BNB Testnet at `0x94B9548861De13e4781101Eb89Ec08015478b0b4` (admin `0x5894…3c89`, fee 0%, fee delay 0). Source: `contracts/src/VeilPayroll.sol`, design: `contracts/VeilPayroll-design.md`. The app still points at v1 until `NEXT_PUBLIC_VEIL_PAYROLL_ADDRESS` is changed and the new features are wired in.
+
 ## Read this first
 
 - **A change is a new deployment.** `VeilPayroll` is not upgradeable. A new version means a new address, new policies,

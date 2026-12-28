@@ -3,10 +3,16 @@ pragma solidity ^0.8.24;
 
 import {FHE, ebool, euint64, externalEuint64} from "@fhevm/solidity/lib/FHE.sol";
 import {ZamaBscConfig} from "@fhevm/solidity/config/ZamaConfig.sol";
+import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
+import {Ownable2Step} from "@openzeppelin/contracts/access/Ownable2Step.sol";
+import {EIP712} from "@openzeppelin/contracts/utils/cryptography/EIP712.sol";
+import {SignatureChecker} from "@openzeppelin/contracts/utils/cryptography/SignatureChecker.sol";
+import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 
 /// @dev The slice of an ERC-7984 confidential token that Veil uses.
 interface IConfidentialToken {
     function confidentialTransferFrom(address from, address to, euint64 amount) external returns (euint64);
+    function confidentialTransfer(address to, euint64 amount) external returns (euint64);
     function isOperator(address holder, address spender) external view returns (bool);
 }
 
@@ -25,6 +31,8 @@ interface IConfidentialToken {
  *
  * What is public: owner, agent and recipient addresses, policy labels and categories, which
  * policy a payment used, timestamps, and the fact that a payment was submitted.
+ * Schedule names, recipients, cadence, due times, cursors and run counts are also public;
+ * schedule amounts remain encrypted, readable only by the owner and this contract.
  *
  * Who can decrypt (see {grantPaymentAudit} and {grantPolicyAudit} for selective disclosure):
  *  - The owner: limits, spend and the outcome of every payment.
@@ -32,15 +40,24 @@ interface IConfidentialToken {
  *  - The agent: nothing. It can submit payments but cannot read limits or outcomes.
  *  - An auditor: only the handles the owner explicitly grants. ACL grants cannot be revoked.
  *
+ * Share expiry is advisory: expiresAt is recorded publicly onchain and enforced by the app.
+ * Zama permissions cannot be revoked; previously granted handles and decrypted values remain
+ * available to the auditor even after expiry. Grants cover current handles, not future updates.
+ * Deleting a schedule clears its storage, not transaction history or prior FHE permissions.
+ *
  * Known limit: an agent that colludes with an allowed recipient can submit chosen amounts and
  * let the recipient watch their token balance, which reveals whether each amount was paid and
  * so leaks bounds on the limits over many probes. Ciphertext access control cannot hide a
  * payout from the person who receives it. Keep recipient lists tight and agents trusted.
+ * A nonzero public fee rate also lets the fee recipient infer bounds from its own fee receipts.
  *
- * Funds never sit in this contract. The owner authorises it as an operator on the confidential
- * token, and each payment is a confidential transfer straight from the owner to the recipient.
+ * Funds never rest in this contract. The owner authorises it as an operator on the confidential
+ * token. Without fees, payments move directly to the recipient. With fees, principal plus fee
+ * are pulled atomically and forwarded within the same call, always from the owner, never the agent.
+ * The Ownable2Step owner is the admin: fee settings and new-schedule creation pause only;
+ * it has no special rights over any user's policies, schedules, funds or encrypted handles.
  */
-contract VeilPayroll is ZamaBscConfig {
+contract VeilPayroll is ZamaBscConfig, Ownable2Step, EIP712, ReentrancyGuard {
     // ------------------------------------------------------------------ types
 
     struct Policy {
@@ -68,6 +85,47 @@ contract VeilPayroll is ZamaBscConfig {
         euint64 pending; // amount held for the owner's approval
     }
 
+    struct ScheduleLine {
+        address recipient;
+        euint64 amount;
+    }
+
+    struct Schedule {
+        bool exists;
+        bool active;
+        bool catchUp;
+        uint8 cadence; // 0 once, 1 daily, 2 weekly, 3 biweekly, 4 monthly (UTC)
+        uint8 anchorDay; // monthly: 1..28
+        uint16 cursor;
+        uint32 runsDone;
+        uint64 nextDue;
+        uint64 endAt; // inclusive last occurrence due time; 0 means no end
+        uint256 policyId;
+        string name;
+        ScheduleLine[] lines;
+    }
+
+    /// @dev Schedule metadata, without copying encrypted lines into the metadata response.
+    struct ScheduleMeta {
+        bool exists;
+        bool active;
+        bool catchUp;
+        uint8 cadence;
+        uint8 anchorDay;
+        uint16 cursor;
+        uint32 runsDone;
+        uint64 nextDue;
+        uint64 endAt;
+        uint256 policyId;
+        string name;
+    }
+
+    struct FeeProposal {
+        uint16 bps;
+        address to;
+        uint64 effectiveAt;
+    }
+
     // ---------------------------------------------------------------- storage
 
     IConfidentialToken public immutable token;
@@ -85,6 +143,27 @@ contract VeilPayroll is ZamaBscConfig {
 
     uint256 public constant MAX_RECIPIENTS = 50;
     uint256 public constant MAX_LABEL_LENGTH = 64;
+    uint256 public constant MAX_BATCH_PAYMENTS = 10;
+    uint256 public constant MAX_SCHEDULE_LINES = 25;
+    uint256 public constant MAX_AUDIT_PAYMENTS = 50;
+    uint16 public constant MAX_FEE_BPS = 100;
+    uint64 public immutable FEE_DELAY;
+
+    uint16 public feeBps;
+    address public feeRecipient;
+    FeeProposal public pendingFee;
+    bool private _feeProposed;
+    bool public schedulesPaused;
+    mapping(address owner => uint256) public scheduleCount;
+    mapping(address owner => mapping(uint256 id => Schedule)) private _schedules;
+    mapping(address owner => uint256) public shareNonce;
+    mapping(uint256 id => mapping(address auditor => uint64)) public proofExpiry;
+
+    /// @notice EIP-712 array values use keccak256(abi.encodePacked(ids)), in their signed order.
+    /// Domain: name "VeilPayroll", version "2", current chain id, this contract's address.
+    bytes32 public constant GRANT_PAYMENT_AUDITS_TYPEHASH = keccak256(
+        "GrantPaymentAudits(address owner,uint256[] ids,address auditor,uint64 expiresAt,uint256 nonce,uint256 deadline)"
+    );
 
     // ----------------------------------------------------------------- events
 
@@ -102,7 +181,19 @@ contract VeilPayroll is ZamaBscConfig {
         address submitter
     );
     event PaymentResolved(uint256 indexed paymentId, address indexed owner, bool approved);
+    /// @dev Same signature as v1, so existing proof discovery keeps working unchanged.
     event AuditGranted(address indexed owner, address indexed auditor, uint256 indexed id, bool isPayment);
+    /// @dev Emitted with AuditGranted for payments. 0 means the share has no expiry. Enforced by the app, not the ACL.
+    event AuditExpiry(address indexed owner, address indexed auditor, uint256 indexed id, uint64 expiresAt);
+    event ScheduleCreated(address indexed owner, uint256 indexed id, uint256 indexed policyId, uint8 cadence, uint64 nextDue);
+    event ScheduleActiveSet(address indexed owner, uint256 indexed id, bool active);
+    event ScheduleDeleted(address indexed owner, uint256 indexed id);
+    event ScheduleChunk(address indexed owner, uint256 indexed id, uint16 fromLine, uint16 toLine);
+    event ScheduleRun(address indexed owner, uint256 indexed id, uint64 dueAt, uint32 runsDone);
+    event LineSkipped(address indexed owner, uint256 indexed id, uint16 lineIndex);
+    event FeeProposed(uint16 bps, address to, uint64 effectiveAt);
+    event FeeApplied(uint16 bps, address to);
+    event ScheduleCreationPaused(bool paused);
 
     // ----------------------------------------------------------------- errors
 
@@ -115,12 +206,22 @@ contract VeilPayroll is ZamaBscConfig {
     error NotOperator();
     error AlreadyResolved();
     error InvalidArgument();
+    error UnknownSchedule();
+    error ScheduleInactive();
+    error ScheduleNotDue();
+    error ScheduleCreationIsPaused();
+    error NothingToDo();
+    error ShareDeadlineExpired();
+    error InvalidShareSignature();
+    error NoPendingFee();
+    error FeeNotReady();
 
     // ------------------------------------------------------------ constructor
 
-    constructor(address confidentialToken) {
-        if (confidentialToken == address(0)) revert InvalidArgument();
+    constructor(address confidentialToken, address admin, uint64 feeDelay) Ownable(admin) EIP712("VeilPayroll", "2") {
+        if (confidentialToken.code.length == 0 || admin == address(0) || feeDelay > 7 days) revert InvalidArgument();
         token = IConfidentialToken(confidentialToken);
+        FEE_DELAY = feeDelay;
     }
 
     // ------------------------------------------------- owner: policy management
@@ -198,7 +299,7 @@ contract VeilPayroll is ZamaBscConfig {
         emit AgentSet(msg.sender, agent, allowed);
     }
 
-    /// @notice Emergency stop for every policy you own.
+    /// @notice Stop your payments, schedule runs and approvals. Declines remain available.
     function setPaused(bool value) external {
         paused[msg.sender] = value;
         emit PausedSet(msg.sender, value);
@@ -215,28 +316,43 @@ contract VeilPayroll is ZamaBscConfig {
         address recipient,
         externalEuint64 encryptedAmount,
         bytes calldata inputProof
-    ) external returns (uint256 paymentId) {
-        if (msg.sender != owner && !isAgent[owner][msg.sender]) revert NotAuthorized();
-        if (paused[owner]) revert OwnerPaused();
-        Policy storage p = _policy(owner, policyId);
-        if (!p.active) revert PolicyInactive();
+    ) external nonReentrant returns (uint256 paymentId) {
+        _checkPayer(owner, policyId);
         if (!isRecipientAllowed[owner][policyId][recipient]) revert RecipientNotAllowed(recipient);
-        if (!token.isOperator(owner, address(this))) revert NotOperator();
 
-        (euint64 immediate, euint64 held) = _split(p, FHE.fromExternal(encryptedAmount, inputProof));
-        euint64 sent = _settle(owner, p, recipient, immediate);
-        paymentId = _record(owner, policyId, recipient, sent, held);
+        paymentId = _pay(owner, policyId, recipient, FHE.fromExternal(encryptedAmount, inputProof));
     }
 
-    /// @notice Release the amount held for approval. Limits are checked again at this moment.
-    /// If the held amount is zero (the payment was not held), this changes nothing.
-    function approvePayment(uint256 paymentId) external {
+    /// @notice Pay 1..10 recipients using one encrypted-input proof. Returns ids in input order.
+    function payMany(
+        address owner,
+        uint256 policyId,
+        address[] calldata recipients,
+        externalEuint64[] calldata amounts,
+        bytes calldata inputProof
+    ) external nonReentrant returns (uint256[] memory paymentIds) {
+        _checkPayer(owner, policyId);
+        uint256 length = recipients.length;
+        if (length == 0 || length > MAX_BATCH_PAYMENTS || amounts.length != length) revert InvalidArgument();
+        // Reject invalid public inputs before making any transfers.
+        for (uint256 i = 0; i < length; i++) {
+            if (!isRecipientAllowed[owner][policyId][recipients[i]]) revert RecipientNotAllowed(recipients[i]);
+        }
+        paymentIds = new uint256[](length);
+        for (uint256 i = 0; i < length; i++) {
+            paymentIds[i] = _pay(owner, policyId, recipients[i], FHE.fromExternal(amounts[i], inputProof));
+        }
+    }
+
+    /// @notice Release the held amount, rechecking limits, owner pause and the recipient allowlist.
+    /// Requires an active policy and token operator approval, even when the held amount is zero.
+    function approvePayment(uint256 paymentId) external nonReentrant {
         Payment storage pm = _payment(paymentId);
         if (pm.owner != msg.sender) revert NotAuthorized();
         if (pm.resolved) revert AlreadyResolved();
-        if (!token.isOperator(msg.sender, address(this))) revert NotOperator();
-        Policy storage p = _policy(msg.sender, pm.policyId);
-        if (!p.active) revert PolicyInactive();
+        _checkPayer(msg.sender, pm.policyId);
+        if (!isRecipientAllowed[msg.sender][pm.policyId][pm.recipient]) revert RecipientNotAllowed(pm.recipient);
+        Policy storage p = _policies[msg.sender][pm.policyId];
 
         pm.resolved = true;
         euint64 sentNow = _settle(msg.sender, p, pm.recipient, pm.pending);
@@ -257,17 +373,134 @@ contract VeilPayroll is ZamaBscConfig {
         emit PaymentResolved(paymentId, msg.sender, false);
     }
 
+    // --------------------------------------------------------------- schedules
+
+    /// @notice Save 1..25 encrypted lines. Monthly firstDue must fall on anchorDay in UTC.
+    /// endAt bounds occurrence due times, not the time an overdue occurrence is executed.
+    /// Memory parameters retain the specified ABI while reducing stack pressure for this API.
+    function createSchedule(
+        uint256 policyId,
+        string memory name,
+        uint8 cadence,
+        uint8 anchorDay,
+        uint64 firstDue,
+        uint64 endAt,
+        bool catchUp,
+        address[] memory recipients,
+        externalEuint64[] memory amounts,
+        bytes memory inputProof
+    ) public returns (uint256 id) {
+        if (schedulesPaused) revert ScheduleCreationIsPaused();
+        _policy(msg.sender, policyId);
+        if (bytes(name).length == 0 || bytes(name).length > MAX_LABEL_LENGTH) revert InvalidArgument();
+        if (cadence > 4 || uint256(firstDue) + 5 minutes < block.timestamp) revert InvalidArgument();
+        if (endAt != 0 && endAt < firstDue) revert InvalidArgument();
+        if (cadence == 4) _checkMonthlyAnchor(firstDue, anchorDay);
+
+        id = ++scheduleCount[msg.sender];
+        Schedule storage s = _schedules[msg.sender][id];
+        s.exists = true;
+        s.active = true;
+        s.catchUp = catchUp;
+        s.cadence = cadence;
+        s.anchorDay = anchorDay;
+        s.nextDue = firstDue;
+        s.endAt = endAt;
+        s.policyId = policyId;
+        s.name = name;
+        _storeScheduleLines(s, recipients, amounts, inputProof);
+        emit ScheduleCreated(msg.sender, id, policyId, cadence, firstDue);
+    }
+
+    /// @notice Pause/resume your schedule. A completed once-only or ended plan cannot restart.
+    function setScheduleActive(uint256 id, bool active) external {
+        Schedule storage s = _schedule(msg.sender, id);
+        if (active && _scheduleExhausted(s)) revert NothingToDo();
+        s.active = active;
+        emit ScheduleActiveSet(msg.sender, id, active);
+    }
+
+    /// @notice Permanently erase your schedule, including unprocessed lines of an open run.
+    /// Already-created payments and historical ciphertext permissions are not erased.
+    function deleteSchedule(uint256 id) external {
+        _schedule(msg.sender, id);
+        delete _schedules[msg.sender][id];
+        emit ScheduleDeleted(msg.sender, id);
+    }
+
+    /// @notice Execute at most 10 lines of exactly one due occurrence; toLine is exclusive.
+    /// Cursor, run count and nextDue are committed before any external token calls.
+    function executeSchedule(address owner, uint256 id, uint256 maxLines) external nonReentrant {
+        if (msg.sender != owner && !isAgent[owner][msg.sender]) revert NotAuthorized();
+        Schedule storage s = _schedule(owner, id);
+        if (!s.active) revert ScheduleInactive();
+        if (_scheduleExhausted(s)) revert NothingToDo();
+        if (block.timestamp < s.nextDue) revert ScheduleNotDue();
+        if (maxLines == 0 || maxLines > MAX_BATCH_PAYMENTS) revert InvalidArgument();
+        _checkPayer(owner, s.policyId);
+
+        uint16 start = s.cursor;
+        uint16 stop = uint16(_min(uint256(start) + maxLines, s.lines.length));
+        if (stop <= start) revert NothingToDo();
+        uint64 due = s.nextDue;
+        bool finished = stop == s.lines.length;
+        s.cursor = stop;
+        if (finished) {
+            s.cursor = 0;
+            s.runsDone++;
+            if (s.cadence == 0) {
+                s.active = false;
+            } else {
+                s.nextDue = _advanceDue(s, due);
+                if (s.endAt != 0 && s.nextDue > s.endAt) s.active = false;
+            }
+        }
+
+        for (uint16 i = start; i < stop; i++) {
+            ScheduleLine storage line = s.lines[i];
+            if (isRecipientAllowed[owner][s.policyId][line.recipient]) {
+                _pay(owner, s.policyId, line.recipient, line.amount);
+            } else {
+                emit LineSkipped(owner, id, i);
+            }
+        }
+        emit ScheduleChunk(owner, id, start, stop);
+        if (finished) emit ScheduleRun(owner, id, due, s.runsDone);
+    }
+
     // ----------------------------------------------------- selective disclosure
 
     /// @notice Let `auditor` decrypt how much a payment sent and how much it held.
     /// Access is permanent for these values and cannot be revoked.
     function grantPaymentAudit(uint256 paymentId, address auditor) external {
-        Payment storage pm = _payment(paymentId);
-        if (pm.owner != msg.sender) revert NotAuthorized();
-        if (auditor == address(0)) revert InvalidArgument();
-        FHE.allow(pm.sent, auditor);
-        FHE.allow(pm.pending, auditor);
-        emit AuditGranted(msg.sender, auditor, paymentId, true);
+        _grantPaymentAudit(msg.sender, paymentId, auditor, 0);
+    }
+
+    /// @notice Share current payment handles; expiry is advisory and enforced by the app only.
+    function grantPaymentAudits(uint256[] calldata ids, address auditor, uint64 expiresAt) external {
+        _grantPaymentAudits(msg.sender, ids, auditor, expiresAt);
+    }
+
+    /// @notice Submit an owner-signed EIP-712 grant (EOA or ERC-1271). Nonce is shareNonce[owner].
+    /// The typed ids array is hashed as keccak256(abi.encodePacked(ids)); deadline is inclusive.
+    function grantPaymentAuditsBySig(
+        address owner,
+        uint256[] calldata ids,
+        address auditor,
+        uint64 expiresAt,
+        uint256 deadline,
+        bytes calldata sig
+    ) external {
+        if (block.timestamp > deadline) revert ShareDeadlineExpired();
+        if (owner == address(0) || auditor == address(0) || ids.length == 0 || ids.length > MAX_AUDIT_PAYMENTS) {
+            revert InvalidArgument();
+        }
+        uint256 nonce = shareNonce[owner]++;
+        bytes32 structHash = keccak256(
+            abi.encode(GRANT_PAYMENT_AUDITS_TYPEHASH, owner, keccak256(abi.encodePacked(ids)), auditor, expiresAt, nonce, deadline)
+        );
+        if (!SignatureChecker.isValidSignatureNow(owner, _hashTypedDataV4(structHash), sig)) revert InvalidShareSignature();
+        _grantPaymentAudits(owner, ids, auditor, expiresAt);
     }
 
     /// @notice Let `auditor` decrypt a policy's current limits and spend.
@@ -281,6 +514,39 @@ contract VeilPayroll is ZamaBscConfig {
         FHE.allow(p.spentDay, auditor);
         FHE.allow(p.spentWeek, auditor);
         emit AuditGranted(msg.sender, auditor, policyId, false);
+    }
+
+    // ------------------------------------------------------------------ admin
+
+    /// @notice Admin rotation requires the two-step ownership transfer; renunciation is disabled.
+    function renounceOwnership() public pure override {
+        revert NotAuthorized();
+    }
+
+    /// @notice Propose a replacement fee; another proposal restarts the full immutable delay.
+    function proposeFee(uint16 bps, address to) external onlyOwner {
+        if (bps > MAX_FEE_BPS || (bps != 0 && (to == address(0) || to == address(this)))) revert InvalidArgument();
+        uint64 effectiveAt = _timestamp64(block.timestamp + FEE_DELAY);
+        pendingFee = FeeProposal(bps, to, effectiveAt);
+        _feeProposed = true;
+        emit FeeProposed(bps, to, effectiveAt);
+    }
+
+    function applyFee() external onlyOwner {
+        if (!_feeProposed) revert NoPendingFee();
+        FeeProposal memory proposal = pendingFee;
+        if (block.timestamp < proposal.effectiveAt) revert FeeNotReady();
+        feeBps = proposal.bps;
+        feeRecipient = proposal.to;
+        delete pendingFee;
+        _feeProposed = false;
+        emit FeeApplied(proposal.bps, proposal.to);
+    }
+
+    /// @notice Only creation is blocked; existing schedules, policies and payments are unaffected.
+    function setScheduleCreationPaused(bool value) external onlyOwner {
+        schedulesPaused = value;
+        emit ScheduleCreationPaused(value);
     }
 
     // ------------------------------------------------------------------ views
@@ -344,7 +610,57 @@ contract VeilPayroll is ZamaBscConfig {
         return (_day(), _week());
     }
 
+    function getSchedule(address owner, uint256 id) external view returns (ScheduleMeta memory meta) {
+        Schedule storage s = _schedule(owner, id);
+        meta.exists = s.exists;
+        meta.active = s.active;
+        meta.catchUp = s.catchUp;
+        meta.cadence = s.cadence;
+        meta.anchorDay = s.anchorDay;
+        meta.cursor = s.cursor;
+        meta.runsDone = s.runsDone;
+        meta.nextDue = s.nextDue;
+        meta.endAt = s.endAt;
+        meta.policyId = s.policyId;
+        meta.name = s.name;
+    }
+
+    function getScheduleLines(
+        address owner,
+        uint256 id
+    ) external view returns (address[] memory recipients, euint64[] memory amounts) {
+        Schedule storage s = _schedule(owner, id);
+        recipients = new address[](s.lines.length);
+        amounts = new euint64[](s.lines.length);
+        for (uint256 i = 0; i < s.lines.length; i++) {
+            recipients[i] = s.lines[i].recipient;
+            amounts[i] = s.lines[i].amount;
+        }
+    }
+
+    /// @notice Time/active eligibility only; owner pause, policy state and operator approval
+    /// are checked by executeSchedule. Deleted/unknown ids revert like the other schedule views.
+    function isScheduleDue(address owner, uint256 id) external view returns (bool) {
+        Schedule storage s = _schedule(owner, id);
+        return s.active && !_scheduleExhausted(s) && block.timestamp >= s.nextDue;
+    }
+
     // --------------------------------------------------------------- internals
+
+    /// @dev The same split/settle/record path is used by pay, payMany and every schedule line.
+    function _pay(address owner, uint256 policyId, address recipient, euint64 amount) private returns (uint256 paymentId) {
+        Policy storage p = _policies[owner][policyId];
+        (euint64 immediate, euint64 held) = _split(p, amount);
+        euint64 sent = _settle(owner, p, recipient, immediate);
+        paymentId = _record(owner, policyId, recipient, sent, held);
+    }
+
+    function _checkPayer(address owner, uint256 policyId) private view {
+        if (msg.sender != owner && !isAgent[owner][msg.sender]) revert NotAuthorized();
+        if (paused[owner]) revert OwnerPaused();
+        if (!_policy(owner, policyId).active) revert PolicyInactive();
+        if (!token.isOperator(owner, address(this))) revert NotOperator();
+    }
 
     /// @dev Above the threshold the amount is held for the owner instead of being paid.
     function _split(Policy storage p, euint64 amount) private returns (euint64 immediate, euint64 held) {
@@ -374,33 +690,74 @@ contract VeilPayroll is ZamaBscConfig {
         emit PaymentSubmitted(paymentId, owner, policyId, recipient, msg.sender);
     }
 
-    /// @dev Pays at most `amount`, and only if it fits in what is left of both windows.
-    /// All-or-nothing: a payment that does not fit settles zero. Returns what the token moved.
+    /// @dev Pays at most `amount`, and only if principal PLUS fee fit both encrypted windows.
+    /// All-or-nothing principal: a payment that does not fit settles zero without reverting.
+    /// Spend counts actual principal and actual fee moved; payment.sent excludes the fee.
     function _settle(
         address owner,
         Policy storage p,
         address recipient,
         euint64 amount
     ) private returns (euint64 sent) {
-        _rollWindows(p, owner);
+        _rollWindows(p);
         euint64 zero = FHE.asEuint64(0);
 
-        // Remaining allowance, clamped at zero in case the owner lowered a limit below the spend.
-        euint64 dayLeft = FHE.select(FHE.ge(p.dailyLimit, p.spentDay), FHE.sub(p.dailyLimit, p.spentDay), zero);
-        euint64 weekLeft = FHE.select(FHE.ge(p.weeklyLimit, p.spentWeek), FHE.sub(p.weeklyLimit, p.spentWeek), zero);
-        ebool fits = FHE.le(amount, FHE.min(dayLeft, weekLeft));
+        euint64 left = _remaining(p, zero);
+        ebool fits = FHE.le(amount, left);
+        uint16 bps = feeBps;
+        if (bps != 0) fits = _fitsWithFee(amount, left, fits, bps);
         euint64 toSend = FHE.select(fits, amount, zero);
 
-        FHE.allowTransient(toSend, address(token));
-        sent = token.confidentialTransferFrom(owner, recipient, toSend);
-
+        euint64 spent;
+        if (bps == 0) {
+            FHE.allowTransient(toSend, address(token));
+            sent = token.confidentialTransferFrom(owner, recipient, toSend);
+            spent = sent;
+        } else {
+            (sent, spent) = _settleWithFee(owner, recipient, toSend, bps);
+        }
         // Count what the token really moved. It moves zero if the owner's balance is too low.
-        p.spentDay = FHE.add(p.spentDay, sent);
-        p.spentWeek = FHE.add(p.spentWeek, sent);
+        p.spentDay = FHE.add(p.spentDay, spent);
+        p.spentWeek = FHE.add(p.spentWeek, spent);
         _shareWithOwner(p, owner);
     }
 
-    function _rollWindows(Policy storage p, address owner) private {
+    function _remaining(Policy storage p, euint64 zero) private returns (euint64) {
+        // Clamp at zero when the owner has lowered a limit below existing spend.
+        euint64 dayLeft = FHE.select(FHE.ge(p.dailyLimit, p.spentDay), FHE.sub(p.dailyLimit, p.spentDay), zero);
+        euint64 weekLeft = FHE.select(FHE.ge(p.weeklyLimit, p.spentWeek), FHE.sub(p.weeklyLimit, p.spentWeek), zero);
+        return FHE.min(dayLeft, weekLeft);
+    }
+
+    /// @dev The token moves either the full principal plus fee or zero. Forward both in this call.
+    function _settleWithFee(
+        address owner,
+        address recipient,
+        euint64 toSend,
+        uint16 bps
+    ) private returns (euint64 sent, euint64 spent) {
+        euint64 fee = FHE.mul(FHE.div(toSend, uint64(10_000)), uint64(bps));
+        euint64 total = FHE.add(toSend, fee);
+        FHE.allowTransient(total, address(token));
+        spent = token.confidentialTransferFrom(owner, address(this), total);
+        ebool ok = FHE.ge(spent, total);
+        euint64 payAmount = FHE.select(ok, toSend, FHE.asEuint64(0));
+        euint64 feeAmt = FHE.select(ok, fee, FHE.asEuint64(0));
+        FHE.allowTransient(payAmount, address(token));
+        FHE.allowTransient(feeAmt, address(token));
+        sent = token.confidentialTransfer(recipient, payAmount);
+        token.confidentialTransfer(feeRecipient, feeAmt);
+    }
+
+    /// @dev Subtract the clamped principal instead of adding fee to principal: uint64-safe
+    /// even at max uint64. Fee arithmetic divides first and cannot overflow with bps <= 100.
+    function _fitsWithFee(euint64 amount, euint64 left, ebool fits, uint16 bps) private returns (ebool) {
+        euint64 fee = FHE.mul(FHE.div(amount, uint64(10_000)), uint64(bps));
+        euint64 room = FHE.sub(left, FHE.min(amount, left));
+        return FHE.and(fits, FHE.le(fee, room));
+    }
+
+    function _rollWindows(Policy storage p) private {
         uint64 day = _day();
         uint64 week = _week();
         if (p.dayIndex != day) {
@@ -411,7 +768,7 @@ contract VeilPayroll is ZamaBscConfig {
             p.weekIndex = week;
             p.spentWeek = FHE.asEuint64(0);
         }
-        _shareWithOwner(p, owner);
+        // _settle shares the final handles after updating spend.
     }
 
     function _shareWithOwner(Policy storage p, address owner) private {
@@ -432,8 +789,124 @@ contract VeilPayroll is ZamaBscConfig {
         FHE.allow(value, owner);
     }
 
+    function _grantPaymentAudits(address owner, uint256[] calldata ids, address auditor, uint64 expiresAt) private {
+        if (ids.length == 0 || ids.length > MAX_AUDIT_PAYMENTS || auditor == address(0)) revert InvalidArgument();
+        for (uint256 i = 0; i < ids.length; i++) {
+            _grantPaymentAudit(owner, ids[i], auditor, expiresAt);
+        }
+    }
+
+    function _grantPaymentAudit(address owner, uint256 id, address auditor, uint64 expiresAt) private {
+        Payment storage pm = _payment(id);
+        if (pm.owner != owner) revert NotAuthorized();
+        if (auditor == address(0)) revert InvalidArgument();
+        proofExpiry[id][auditor] = expiresAt;
+        FHE.allow(pm.sent, auditor);
+        FHE.allow(pm.pending, auditor);
+        emit AuditGranted(owner, auditor, id, true);
+        emit AuditExpiry(owner, auditor, id, expiresAt);
+    }
+
+    function _storeScheduleLines(
+        Schedule storage s,
+        address[] memory recipients,
+        externalEuint64[] memory amounts,
+        bytes memory inputProof
+    ) private {
+        if (recipients.length == 0 || recipients.length > MAX_SCHEDULE_LINES || recipients.length != amounts.length) {
+            revert InvalidArgument();
+        }
+        for (uint256 i = 0; i < recipients.length; i++) {
+            if (!isRecipientAllowed[msg.sender][s.policyId][recipients[i]]) revert RecipientNotAllowed(recipients[i]);
+            euint64 amount = FHE.fromExternal(amounts[i], inputProof);
+            _share(amount, msg.sender);
+            s.lines.push(ScheduleLine(recipients[i], amount));
+        }
+    }
+
+    function _schedule(address owner, uint256 id) private view returns (Schedule storage s) {
+        s = _schedules[owner][id];
+        if (!s.exists) revert UnknownSchedule();
+    }
+
+    function _scheduleExhausted(Schedule storage s) private view returns (bool) {
+        return (s.cadence == 0 && s.runsDone != 0) || (s.endAt != 0 && s.nextDue > s.endAt);
+    }
+
+    /// @dev Advance one occurrence with catchUp; otherwise advance directly beyond now.
+    /// Constant-time skipping avoids a stale due time even after more than 64 missed periods.
+    function _advanceDue(Schedule storage s, uint64 due) private view returns (uint64) {
+        if (s.cadence == 4) {
+            uint256 next = _nextMonth(due, s.anchorDay);
+            if (!s.catchUp && next <= block.timestamp) {
+                (uint256 year, uint256 month,) = _dateFromDays(block.timestamp / 1 days);
+                next = _daysFromDate(year, month, s.anchorDay) * 1 days + uint256(due) % 1 days;
+                if (next <= block.timestamp) next = _nextMonth(_timestamp64(next), s.anchorDay);
+            }
+            return _timestamp64(next);
+        }
+        uint256 interval = s.cadence == 1 ? 1 days : (s.cadence == 2 ? 7 days : 14 days);
+        uint256 nextDue = uint256(due) + interval;
+        if (!s.catchUp && nextDue <= block.timestamp) {
+            nextDue += ((block.timestamp - nextDue) / interval + 1) * interval;
+        }
+        return _timestamp64(nextDue);
+    }
+
+    function _checkMonthlyAnchor(uint64 firstDue, uint8 anchorDay) private pure {
+        if (anchorDay == 0 || anchorDay > 28) revert InvalidArgument();
+        (,, uint256 day) = _dateFromDays(uint256(firstDue) / 1 days);
+        if (day != anchorDay) revert InvalidArgument();
+    }
+
+    function _nextMonth(uint64 due, uint8 anchorDay) private pure returns (uint256) {
+        (uint256 year, uint256 month,) = _dateFromDays(uint256(due) / 1 days);
+        if (month == 12) {
+            year++;
+            month = 1;
+        } else {
+            month++;
+        }
+        return _daysFromDate(year, month, anchorDay) * 1 days + uint256(due) % 1 days;
+    }
+
+    /// @dev Proleptic Gregorian civil-date arithmetic, using March-based 400-year eras.
+    /// Input is nonnegative Unix days (1970 onward); leap days follow the 4/100/400-year rule.
+    function _dateFromDays(uint256 daysSinceEpoch) private pure returns (uint256 year, uint256 month, uint256 day) {
+        uint256 z = daysSinceEpoch + 719468;
+        uint256 era = z / 146097;
+        uint256 doe = z % 146097;
+        uint256 yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+        year = yoe + era * 400;
+        uint256 doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+        uint256 mp = (5 * doy + 2) / 153;
+        day = doy - (153 * mp + 2) / 5 + 1;
+        month = mp < 10 ? mp + 3 : mp - 9;
+        if (month <= 2) year++;
+    }
+
+    function _daysFromDate(uint256 year, uint256 month, uint256 day) private pure returns (uint256) {
+        if (month <= 2) year--;
+        uint256 era = year / 400;
+        uint256 yoe = year % 400;
+        uint256 mp = month > 2 ? month - 3 : month + 9;
+        uint256 doy = (153 * mp + 2) / 5 + day - 1;
+        uint256 doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+        return era * 146097 + doe - 719468;
+    }
+
+    function _timestamp64(uint256 timestamp) private pure returns (uint64) {
+        if (timestamp > type(uint64).max) revert InvalidArgument();
+        return uint64(timestamp);
+    }
+
+    /// @dev Plaintext helper only; no FHE operation is involved.
+    function _min(uint256 a, uint256 b) private pure returns (uint256) {
+        return a < b ? a : b;
+    }
+
     function _setRecipient(address owner, uint256 policyId, address recipient, bool allowed) private {
-        if (recipient == address(0)) revert InvalidArgument();
+        if (recipient == address(0) || recipient == address(this)) revert InvalidArgument();
         if (!_listed[owner][policyId][recipient]) {
             if (_recipientList[owner][policyId].length >= MAX_RECIPIENTS) revert InvalidArgument();
             _listed[owner][policyId][recipient] = true;

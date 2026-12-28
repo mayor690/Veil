@@ -11,7 +11,7 @@
 
 ## 2. Action items
 
-- [ ] You: give me the **admin wallet address** (a wallet only you control). It can only change the fee and pause new schedules. I will not use the shared deploy wallet for this.
+- [ ] You: give me the **admin wallet address** (needed before the deploy, not before the build) (a wallet only you control). It can only change the fee and pause new schedules. I will not use the shared deploy wallet for this.
 - [ ] You: confirm the assumptions in section 19.
 - [ ] Me, after you confirm: write the contract, run the review and tests, deploy, then update the app (new address, new ABI, schedules screen, batch share, expiring links).
 
@@ -34,13 +34,13 @@
 ## 4. Requirements
 
 **Functional**
-- F1. Create, pause, resume and cancel schedules. Cadence: once, daily, weekly, every two weeks, monthly (a fixed day of the month, 1 to 28).
+- F1. Create, pause, resume and delete schedules. Delete is permanent (see `deleteSchedule`); pause is the reversible option. Cadence: once, daily, weekly, every two weeks, monthly (a fixed day of the month, 1 to 28).
 - F2. A due schedule can be run by its owner or by an agent the owner approved. It pays every line using the same limit, approval-threshold and fee rules as `pay`.
 - F3. A schedule too big for one transaction runs in chunks. It cannot pay a line twice or an occurrence twice.
 - F4. Share many payments with one wallet in one transaction, signed once by the owner and submitted by anyone (including the auto-pay wallet).
 - F5. A share can carry an expiry time. The contract records it publicly. The app enforces it.
 - F6. Pay up to 10 recipients in one transaction, signed by the owner or an approved agent.
-- F7. Fee: `feeBps` (0 at launch, never above 100), a recipient, a delay before a change takes effect.
+- F7. Fee: one fee policy for every paid run. `feeBps` (0 at launch, never above 100), a recipient, a delay before a change takes effect. It applies the same way to `pay`, `payMany` and every schedule line, whether the owner or an agent submits. It is always charged to the owner, in the confidential USDC token, on top of the amount. The agent never pays it. Fees on cash out are a separate, later feature and are not part of this contract.
 
 **Security (each one is a test)**
 - S1. No path pays outside a policy's encrypted daily and weekly limits, or to a recipient not on the policy.
@@ -126,7 +126,7 @@ sequenceDiagram
 
 | Role | Holder | Permissions | Why |
 | --- | --- | --- | --- |
-| admin (`Ownable2Step` owner) | your admin wallet | `proposeFee`, `applyFee`, `setScheduleCreationPaused`, two-step transfer | fee and a safety stop, nothing else |
+| admin (`Ownable2Step` owner, rotatable at any time: the current admin proposes a new wallet, the new wallet accepts) | your admin wallet | `proposeFee`, `applyFee`, `setScheduleCreationPaused`, two-step transfer | fee and a safety stop, nothing else |
 | owner (per account) | each user | own policies, schedules, agents, shares | the funds are theirs |
 | agent (per owner) | approved by that owner | `pay`, `payMany`, `executeSchedule` for that owner | automation |
 
@@ -177,7 +177,7 @@ struct Schedule {
 | `payMany(owner, policyId, recipients[], amounts[], proof)` | owner or agent | one input proof, up to 10 payments, each through the same path as `pay` | more than 10, length mismatch, any recipient not allowed, paused, not operator |
 | `createSchedule(policyId, name, cadence, anchorDay, firstDue, endAt, catchUp, recipients[], amounts[], proof)` | owner | stores a schedule, owner and contract can read the amounts | creation paused, empty or over 25 lines, recipient not on policy, `firstDue` more than 5 minutes in the past, bad cadence or day, bad name |
 | `setScheduleActive(id, active)` | owner | pause or resume | unknown schedule |
-| `cancelSchedule(id)` | owner | marks it inactive and deleted | unknown schedule |
+| `deleteSchedule(id)` | owner only (never an agent or the admin) | permanently deletes the schedule: clears its name, every line and its encrypted amounts, and its timing, so it can never run or be revived. Works at any time, including halfway through a run (lines not yet paid are discarded; payments already made stay). The id is never reused. | unknown or already deleted schedule |
 | `executeSchedule(owner, id, maxLines)` | owner or agent | pays up to `maxLines` (1 to 10) from `cursor`, finishes the occurrence, moves `nextDue` | not due, inactive, owner paused, policy inactive, not operator, nothing left to do |
 | `grantPaymentAudit(id, auditor)` | owner | as v1, no expiry | as v1 |
 | `grantPaymentAudits(ids[], auditor, expiresAt)` | owner | shares up to 50 payments, records expiry | not owner of any listed payment, zero auditor |
@@ -220,11 +220,12 @@ executeSchedule(owner, id, maxLines):
 | Event | When |
 | --- | --- |
 | `ScheduleCreated(owner, id, policyId, cadence, nextDue)` | create |
-| `ScheduleActiveSet(owner, id, active)` / `ScheduleCancelled` | pause, resume, cancel |
+| `ScheduleActiveSet(owner, id, active)` / `ScheduleDeleted(owner, id)` | pause or resume, permanent delete |
 | `ScheduleChunk(owner, id, fromLine, toLine)` | each chunk |
 | `ScheduleRun(owner, id, dueAt, runsDone)` | occurrence finished |
 | `LineSkipped(owner, id, lineIndex)` | recipient no longer allowed |
-| `AuditGranted(owner, auditor, id, isPayment, expiresAt)` | any share (v1 had no `expiresAt`) |
+| `AuditGranted(owner, auditor, id, isPayment)` | any share. Same signature as v1, so existing proof discovery works unchanged. |
+| `AuditExpiry(owner, auditor, id, expiresAt)` | emitted with `AuditGranted` for every payment share. 0 means no expiry. |
 | `FeeProposed(bps, to, effectiveAt)` / `FeeApplied(bps, to)` | fee changes |
 | `ScheduleCreationPaused(bool)` | admin stop |
 
@@ -252,6 +253,8 @@ Share requests use EIP-712 with `owner`, `ids` hash, `auditor`, `expiresAt`, `no
 
 ## 15. Security considerations
 
+**What "permanent delete" means.** The contract forgets the schedule: its name, lines, encrypted amounts and timing are erased and it can never run again. The chain still keeps the history: the creation transaction, the public payee addresses and name it emitted, and every payment already made. Nothing on a public chain can be erased from that history.
+
 | Vulnerability | Applicable? | Mitigation |
 | --- | --- | --- |
 | Reentrancy | yes, calls into the token | state before calls, `nonReentrant`, token is trusted |
@@ -268,7 +271,7 @@ Share requests use EIP-712 with `owner`, `ids` hash, `auditor`, `expiresAt`, `no
 | Approval persistence | yes | operator approval is on the token and is the owner's to remove |
 | Centralization | yes | admin limited, capped, delayed, two-step. See section 16. |
 | Gas of FHE operations | yes, new | chunk size is chosen from measured gas on testnet before the app sets it |
-| Stuck schedule | yes, new | owner can cancel or pause. An unrunnable line is skipped, not fatal. |
+| Stuck schedule | yes, new | owner can pause it, or delete it permanently. An unrunnable line is skipped, not fatal. |
 
 ## 16. Trust model and threat analysis
 
@@ -300,6 +303,8 @@ Share requests use EIP-712 with `owner`, `ids` hash, `auditor`, `expiresAt`, `no
 | A recipient was removed from the policy | that line is skipped with an event |
 | Operator approval removed | the call reverts, `nextDue` and `cursor` unchanged, so it can run after approval returns |
 | Policy paused | the call reverts, nothing moves |
+| The owner deletes a schedule mid-run | the remaining lines are discarded and no further call can run it. Payments already made stay. A later `executeSchedule` reverts with `UnknownSchedule`. |
+| The agent tries to delete a schedule | reverts. Only the owner can delete. |
 | A share transaction is submitted twice | the second fails on the nonce |
 
 ## 19. Priorities, tradeoffs and assumptions
@@ -330,6 +335,7 @@ Share requests use EIP-712 with `owner`, `ids` hash, `auditor`, `expiresAt`, `no
 - New unit tests for every function and every revert in section 10, events included.
 - Property and fuzz tests: schedule never pays early, never twice; cursor and nextDue invariants for every cadence; monthly date math across leap years and month ends; fee math at the edges (0, 1 unit, max uint64); share signature replay and tamper cases.
 - Fork test on BNB Testnet before the live deploy, then a gas measurement for chunk sizes 1, 5 and 10.
+- Delete tests: only the owner can delete (agent, admin and strangers revert); a deleted schedule cannot run, resume or be read; deleting halfway through a run discards the rest; the id is not reused; deleting twice reverts.
 - Slither, and the full review pipeline. A paid third-party audit before mainnet.
 - Command: `forge test -vv` and `forge test --gas-report`.
 

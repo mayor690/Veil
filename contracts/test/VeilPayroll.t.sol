@@ -31,7 +31,7 @@ contract VeilPayrollTest is TestFhevm {
         super.setUp();
         FHE.setCoprocessor(ZamaConfig.getBscCoprocessorConfig()); // lets the test read the ACL with FHE.isAllowed
         token = new MockConfidentialToken();
-        payroll = new VeilPayroll(address(token));
+        payroll = new VeilPayroll(address(token), makeAddr("admin"), 0);
 
         token.mintTo(owner, 100_000e6);
         vm.startPrank(owner);
@@ -471,7 +471,7 @@ contract VeilPayrollTest is TestFhevm {
 
     function test_constructorRejectsZeroToken() public {
         vm.expectRevert(VeilPayroll.InvalidArgument.selector);
-        new VeilPayroll(address(0));
+        new VeilPayroll(address(0), address(this), 0);
     }
 
     function test_ownersAreIsolated() public {

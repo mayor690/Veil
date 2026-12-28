@@ -32,6 +32,14 @@ contract MockConfidentialToken is ZamaBscConfig {
 
     function confidentialTransferFrom(address from, address to, euint64 amount) external returns (euint64 transferred) {
         require(isOperator(from, msg.sender), "not operator");
+        return _transfer(from, to, amount);
+    }
+
+    function confidentialTransfer(address to, euint64 amount) external returns (euint64 transferred) {
+        return _transfer(msg.sender, to, amount);
+    }
+
+    function _transfer(address from, address to, euint64 amount) private returns (euint64 transferred) {
         require(FHE.isAllowed(amount, msg.sender), "caller not allowed on amount");
 
         ebool enough = FHE.ge(_balances[from], amount);

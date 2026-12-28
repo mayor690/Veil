@@ -11,6 +11,7 @@ import { DEFAULT_TOKEN, type VeilToken } from "./tokens";
 import { encryptUint64 as encrypt, getSdk } from "./zama";
 import { sponsorFor } from "./sponsor";
 import { recordShare, rememberShare } from "./proofs";
+import { isPayrollV2 } from "./version";
 
 export type Tx = { hash: `0x${string}` };
 
@@ -254,6 +255,55 @@ export const approvePayment = (account: Address, id: number) =>
 export const declinePayment = (account: Address, id: number) =>
   send(account, { address: payroll(), abi: payrollAbi, functionName: "declinePayment", args: [BigInt(id)] });
 
+/** Most people one confirmation should pay. The contract allows 10; 5 keeps the privacy network's work per transaction modest. */
+export const PAY_MANY_CHUNK = 5;
+
+/** Pay several people from one rule in a single confirmation (v2). Amounts are encrypted together in the browser. */
+export async function payMany(account: Address, owner: Address, policyId: number, lines: { to: Address; amount: bigint }[]): Promise<Tx> {
+  if (lines.length === 0 || lines.length > 10) throw new Error("Pay between 1 and 10 people at a time.");
+  for (const l of lines) if (isSelf(l.to, owner) || isSelf(l.to, account)) throw new Error(SELF_MESSAGE);
+  const enc = await encryptUint64(lines.map((l) => l.amount), payroll(), account);
+  return send(account, {
+    address: payroll(), abi: payrollAbi, functionName: "payMany",
+    args: [owner, BigInt(policyId), lines.map((l) => l.to), enc.handles, enc.proof],
+  });
+}
+
+// ------------------------------------------------------- automatic payments (v2)
+
+export type ScheduleInput = {
+  policyId: number;
+  name: string;
+  /** 0 once, 1 daily, 2 weekly, 3 every two weeks, 4 monthly. */
+  cadence: 0 | 1 | 2 | 3 | 4;
+  /** Monthly only: day of the month, 1 to 28 (UTC). */
+  anchorDay: number;
+  /** First due time, unix seconds. */
+  firstDue: number;
+  /** Last allowed due time, unix seconds. 0 for no end. */
+  endAt: number;
+  catchUp: boolean;
+  lines: { to: Address; amount: bigint }[];
+};
+
+/** Create an automatic payment. Amounts are encrypted in the browser; the auto-pay wallet runs it on each due date. */
+export async function createSchedule(account: Address, s: ScheduleInput): Promise<Tx> {
+  if (s.lines.length === 0 || s.lines.length > 25) throw new Error("Add between 1 and 25 people.");
+  for (const l of s.lines) if (isSelf(l.to, account)) throw new Error(SELF_MESSAGE);
+  const enc = await encryptUint64(s.lines.map((l) => l.amount), payroll(), account);
+  return send(account, {
+    address: payroll(), abi: payrollAbi, functionName: "createSchedule",
+    args: [BigInt(s.policyId), s.name, s.cadence, s.anchorDay, BigInt(s.firstDue), BigInt(s.endAt), s.catchUp, s.lines.map((l) => l.to), enc.handles, enc.proof],
+  });
+}
+
+export const setScheduleActive = (account: Address, id: number, active: boolean) =>
+  send(account, { address: payroll(), abi: payrollAbi, functionName: "setScheduleActive", args: [BigInt(id), active] });
+
+/** Permanent. The schedule can never run again. Past payments stay on record. */
+export const deleteSchedule = (account: Address, id: number) =>
+  send(account, { address: payroll(), abi: payrollAbi, functionName: "deleteSchedule", args: [BigInt(id)] });
+
 // --------------------------------------------------- selective disclosure
 
 export async function grantPaymentAudit(account: Address, id: number, auditor: string): Promise<Tx> {
@@ -270,7 +320,7 @@ export async function grantPaymentAudit(account: Address, id: number, auditor: s
  * transaction. They are sent back to back and confirmed together, which is much faster than one after another.
  * If one fails, the ones that went through stay shared, and running it again picks up where it stopped.
  */
-export async function grantPaymentAudits(account: Address, ids: number[], auditor: string, onStep?: (done: number, total: number) => void): Promise<Tx | undefined> {
+async function grantPaymentAuditsOneByOne(account: Address, ids: number[], auditor: string, onStep?: (done: number, total: number) => void): Promise<Tx | undefined> {
   if (!isAddress(auditor)) throw new Error("Enter a valid wallet address to share with.");
   await sponsorFor(account, ids.map(() => ({ to: payroll(), abi: payrollAbi as Abi, fn: "grantPaymentAudit" })));
   const wallet = getWalletClient(account);
@@ -306,6 +356,86 @@ export async function grantPaymentAudits(account: Address, ids: number[], audito
       throw new Error(done > 0 ? `Shared ${done} of ${ids.length}. ${message} Run it again to finish.` : message);
     }
     return last;
+  } finally {
+    setStage(null);
+  }
+}
+
+/** Longest list the contract shares in one confirmation. */
+export const SHARE_CHUNK = 50;
+
+/**
+ * Share several payments with one wallet. On the v2 contract this is one confirmation per 50 payments, and it can
+ * carry an expiry (unix seconds, 0 for none) that Veil enforces. On the older contract each payment is its own
+ * transaction, sent back to back.
+ */
+export async function grantPaymentAudits(
+  account: Address, ids: number[], auditor: string, onStep?: (done: number, total: number) => void, expiresAt = 0,
+): Promise<Tx | undefined> {
+  if (!isAddress(auditor)) throw new Error("Enter a valid wallet address to share with.");
+  if (!(await isPayrollV2())) return grantPaymentAuditsOneByOne(account, ids, auditor, onStep);
+  let last: Tx | undefined;
+  let done = 0;
+  onStep?.(0, ids.length);
+  for (let i = 0; i < ids.length; i += SHARE_CHUNK) {
+    const chunk = ids.slice(i, i + SHARE_CHUNK);
+    try {
+      last = await send(account, { address: payroll(), abi: payrollAbi, functionName: "grantPaymentAudits", args: [chunk.map(BigInt), auditor, BigInt(expiresAt)] });
+    } catch (e) {
+      throw new Error(done > 0 ? `Shared ${done} of ${ids.length}. ${friendlyError(e)} Run it again to finish.` : friendlyError(e));
+    }
+    void recordShare(last.hash);
+    for (const id of chunk) rememberShare(account, id, auditor);
+    done += chunk.length;
+    onStep?.(done, ids.length);
+  }
+  logSecurity("proof-shared", `${done} payments shared with ${auditor.slice(0, 6)}…${auditor.slice(-4)}`);
+  return last;
+}
+
+/** What the owner signs so anyone (here, the auto-pay wallet) can submit a share and pay the network fee. */
+export type ShareRequest = { owner: Address; ids: number[]; auditor: Address; expiresAt: number; deadline: number; signature: `0x${string}` };
+
+export async function signShareRequest(account: Address, ids: number[], auditor: Address, expiresAt: number): Promise<ShareRequest> {
+  const nonce = await publicClient.readContract({ address: payroll(), abi: payrollAbi, functionName: "shareNonce", args: [account] });
+  const deadline = Math.floor(Date.now() / 1000) + 10 * 60;
+  const wallet = getWalletClient(account);
+  setStage("signing");
+  try {
+    const signature = await withTimeout(wallet.signTypedData({
+      account,
+      domain: { name: "VeilPayroll", version: "2", chainId: wallet.chain?.id ?? (await publicClient.getChainId()), verifyingContract: payroll() },
+      types: {
+        GrantPaymentAudits: [
+          { name: "owner", type: "address" }, { name: "ids", type: "uint256[]" }, { name: "auditor", type: "address" },
+          { name: "expiresAt", type: "uint64" }, { name: "nonce", type: "uint256" }, { name: "deadline", type: "uint256" },
+        ],
+      },
+      primaryType: "GrantPaymentAudits",
+      message: { owner: account, ids: ids.map(BigInt), auditor, expiresAt: BigInt(expiresAt), nonce, deadline: BigInt(deadline) },
+    }), WALLET_MS, WALLET_MSG);
+    return { owner: account, ids, auditor, expiresAt, deadline, signature };
+  } catch (e) {
+    throw new Error(friendlyError(e));
+  } finally {
+    setStage(null);
+  }
+}
+
+/** Sign once, then the auto-pay wallet submits the share and pays the network fee. Falls back to the caller on failure. */
+export async function shareViaAgent(account: Address, ids: number[], auditor: string, expiresAt: number): Promise<Tx> {
+  if (!isAddress(auditor)) throw new Error("Enter a valid wallet address to share with.");
+  if (ids.length === 0 || ids.length > SHARE_CHUNK) throw new Error(`Share up to ${SHARE_CHUNK} payments at a time.`);
+  const request = await signShareRequest(account, ids, auditor, expiresAt);
+  setStage("confirming");
+  try {
+    const res = await fetch("/api/agent/share", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(request) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || typeof data.hash !== "string") throw new Error(typeof data.error === "string" ? data.error : "The auto-pay wallet couldn’t share this right now.");
+    void recordShare(data.hash);
+    for (const id of ids) rememberShare(account, id, auditor);
+    logSecurity("proof-shared", `${ids.length} payments shared with ${auditor.slice(0, 6)}…${auditor.slice(-4)}`);
+    return { hash: data.hash as `0x${string}` };
   } finally {
     setStage(null);
   }

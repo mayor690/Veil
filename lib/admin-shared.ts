@@ -9,6 +9,7 @@ export const FLAGS = [
   { id: "sponsorship", label: "Network fee sponsorship", note: "Stops all free network fees and free gas top-ups." },
   { id: "transak", label: "Buy with card or bank (Transak)", note: "Hides the buy option in Add money." },
   { id: "breet", label: "Cash out to a bank (Breet)", note: "Hides cash out to a Nigerian bank." },
+  { id: "keeper", label: "Automatic payments", note: "Stops the auto-pay wallet from running any schedule. Owners can still pay by hand." },
   { id: "handles", label: "New @username claims", note: "Stops new claims and releases. Looking up a username keeps working." },
 ] as const;
 export type FlagId = (typeof FLAGS)[number]["id"];
