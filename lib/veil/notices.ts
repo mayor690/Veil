@@ -43,8 +43,8 @@ export function useNotices(): Notice[] {
       out.push({
         id: `in:${i.key}`,
         kind: "incoming",
-        title: "Payment received",
-        body: `From ${nameOf(i.from)}. Tap to see the amount.`,
+        title: "New private payment",
+        body: `Sent by ${nameOf(i.from)}. Tap to see the amount.`,
         href: "/activity?view=received",
         at: i.at,
       });

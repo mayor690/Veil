@@ -266,24 +266,49 @@ export async function grantPaymentAudit(account: Address, id: number, auditor: s
 }
 
 /**
- * Share several payments with one wallet. The contract shares one payment at a time, so this is one confirmation per
- * payment, in order. If one fails, the ones before it stay shared, and running it again picks up where it stopped.
+ * Share several payments with one wallet. The contract shares one payment at a time, so each one is its own
+ * transaction. They are sent back to back and confirmed together, which is much faster than one after another.
+ * If one fails, the ones that went through stay shared, and running it again picks up where it stopped.
  */
 export async function grantPaymentAudits(account: Address, ids: number[], auditor: string, onStep?: (done: number, total: number) => void): Promise<Tx | undefined> {
   if (!isAddress(auditor)) throw new Error("Enter a valid wallet address to share with.");
-  let last: Tx | undefined;
-  let done = 0;
+  await sponsorFor(account, ids.map(() => ({ to: payroll(), abi: payrollAbi as Abi, fn: "grantPaymentAudit" })));
+  const wallet = getWalletClient(account);
+  const sent: { id: number; hash: `0x${string}` }[] = [];
+  let submitError: unknown;
   onStep?.(0, ids.length);
-  for (const id of ids) {
-    try { last = await grantPaymentAudit(account, id, auditor); }
-    catch (e) {
-      if (done > 0) throw new Error(`Shared ${done} of ${ids.length}. ${friendlyError(e)} Run it again to finish.`);
-      throw e;
+  try {
+    setStage("signing");
+    for (const id of ids) {
+      try {
+        const hash = await withTimeout(wallet.writeContract({ address: payroll(), abi: payrollAbi, functionName: "grantPaymentAudit", args: [BigInt(id), auditor], account, chain: wallet.chain } as never), WALLET_MS, WALLET_MSG);
+        sent.push({ id, hash });
+      } catch (e) { submitError = e; break; }
     }
-    done++;
-    onStep?.(done, ids.length);
+    setStage("confirming");
+    let done = 0;
+    let last: Tx | undefined;
+    let failure: unknown;
+    await Promise.all(sent.map(async ({ id, hash }) => {
+      try {
+        const receipt = await waitReceipt(hash);
+        if (receipt.status !== "success") throw new Error("The transaction failed onchain.");
+        void recordShare(hash);
+        rememberShare(account, id, auditor);
+        done++; last = { hash };
+        onStep?.(done, ids.length);
+      } catch (e) { failure ??= e; }
+    }));
+    if (done > 0) logSecurity("proof-shared", `${done} payments shared with ${auditor.slice(0, 6)}…${auditor.slice(-4)}`);
+    const problem = submitError ?? failure;
+    if (problem) {
+      const message = friendlyError(problem);
+      throw new Error(done > 0 ? `Shared ${done} of ${ids.length}. ${message} Run it again to finish.` : message);
+    }
+    return last;
+  } finally {
+    setStage(null);
   }
-  return last;
 }
 
 export async function grantPolicyAudit(account: Address, id: number, auditor: string): Promise<Tx> {
