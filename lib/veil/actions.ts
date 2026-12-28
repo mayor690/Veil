@@ -265,6 +265,27 @@ export async function grantPaymentAudit(account: Address, id: number, auditor: s
   return tx;
 }
 
+/**
+ * Share several payments with one wallet. The contract shares one payment at a time, so this is one confirmation per
+ * payment, in order. If one fails, the ones before it stay shared, and running it again picks up where it stopped.
+ */
+export async function grantPaymentAudits(account: Address, ids: number[], auditor: string, onStep?: (done: number, total: number) => void): Promise<Tx | undefined> {
+  if (!isAddress(auditor)) throw new Error("Enter a valid wallet address to share with.");
+  let last: Tx | undefined;
+  let done = 0;
+  onStep?.(0, ids.length);
+  for (const id of ids) {
+    try { last = await grantPaymentAudit(account, id, auditor); }
+    catch (e) {
+      if (done > 0) throw new Error(`Shared ${done} of ${ids.length}. ${friendlyError(e)} Run it again to finish.`);
+      throw e;
+    }
+    done++;
+    onStep?.(done, ids.length);
+  }
+  return last;
+}
+
 export async function grantPolicyAudit(account: Address, id: number, auditor: string): Promise<Tx> {
   if (!isAddress(auditor)) throw new Error("Enter a valid wallet address to share with.");
   const tx = await send(account, { address: payroll(), abi: payrollAbi, functionName: "grantPolicyAudit", args: [BigInt(id), auditor] });

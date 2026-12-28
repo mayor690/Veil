@@ -134,6 +134,7 @@ export function AdminView() {
             <Line title="Configured" note="Needs an API key and an API secret">{yes(s.transak.configuredByEnv)}</Line>
             <Line title="Environment">{s.transak.sandbox ? "Test (staging)" : "Live"}</Line>
             <Line title="Status">{!s.transak.configuredByEnv ? "Off" : s.transak.switchedOff ? "Paused by an owner" : "Running"}</Line>
+            {s.transak.lastProblem && <Line title="Last problem" note={`${s.transak.lastProblem.step}: ${s.transak.lastProblem.status || "no answer"} ${s.transak.lastProblem.message} · ${new Date(s.transak.lastProblem.at).toLocaleString()}`} />}
           </Section>
 
           <Section title="Cash out to a bank (Breet)">

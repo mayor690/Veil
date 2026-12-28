@@ -5,20 +5,22 @@ import { flagOff } from "@/lib/server/admin";
 import { bookConfigured } from "@/lib/server/book-store";
 import { underLimit } from "@/lib/server/handle-store";
 import { fail, noStore } from "@/lib/server/handle-http";
-import { clientIpOf } from "@/lib/server/ip";
-import { createWidgetUrl, TransakError, transakEnabled, transakSandbox } from "@/lib/server/transak";
+import { clientIpOf, countryOf } from "@/lib/server/ip";
+import { createWidgetUrl, TransakError, transakEnabled, transakHidden, transakSandbox } from "@/lib/server/transak";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
 
 /** Is buying switched on, and is it the test environment? */
-export async function GET() {
-  return NextResponse.json({ enabled: transakEnabled() && !(await flagOff("transak")), sandbox: transakSandbox() }, { headers: noStore });
+export async function GET(req: Request) {
+  const country = countryOf(req);
+  const enabled = transakEnabled() && !(await flagOff("transak")) && !transakHidden(country);
+  return NextResponse.json({ enabled, sandbox: transakSandbox() }, { headers: noStore });
 }
 
 /** A one-time Transak link for this wallet. The secret stays here. */
 export async function POST(req: Request) {
-  if (!transakEnabled() || (await flagOff("transak"))) return fail("Buying isn’t switched on yet.", 503);
+  if (!transakEnabled() || (await flagOff("transak")) || transakHidden(countryOf(req))) return fail("Buying isn’t available in your country yet.", 503);
   const body = (await req.json().catch(() => null)) as { address?: string; theme?: string } | null;
   if (!body?.address || !isAddress(body.address)) return fail("That wallet address isn’t valid.", 400);
   const ip = clientIpOf(req);

@@ -35,7 +35,7 @@ export function useNotices(): Notice[] {
         id: `approval:${held.map((p) => p.id).join(",")}`,
         kind: "approval",
         title: held.length === 1 ? "A payment needs your OK" : `${held.length} payments need your OK`,
-        body: "They are above a spending rule limit. Review them in Activity.",
+        body: "Tap to review.",
         href: "/activity?filter=pending",
       });
     }
@@ -43,8 +43,8 @@ export function useNotices(): Notice[] {
       out.push({
         id: `in:${i.key}`,
         kind: "incoming",
-        title: "You received a private payment",
-        body: `From ${nameOf(i.from)}. Open Received to see the amount.`,
+        title: "Payment received",
+        body: `From ${nameOf(i.from)}. Tap to see the amount.`,
         href: "/activity?view=received",
         at: i.at,
       });
@@ -55,8 +55,8 @@ export function useNotices(): Notice[] {
         out.push({
           id: `short:${r.id}:${r.nextDue}`,
           kind: "short",
-          title: `Add money before ${r.name}`,
-          body: `${usd(runTotal(r))} is due but your private balance is ${usd(balance)}.`,
+          title: `Top up for ${r.name}`,
+          body: `${usd(runTotal(r))} due. Your balance is ${usd(balance)}.`,
           href: "/dashboard",
         });
       }
@@ -64,7 +64,7 @@ export function useNotices(): Notice[] {
         id: `due:${r.id}:${r.nextDue}`,
         kind: "due",
         title: `${r.name}: ${dueLabel(r).text.toLowerCase()}`,
-        body: `${usd(runTotal(r))} to ${r.lines.length} ${r.lines.length === 1 ? "person" : "people"}. Open Auto-pay to review and run it.`,
+        body: `${usd(runTotal(r))} to ${r.lines.length} ${r.lines.length === 1 ? "person" : "people"}. Tap to review.`,
         href: `/runs?run=${encodeURIComponent(r.id)}`,
       });
     }

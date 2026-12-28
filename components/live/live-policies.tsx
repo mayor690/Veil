@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { FileUp, Loader2, Pause, Pencil, Play, Plus, Send, ShieldCheck, Trash2, UserPlus, X } from "lucide-react";
+import { FileUp, Loader2, Pause, Pencil, Play, Plus, ReceiptText, Send, ShieldCheck, Trash2, UserPlus, X } from "lucide-react";
 import { notify } from "@/lib/toast";
 import { isAddress, type Address } from "viem";
 import { Badge } from "@/components/ui/badge";
@@ -10,7 +10,7 @@ import { Card } from "@/components/ui/card";
 import { EmptyState, PageHeader } from "@/components/ui/page";
 import * as act from "@/lib/veil/actions";
 import { PAYROLL_ADDRESS } from "@/lib/veil/config";
-import type { LivePolicy } from "@/lib/veil/reads";
+import type { LivePayment, LivePolicy } from "@/lib/veil/reads";
 import { useRevealed } from "@/lib/veil/revealed";
 import { usePayroll } from "@/lib/veil/use-live";
 import { COPY } from "@/lib/copy";
@@ -21,8 +21,9 @@ import { usePayees } from "@/lib/veil/book";
 import { CATEGORIES, LivePolicySheet } from "./live-policy-sheet";
 import { RevealButton, Secret } from "./secret";
 import { CsvImport } from "@/components/payouts/csv-import";
+import { BatchProofSheet } from "./batch-proof-sheet";
 
-type Ctx = { onDelete: (p: LivePolicy) => void; address: Address; run: ReturnType<typeof usePayroll>["run"]; busy: string; window: { day: number; week: number }; onError: (m: string) => void };
+type Ctx = { payments: LivePayment[]; onDelete: (p: LivePolicy) => void; address: Address; run: ReturnType<typeof usePayroll>["run"]; busy: string; window: { day: number; week: number }; onError: (m: string) => void };
 
 function Manage({ policy, ctx }: { policy: LivePolicy; ctx: Ctx }) {
   const [importing, setImporting] = useState(false);
@@ -100,6 +101,7 @@ function Manage({ policy, ctx }: { policy: LivePolicy; ctx: Ctx }) {
 function PolicyCard({ p, ctx, onEdit }: { p: LivePolicy; ctx: Ctx; onEdit: () => void }) {
   const clear = useRevealed();
   const [open, setOpen] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const h = p.handles;
   const dayStale = p.dayIndex < ctx.window.day, weekStale = p.weekIndex < ctx.window.week;
   const spentDay = dayStale ? 0n : clear[h.spentDay], spentWeek = weekStale ? 0n : clear[h.spentWeek];
@@ -137,6 +139,7 @@ function PolicyCard({ p, ctx, onEdit }: { p: LivePolicy; ctx: Ctx; onEdit: () =>
       <div className="mt-5 flex flex-wrap items-center gap-2">
         <Link href={`/payouts?policy=${p.id}`} className={button("primary", "px-3.5 py-1.5")} aria-disabled={!p.active}><Send className="size-3.5" />Send</Link>
         <RevealButton user={ctx.address} contract={PAYROLL_ADDRESS!} handles={Object.values(h)} label={COPY.showAmounts} onError={ctx.onError} />
+        <button className={button("ghost", "px-2.5 py-1.5")} onClick={() => setSharing(true)}><ReceiptText className="size-3.5" />{COPY.shareProof}</button>
         <button className={button("ghost", "ml-auto px-2.5 py-1.5")} aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Done" : "Manage"}</button>
       </div>
 
@@ -152,6 +155,7 @@ function PolicyCard({ p, ctx, onEdit }: { p: LivePolicy; ctx: Ctx; onEdit: () =>
           </div>
         </>
       )}
+      {sharing && <BatchProofSheet me={ctx.address} policy={p} payments={ctx.payments} run={ctx.run} busy={ctx.busy} onClose={() => setSharing(false)} />}
     </Card>
   );
 }
@@ -164,7 +168,7 @@ export function LivePolicies() {
   const [hidden, setHidden] = useHiddenRules(address);
   const { runs } = useRuns(address);
   if (!address) return null;
-  const ctx: Ctx = { onDelete: setDeleting, address, run, busy, window: snap?.window ?? { day: 0, week: 0 }, onError: setError };
+  const ctx: Ctx = { payments: snap?.payments ?? [], onDelete: setDeleting, address, run, busy, window: snap?.window ?? { day: 0, week: 0 }, onError: setError };
   const create = <button className={button("primary", "max-sm:w-full")} onClick={() => setEditing("new")}><Plus className="size-4" />New spending rule</button>;
   const items = (snap?.policies ?? []).filter((p) => !hidden.includes(p.id));
   const usedBy = deleting ? runs.filter((r) => r.policyId === deleting.id && !r.done) : [];

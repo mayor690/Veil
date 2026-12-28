@@ -4,7 +4,7 @@ import { FeeNote } from "@/components/ui/fee-note";
 import { ACTIVE_NETWORK, isTestnet } from "@/lib/chains";
 import { notify } from "@/lib/toast";
 import { useEffect, useState } from "react";
-import { ArrowLeftRight, Check, Copy, CreditCard, Loader2, QrCode, Wallet } from "lucide-react";
+import { ArrowLeftRight, Check, Copy, CreditCard, Landmark, Loader2, QrCode, Send, Wallet } from "lucide-react";
 import { Receipt } from "@/components/ui/receipt";
 import { formatUnits, parseUnits, type Address } from "viem";
 import { usdMoney as money } from "@/components/live/secret";
@@ -80,6 +80,28 @@ function SourceTabs({ value, onChange, disabled, cardOn }: { value: Source; onCh
         </button>
         );
       })}
+    </div>
+  );
+}
+
+/** Where the money goes. Withdraw is this sheet. Cash out and Send out open their own sheets. */
+function WithdrawTiles({ onSendOut, onCashOut, disabled }: { onSendOut?: () => void; onCashOut?: () => void; disabled?: boolean }) {
+  const tiles = [
+    { id: "withdraw", label: "Withdraw", icon: Wallet, on: true, act: undefined as (() => void) | undefined, soon: false },
+    { id: "cashout", label: "Cash out", icon: Landmark, on: false, act: onCashOut, soon: !onCashOut },
+    { id: "sendout", label: "Send out", icon: Send, on: false, act: onSendOut, soon: !onSendOut },
+  ];
+  return (
+    <div role="tablist" aria-label="Where is the money going?" className="mb-5 grid grid-cols-3 gap-2">
+      {tiles.map(({ id, label, icon: Icon, on, act, soon }) => (
+        <button key={id} role="tab" type="button" aria-selected={on} disabled={disabled || soon} onClick={act}
+          className={cn("relative flex min-h-[4.25rem] flex-col items-center justify-center gap-1.5 rounded-2xl border px-2 py-2.5 text-xs font-medium transition active:scale-[0.98] disabled:opacity-60",
+            on ? "border-primary bg-primary/10 text-foreground" : "border-border text-muted-foreground hover:border-border-strong hover:text-foreground")}>
+          <Icon className={cn("size-[18px]", on && "text-primary")} />
+          {label}
+          {soon && <span className="absolute right-1 top-1 rounded-full bg-muted px-1.5 py-px text-[9px] font-medium uppercase tracking-wide text-muted-foreground">Soon</span>}
+        </button>
+      ))}
     </div>
   );
 }
@@ -262,7 +284,7 @@ export function WithdrawSheet({ address, run, busy, onClose, onSendOut, onCashOu
   return (
     <Sheet
       title={COPY.withdraw}
-      subtitle="Money always lands in your public balance first."
+      subtitle="Moves money to your public balance"
       onClose={onClose}
       footer={
         done ? (
@@ -275,6 +297,7 @@ export function WithdrawSheet({ address, run, busy, onClose, onSendOut, onCashOu
         )
       }
     >
+      {!done && <WithdrawTiles onSendOut={onSendOut} onCashOut={onCashOut} disabled={!!busy} />}
       {done ? (
         <div className="-mx-2 pb-2 pt-1">
           <Receipt
@@ -319,22 +342,7 @@ export function WithdrawSheet({ address, run, busy, onClose, onSendOut, onCashOu
             />
           </div>
           <FeeNote address={address} className="mt-4" />
-          <p className="mt-3 text-xs text-muted-foreground">
-            Your wallet may ask you to confirm twice. Your balance updates when it finishes.
-          </p>
         </>
-      )}
-      {!done && onSendOut && t && t.usdc > 0n && (
-        <div className="mt-4 flex items-center gap-3 rounded-2xl bg-muted p-3.5">
-          <div className="min-w-0 flex-1">
-            <p className="text-xs text-muted-foreground">{COPY.publicBalance}</p>
-            <p className="mt-0.5 text-sm font-medium tabular-nums">{money(t.usdc)}</p>
-          </div>
-          <div className="flex shrink-0 gap-2">
-            {onCashOut && <button type="button" className={button("secondary", "px-3.5 py-2 text-sm")} onClick={onCashOut}>Cash out to bank</button>}
-            <button type="button" className={button("secondary", "px-3.5 py-2 text-sm")} onClick={onSendOut}>Send out</button>
-          </div>
-        </div>
       )}
     </Sheet>
   );

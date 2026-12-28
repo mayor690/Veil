@@ -47,6 +47,7 @@ export function ProofReceipt({ payment, me }: { payment: LivePayment; me: Addres
         title="Payment proof"
         amount={paid ? money(units) : undefined}
         amountUsd={paid ? Number(formatUnits(units, TOKENS.decimals)) : undefined}
+        secondary="usd"
         status={{ label: "Shared with you", tone: "neutral" }}
         rows={[
           ["Paid by", nameOf(payment.owner)],

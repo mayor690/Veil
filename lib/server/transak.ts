@@ -20,6 +20,25 @@ const base = () => {
     : { partners: "https://api.transak.com", gateway: "https://api-gateway.transak.com" };
 };
 
+/** Countries where Transak isn't offered, so people there don't hit a dead end. Africa by default. Override with TRANSAK_HIDE_COUNTRIES. */
+const AFRICA = "DZ,AO,BJ,BW,BF,BI,CV,CM,CF,TD,KM,CG,CD,CI,DJ,EG,GQ,ER,SZ,ET,GA,GM,GH,GN,GW,KE,LS,LR,LY,MG,MW,ML,MR,MU,MA,MZ,NA,NE,NG,RW,ST,SN,SC,SL,SO,ZA,SS,SD,TZ,TG,TN,UG,ZM,ZW";
+export const transakHidden = (country: string) => {
+  const list = (process.env.TRANSAK_HIDE_COUNTRIES ?? AFRICA).toUpperCase().split(/[,\s]+/).filter(Boolean);
+  return !!country && list.includes(country);
+};
+
+/** The last problem, for the owner panel. A short status and message only, never a key. */
+const ERR_KEY = "veil:transak:last-error";
+async function noteProblem(step: string, status: number | undefined, message: string | undefined) {
+  console.error("transak:", step, status, message ?? "");
+  if (!bookConfigured()) return;
+  await cmd(["SET", ERR_KEY, JSON.stringify({ at: Date.now(), step, status: status ?? 0, message: String(message ?? "").replace(/[\r\n]+/g, " ").slice(0, 200) })]).catch(() => undefined);
+}
+export async function lastTransakProblem(): Promise<{ at: number; step: string; status: number; message: string } | undefined> {
+  if (!bookConfigured()) return undefined;
+  try { const raw = await cmd<string | null>(["GET", ERR_KEY]); return raw ? JSON.parse(raw) : undefined; } catch { return undefined; }
+}
+
 export class TransakError extends Error {
   constructor(message: string, public status = 502) { super(message); }
 }
@@ -52,7 +71,7 @@ async function refreshToken(): Promise<Stored> {
   }).catch(() => undefined);
   const json = (await res?.json().catch(() => ({}))) as { data?: { accessToken?: string; expiresAt?: number }; error?: { message?: string } } | undefined;
   if (!res?.ok || !json?.data?.accessToken) {
-    console.error("transak: could not get an access token", res?.status, json?.error?.message ?? "");
+    await noteProblem("access token", res?.status, json?.error?.message);
     throw new TransakError("Buying isn’t available right now. Try again later.", 503);
   }
   const t = { token: json.data.accessToken, expiresAt: Number(json.data.expiresAt ?? Math.floor(Date.now() / 1000) + 6 * 86_400) };
@@ -109,7 +128,7 @@ export async function createWidgetUrl(i: BuyInput): Promise<string> {
   const json = (await res?.json().catch(() => ({}))) as { data?: { widgetUrl?: string }; error?: { message?: string } } | undefined;
   const url = json?.data?.widgetUrl;
   if (!res?.ok || !url || !/^https:\/\/([\w-]+\.)*transak\.com(\/|\?|$)/.test(url)) {
-    console.error("transak: could not create a widget link", res?.status, json?.error?.message ?? "");
+    await noteProblem("widget link", res?.status, json?.error?.message ?? (url ? "unexpected link" : "no link returned"));
     throw new TransakError(res?.status === 400 ? "That request isn’t valid." : "Buying isn’t available right now. Try again later.", res?.status === 400 ? 400 : 503);
   }
   return url;

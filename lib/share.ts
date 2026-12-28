@@ -1,4 +1,4 @@
-import { isAddress, parseUnits, type Address } from "viem";
+import { getAddress, isAddress, parseUnits, type Address } from "viem";
 import { handleProblem, normalizePublicHandle } from "@/lib/handle-rules";
 import { MAX_AMOUNT, TOKENS } from "@/lib/veil/config";
 
@@ -70,3 +70,17 @@ export function readRequest(search: string): PayRequest | undefined {
 
 /** A link to one shared proof. It holds only the payment number. Opening it still needs a wallet that was given access. */
 export const proofLink = (id: number) => `${shareBase()}/proof/${id}`;
+
+/** One link for several payments under one spending rule. It holds only public numbers: who paid, which rule, which payments. */
+export const BATCH_MAX = 40;
+export const batchProofLink = (owner: string, policyId: number, ids: number[]) =>
+  `${shareBase()}/proof/batch?o=${owner}&p=${policyId}&ids=${[...new Set(ids)].sort((a, b) => a - b).slice(0, BATCH_MAX).join(",")}`;
+
+/** Read a batch link back. Anything malformed gives undefined. */
+export function readBatchLink(q: URLSearchParams): { owner: Address; policyId: number; ids: number[] } | undefined {
+  const owner = q.get("o") ?? "";
+  const policyId = Number(q.get("p"));
+  const ids = (q.get("ids") ?? "").split(",").map(Number).filter((n) => Number.isInteger(n) && n > 0);
+  if (!isAddress(owner) || !Number.isInteger(policyId) || policyId < 0 || ids.length === 0) return undefined;
+  return { owner: getAddress(owner), policyId, ids: [...new Set(ids)].slice(0, BATCH_MAX) };
+}

@@ -162,6 +162,10 @@ There is also an older **Get free gas** banner button that sends a one-off top-u
 
 **More → Settings → Security → App lock** adds a PIN screen (4 or 6 digits) when you open Veil or come back after being away (right away, 1, 5 or 15 minutes). Face ID, fingerprint or your device unlock can be added as a faster way in, and the PIN always works too. Five wrong tries start a wait that grows up to five minutes. **Lock app** is also in the wallet menu. Be clear about what it is: a screen lock for this device, so a stranger holding your unlocked phone cannot just read it. It does not encrypt anything and it is not a wallet password. The PIN is stored only as a salted hash on this device, never sent anywhere, and a forgotten PIN cannot be recovered: you sign out, which removes the lock.
 
+### Share proof for a whole spending rule
+
+On **Spending rules**, each rule has a **Share proof** button. Choose who to share with and a period (all, last 30 days or 7 days). Veil shares every payment made under that rule, then gives you one link. The person opens a single receipt that lists everyone who was paid, with each amount, the total, the period and the rule name, shown in their own display currency with the dollar value underneath. The contract shares one payment at a time, so this asks for one confirmation per payment (up to 40). If it stops partway, run it again and it carries on where it left off. A payment that wasn't shared with that wallet shows "No access" instead of an amount.
+
 ### Automatic restore on a new device
 
 After clearing your browser or signing in on a new phone, Veil brings your things back on its own. Your **@username** returns straight away with no sign-in, because it is in the public directory. Your **contacts** come back from your encrypted backup. With a Google or email sign-in this is silent. With a wallet app it asks you to sign once, and if you decline it won't ask again for a day. The backup is encrypted with a key only your wallet can make, so the server only ever holds scrambled data. For Google and email sign-ins, backup also switches itself on the first time you have contacts, so your next device just works. It needs the storage keys, and wallets that sign differently each time can use Export and Import instead.
@@ -184,6 +188,8 @@ After clearing your browser or signing in on a new phone, Veil brings your thing
 - **Set up.** Add `TRANSAK_API_KEY`, `TRANSAK_API_SECRET` and `TRANSAK_ENV` (`staging` or `production`; default `staging`) from the Transak partner dashboard. `TRANSAK_REFERRER_DOMAIN` is optional and defaults to the site you are on. Without the keys the option stays labelled "Soon".
 - **Allow-listing (important).** Transak only accepts these calls from server IP addresses you have registered with them, and every call includes the buyer's IP. Register your server's static outbound IPs in Transak's partner checklist. On Vercel that needs its static IPs feature. Ordinary serverless functions have no fixed address.
 - **Test mode is a rehearsal.** Transak's staging checkout lets you walk through the flow with their test accounts, but it does not send tokens to BNB Chain Testnet, so no USDC arrives. The panel says so. Real USDC arrives only with production keys on a real-money network.
+- **Not offered in Africa.** Transak is hidden for visitors in African countries (read from the hosting provider's country header), so people in Nigeria and Ghana use Breet cash out instead and see "Soon" for buying. Change the list with `TRANSAK_HIDE_COUNTRIES` (comma-separated country codes).
+- **Owner panel.** The panel shows the last Transak problem (step, status and a short message, never a key).
 - **Going live** needs Transak to approve your production account.
 
 ### Showing one amount on its own

@@ -33,5 +33,9 @@ export function canonicalIp(raw: string | null | undefined): string | undefined 
   return `${left}::${right}`;
 }
 
+/** The visitor's country, from the hosting provider's header. Empty when it can't be told. */
+export const countryOf = (req: Request): string =>
+  (req.headers.get("x-vercel-ip-country") ?? req.headers.get("cf-ipcountry") ?? "").trim().toUpperCase().slice(0, 2);
+
 export const clientIpOf = (req: Request) =>
   canonicalIp(req.headers.get("true-client-ip") ?? req.headers.get("x-vercel-forwarded-for") ?? req.headers.get("x-forwarded-for") ?? req.headers.get("x-real-ip"));

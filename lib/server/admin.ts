@@ -5,7 +5,7 @@ import type { FlagId, Flags } from "@/lib/admin-shared";
 import { PAYROLL_ADDRESS } from "@/lib/veil/config";
 import { bookConfigured, cmd, macFor } from "@/lib/server/book-store";
 import { DAILY_TX_LIMIT, sponsorshipEnabled } from "@/lib/server/sponsor";
-import { transakEnabled, transakSandbox } from "@/lib/server/transak";
+import { lastTransakProblem, transakEnabled, transakSandbox } from "@/lib/server/transak";
 import { breetEnabled, breetSandbox } from "@/lib/server/breet";
 
 /**
@@ -122,7 +122,7 @@ export async function gatherStatus() {
       topUpsToday: drips,
       relayer: relayer ?? null,
     },
-    transak: { configuredByEnv: transakEnabled(), sandbox: transakSandbox(), switchedOff: Boolean(flags.transak) },
+    transak: { configuredByEnv: transakEnabled(), sandbox: transakSandbox(), switchedOff: Boolean(flags.transak), lastProblem: await lastTransakProblem() },
     handles: { switchedOff: Boolean(flags.handles) },
     breet: { configuredByEnv: breetEnabled(), sandbox: breetSandbox(), switchedOff: Boolean(flags.breet) },
     agent: { configured: Boolean(process.env.AGENT_PRIVATE_KEY?.trim()), wallet: agent ?? null, cronSecretSet: Boolean(process.env.CRON_SECRET?.trim()) },

@@ -62,6 +62,15 @@ export async function readPayment(id: number): Promise<LivePayment | undefined> 
   } catch { return undefined; }
 }
 
+/** A spending rule's public name. Limits and spending stay encrypted. */
+export async function readPolicyLabel(owner: Address, policyId: number): Promise<string | undefined> {
+  if (!PAYROLL_ADDRESS) return undefined;
+  try {
+    const [, , label] = await publicClient.readContract({ address: PAYROLL_ADDRESS, abi: payrollAbi, functionName: "getPolicyMeta", args: [owner, BigInt(policyId)] });
+    return label;
+  } catch { return undefined; }
+}
+
 /** Proofs shared with the connected wallet, with a loading and a failed state so the screen never lies. */
 export function useSharedWithMe(me?: Address) {
   const [state, setState] = useState<{ status: "loading" | "ready" | "error"; proofs: SharedProof[] }>({ status: "loading", proofs: [] });

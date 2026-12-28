@@ -26,8 +26,8 @@ export function NoticeWatcher() {
       write([...seen, ...fresh.map((n) => n.id)]);
       const first = fresh[0];
       const more = fresh.length - 1;
-      if (document.visibilityState === "visible") notify({ tone: "info", title: first.title, body: more > 0 ? `${first.body} Plus ${more} more in your notifications.` : first.body });
-      else if (enabled) void showBrowserNotice(first.title, more > 0 ? `${first.body} Plus ${more} more.` : first.body, first.href);
+      if (document.visibilityState === "visible") notify({ tone: "info", title: first.title, body: more > 0 ? `${first.body} +${more} more.` : first.body });
+      else if (enabled) void showBrowserNotice(first.title, more > 0 ? `${first.body} +${more} more.` : first.body, first.href);
     }, 2500);
     return () => window.clearTimeout(t);
   }, [key, enabled]);
