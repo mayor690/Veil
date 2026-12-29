@@ -5,7 +5,6 @@ import { formatUnits, isAddress, type Address } from "viem";
 import { usePrivacy } from "@/components/privacy";
 import { COPY } from "@/lib/copy";
 import { Avatar } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
 import { button } from "@/components/ui/button";
 import { EmptyState, PageHeader } from "@/components/ui/page";
 import { downloadCsv } from "@/lib/csv";
