@@ -7,14 +7,13 @@ import { isAddress, parseUnits, type Address } from "viem";
 import { AmountInput } from "@/components/ui/amount-input";
 import { button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
-import { displayHandle, usePayees } from "@/lib/veil/book";
+import { RecipientPicker } from "@/components/payouts/recipient-picker";
 import { MAX_AMOUNT, TOKENS } from "@/lib/veil/config";
 import type { LivePolicy } from "@/lib/veil/reads";
 import { toISODate, type Cadence, type PayRun, type RunLine } from "@/lib/veil/runs";
 import { cn } from "@/lib/utils";
 
 const CADENCES: [Cadence, string][] = [["once", "One time"], ["weekly", "Weekly"], ["monthly", "Monthly"]];
-const CUSTOM = "custom";
 
 function parseAmount(v: string): bigint | null {
   try { const n = parseUnits(v || "0", TOKENS.decimals); return n > 0n && n <= MAX_AMOUNT ? n : null; } catch { return null; }
@@ -23,7 +22,6 @@ function parseAmount(v: string): bigint | null {
 export function RunEditor({ owner, run, prefill, policies, onClose, onSave }: {
   owner: Address; run?: PayRun; prefill?: { policyId: number; lines: RunLine[] }; policies: LivePolicy[]; onClose: () => void; onSave: (r: Omit<PayRun, "id"> & { id?: string }) => void;
 }) {
-  const { payees } = usePayees(owner);
   const active = policies.filter((p) => p.active);
   const [name, setName] = useState(run?.name ?? "");
   const [cadence, setCadence] = useState<Cadence>(run?.cadence ?? "monthly");
@@ -38,7 +36,7 @@ export function RunEditor({ owner, run, prefill, policies, onClose, onSave }: {
   const setLine = (i: number, patch: Partial<RunLine>) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)));
 
   const lineError = (l: RunLine, i: number) =>
-    !isAddress(l.to) ? "Choose a payee (@handle) or paste a wallet address."
+    !isAddress(l.to) ? "Choose a payee, search an @username or paste a wallet address."
       : lines.findIndex((x) => x.to.toLowerCase() === l.to.toLowerCase()) !== i ? "This payee is already in the run."
         : parseAmount(l.amount) === null ? "Enter an amount above $0." : "";
   const errors = {
@@ -107,25 +105,13 @@ export function RunEditor({ owner, run, prefill, policies, onClose, onSave }: {
           </button>
           <ul className="mt-3 space-y-3">
             {lines.map((l, i) => {
-              const known = payees.some((p) => p.address.toLowerCase() === l.to.toLowerCase());
-              const mode = (l.to as string) === "" || known ? (l.to as string) : CUSTOM;
               const err = tried ? lineError(l, i) : "";
               return (
                 <li key={i} className="rounded-2xl border border-border bg-background/40 p-3">
-                  <div className="flex items-center gap-2">
-                    <select aria-label="Payee" className="field" value={mode}
-                      onChange={(e) => setLine(i, { to: (e.target.value === CUSTOM ? "0x" : e.target.value) as Address })}>
-                      <option value="">Choose payee</option>
-                      {payees.map((p) => (
-                        <option key={p.id} value={p.address}>
-                          {p.name}{p.handle ? ` (${displayHandle(p.handle)})` : ""}
-                        </option>
-                      ))}
-                      <option value={CUSTOM}>Other address…</option>
-                    </select>
+                  <div className="flex items-start gap-2">
+                    <div className="min-w-0 flex-1"><RecipientPicker owner={owner} allowed={policy?.recipients ?? []} value={l.to} onChange={(a) => setLine(i, { to: (a || "") as Address })} /></div>
                     <button type="button" aria-label="Remove line" className="grid size-10 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted" onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))}><X className="size-4" /></button>
                   </div>
-                  {mode === CUSTOM && <input className="field mt-2 font-mono text-xs" placeholder="0x…" spellCheck={false} value={l.to} onChange={(e) => setLine(i, { to: e.target.value.trim() as Address })} />}
                   <div className="mt-2"><AmountInput value={l.amount} onChange={(v) => setLine(i, { amount: v })} error={err} hint={localEquivalent(Number(l.amount))} /></div>
                   {isAddress(l.to) && !onPolicy(l.to) && <p className="mt-2 text-xs text-muted-foreground">Not on “{policy?.label}” yet. They are added when you run this schedule.</p>}
                 </li>

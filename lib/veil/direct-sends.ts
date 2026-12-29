@@ -20,6 +20,6 @@ const store = createLocalStore<DirectSend[]>("veil:direct-sends", []);
 
 export function useDirectSends(owner?: Address) {
   const [sends, update] = store.useStoreValue(owner);
-  const add = useCallback((s: DirectSend) => update((all) => [s, ...all.filter((x) => x.hash !== s.hash)].slice(0, 60)), [update]);
+  const add = useCallback((s: DirectSend) => update((all) => [s, ...all.filter((x) => x.hash !== s.hash || x.to.toLowerCase() !== s.to.toLowerCase())].slice(0, 60)), [update]);
   return { sends, add };
 }

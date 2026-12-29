@@ -7,6 +7,9 @@ import { AmountInput } from "@/components/ui/amount-input";
 import { button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { CsvImport } from "@/components/payouts/csv-import";
+import { RecipientPicker } from "@/components/payouts/recipient-picker";
+import { usePayees } from "@/lib/veil/book";
+import { isSelf } from "@/lib/veil/self";
 import { cn } from "@/lib/utils";
 import type { PolicyInput } from "@/lib/veil/actions";
 import { MAX_AMOUNT, NO_THRESHOLD, TOKENS } from "@/lib/veil/config";
@@ -38,6 +41,7 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
 }
 
 function RecipientsInput({ value, onChange, me }: { value: string[]; onChange: (v: string[]) => void; me?: Address }) {
+  const { nameOf, payees } = usePayees(me);
   const [draft, setDraft] = useState("");
   const [bad, setBad] = useState("");
   const [importing, setImporting] = useState(false);
@@ -56,18 +60,44 @@ function RecipientsInput({ value, onChange, me }: { value: string[]; onChange: (
     setBad(rejected.length ? "That doesn't look like a wallet address." : "");
   }
 
+  const pickable = payees.filter((p) => !value.some((x) => x.toLowerCase() === p.address.toLowerCase()) && !(me && isSelf(p.address, me)));
+
   return (
     <div>
-      <div className="flex gap-2">
-        <input
-          className="field font-mono text-xs" placeholder="Paste one or more 0x… addresses" value={draft} aria-label="Recipient address"
-          onChange={(e) => { setDraft(e.target.value); setBad(""); }}
-          onPaste={(e) => { e.preventDefault(); take(draft + " " + e.clipboardData.getData("text")); }}
-          onKeyDown={(e) => { if (e.key === "Enter" || e.key === ",") { e.preventDefault(); take(draft); } }}
-          onBlur={() => draft.trim() && take(draft)}
-        />
-        <button type="button" className={button("secondary", "px-3")} onClick={() => take(draft)} aria-label="Add address" disabled={!draft.trim()}><Plus className="size-4" /></button>
-      </div>
+      {me ? (
+        <>
+          <RecipientPicker owner={me} allowed={[]} value="" onChange={(a) => { if (a) take(a); }} />
+          {pickable.length > 0 && (
+            <button type="button" className="mt-2 text-xs text-primary hover:underline" onClick={() => take(pickable.map((p) => p.address).join(" "))}>
+              Add everyone from my payees ({pickable.length})
+            </button>
+          )}
+          <details className="mt-3 text-xs text-muted-foreground">
+            <summary className="cursor-pointer">Paste several addresses</summary>
+            <div className="mt-2 flex gap-2">
+              <input
+                className="field font-mono text-xs" placeholder="Paste one or more 0x… addresses" value={draft} aria-label="Recipient addresses"
+                onChange={(e) => { setDraft(e.target.value); setBad(""); }}
+                onPaste={(e) => { e.preventDefault(); take(draft + " " + e.clipboardData.getData("text")); }}
+                onKeyDown={(e) => { if (e.key === "Enter" || e.key === ",") { e.preventDefault(); take(draft); } }}
+                onBlur={() => draft.trim() && take(draft)}
+              />
+              <button type="button" className={button("secondary", "px-3")} onClick={() => take(draft)} aria-label="Add addresses" disabled={!draft.trim()}><Plus className="size-4" /></button>
+            </div>
+          </details>
+        </>
+      ) : (
+        <div className="flex gap-2">
+          <input
+            className="field font-mono text-xs" placeholder="Paste one or more 0x… addresses" value={draft} aria-label="Recipient address"
+            onChange={(e) => { setDraft(e.target.value); setBad(""); }}
+            onPaste={(e) => { e.preventDefault(); take(draft + " " + e.clipboardData.getData("text")); }}
+            onKeyDown={(e) => { if (e.key === "Enter" || e.key === ",") { e.preventDefault(); take(draft); } }}
+            onBlur={() => draft.trim() && take(draft)}
+          />
+          <button type="button" className={button("secondary", "px-3")} onClick={() => take(draft)} aria-label="Add address" disabled={!draft.trim()}><Plus className="size-4" /></button>
+        </div>
+      )}
       {bad && <p role="alert" className="mt-2 text-xs text-warning">{bad}</p>}
       {me && (
         <button type="button" onClick={() => setImporting(true)} className="mt-3 flex min-h-14 w-full items-center gap-3 rounded-2xl border border-dashed border-border-strong bg-muted/50 px-3.5 text-left transition hover:bg-muted">
@@ -77,9 +107,9 @@ function RecipientsInput({ value, onChange, me }: { value: string[]; onChange: (
       )}
       <ul className="mt-3 flex flex-wrap gap-2">
         {value.map((a) => (
-          <li key={a} className="inline-flex items-center gap-1.5 rounded-full bg-muted py-1 pl-3 pr-1.5 font-mono text-xs">
-            {shortAddress(a)}{me && a.toLowerCase() === me.toLowerCase() && <span className="font-sans text-[10px] text-ring">you</span>}
-            <button type="button" aria-label={`Remove ${a}`} onClick={() => onChange(value.filter((x) => x !== a))} className="grid size-6 place-items-center rounded-full hover:bg-background"><X className="size-3" /></button>
+          <li key={a} title={a} className="inline-flex items-center gap-1.5 rounded-full bg-muted py-1 pl-3 pr-1.5 text-xs">
+            <span className={nameOf(a) === shortAddress(a) ? "font-mono" : "max-w-40 truncate"}>{me ? nameOf(a) : shortAddress(a)}</span>{me && a.toLowerCase() === me.toLowerCase() && <span className="text-[10px] text-ring">you</span>}
+            <button type="button" aria-label={`Remove ${me ? nameOf(a) : a}`} onClick={() => onChange(value.filter((x) => x !== a))} className="grid size-6 place-items-center rounded-full hover:bg-background"><X className="size-3" /></button>
           </li>
         ))}
       </ul>
@@ -187,7 +217,7 @@ export function LivePolicySheet({ policy, busy, me, onClose, onSave }: Props) {
       </Section>
 
       {!editing && (
-        <Section title="Who can be paid" hint="Wallet addresses are public. Amounts are not.">
+        <Section title="Who can be paid" hint="Search your payees, an @username or a wallet address. Wallet addresses are public. Amounts are not.">
           <RecipientsInput value={recipients} onChange={setRecipients} me={me} />
           {tried && errors.recipients && <p role="alert" className="mt-2 text-xs text-warning">{errors.recipients}</p>}
         </Section>

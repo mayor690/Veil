@@ -1,4 +1,4 @@
-import { BaseError, ContractFunctionRevertedError, isAddress, parseAbi, parseEventLogs, type Abi, type Address } from "viem";
+import { BaseError, ContractFunctionRevertedError, isAddress, parseAbi, parseEventLogs, type Abi, type Address, type Log } from "viem";
 import { ERROR_COPY, cusdcAbi, payrollAbi, usdcAbi } from "./abi";
 import { getWalletClient, publicClient } from "./clients";
 import { PAYROLL_ADDRESS, TOKENS } from "./config";
@@ -479,6 +479,108 @@ export async function sendDirect(account: Address, to: Address, amount: bigint, 
     const log = parseEventLogs({ abi: transferAbi, eventName: "ConfidentialTransfer", logs: receipt.logs })
       .find((l) => l.args.from?.toLowerCase() === account.toLowerCase() && l.args.to?.toLowerCase() === to.toLowerCase());
     return { hash, handle: log?.args.amount as `0x${string}` | undefined };
+  } finally {
+    setStage(null);
+  }
+}
+
+/** Most people one "several people" send covers. */
+export const MAX_DIRECT_BATCH = 25;
+
+export type BatchLineResult = { to: Address; state: "queued" | "sent" | "failed"; hash?: `0x${string}`; handle?: `0x${string}`; error?: string };
+
+/** A wallet that doesn't offer batched calls says so with one of these. A person saying no never counts. */
+const noBatchSupport = (e: unknown) => {
+  const code = Number((e as { code?: unknown })?.code);
+  if (code === 4001) return false;
+  if ([4200, -32601, -32004, 5710].includes(code)) return true;
+  const msg = e instanceof Error ? `${e.message} ${(e as { shortMessage?: string }).shortMessage ?? ""}` : String(e);
+  return !/reject|denied|declin/i.test(msg) && /not supported|unsupported|not implemented|method not found|does not exist|wallet_sendCalls/i.test(msg);
+};
+
+async function walletCanBatch(wallet: ReturnType<typeof getWalletClient>, account: Address): Promise<boolean> {
+  try {
+    const caps = (await withTimeout(wallet.getCapabilities({ account }), 6_000, "no answer")) as Record<string, { atomic?: { status?: string } } | undefined>;
+    const status = caps[String(wallet.chain?.id)]?.atomic?.status ?? caps[`0x${(wallet.chain?.id ?? 0).toString(16)}`]?.atomic?.status;
+    return status === "supported" || status === "ready";
+  } catch { return false; }
+}
+
+/**
+ * Send private money straight from your balance to several people, with no spending rule involved. All the amounts are
+ * encrypted together in the browser. A wallet that can batch calls approves everyone in one confirmation. Any other
+ * wallet asks once per person. Either way, nobody is paid twice: if something stops partway, the lines that went
+ * through say so, and running it again only needs the rest.
+ */
+export async function sendDirectMany(
+  account: Address, lines: { to: Address; amount: bigint }[], token: VeilToken = DEFAULT_TOKEN, onUpdate?: (r: BatchLineResult[]) => void,
+): Promise<{ results: BatchLineResult[]; batched: boolean }> {
+  if (lines.length === 0 || lines.length > MAX_DIRECT_BATCH) throw new Error(`Pay between 1 and ${MAX_DIRECT_BATCH} people at a time.`);
+  const seen = new Set<string>();
+  for (const l of lines) {
+    if (!isAddress(l.to)) throw new Error("One of the wallet addresses isn’t valid.");
+    if (isSelf(l.to, account)) throw new Error(SELF_MESSAGE);
+    if (l.amount <= 0n) throw new Error("Every payment needs an amount above $0.");
+    if (seen.has(l.to.toLowerCase())) throw new Error("Someone is in the list twice.");
+    seen.add(l.to.toLowerCase());
+  }
+  const enc = await encryptUint64(lines.map((l) => l.amount), token.confidential, account);
+  await sponsorFor(account, lines.map(() => ({ to: token.confidential, abi: transferAbi as Abi, fn: "confidentialTransfer" })));
+  const wallet = getWalletClient(account);
+  const results: BatchLineResult[] = lines.map((l) => ({ to: l.to, state: "queued" }));
+  const publish = () => onUpdate?.(results.map((r) => ({ ...r })));
+  const calls = lines.map((l, i) => ({ to: token.confidential, abi: transferAbi, functionName: "confidentialTransfer", args: [l.to, enc.handles[i], enc.proof] }));
+  const readHandle = (logs: Log[], to: Address) => parseEventLogs({ abi: transferAbi, eventName: "ConfidentialTransfer", logs })
+    .find((x) => x.args.from?.toLowerCase() === account.toLowerCase() && x.args.to?.toLowerCase() === to.toLowerCase())?.args.amount as `0x${string}` | undefined;
+
+  try {
+    if (lines.length > 1 && (await walletCanBatch(wallet, account))) {
+      let id: string | undefined;
+      try {
+        setStage("signing");
+        const sent = (await withTimeout(wallet.sendCalls({ account, chain: wallet.chain, calls, forceAtomic: true } as never), WALLET_MS, WALLET_MSG)) as { id: string };
+        id = sent.id;
+      } catch (e) { if (!noBatchSupport(e)) throw e; /* this wallet can't batch: carry on one by one */ }
+      if (id) {
+        setStage("confirming");
+        const done = (await withTimeout(wallet.waitForCallsStatus({ id, timeout: 110_000, pollingInterval: 1_000 } as never), 115_000,
+          "BNB Chain is slow right now. Your payments may still go through. Check Activity in a minute.")) as { status: string; receipts?: { transactionHash: `0x${string}`; logs: Log[] }[] };
+        const receipts = done.receipts ?? [];
+        if (done.status !== "success" || receipts.length === 0) throw new Error("The payments failed onchain. Nothing was sent.");
+        for (const r of results) {
+          const hit = receipts.find((rc) => readHandle(rc.logs, r.to));
+          r.state = "sent"; r.hash = (hit ?? receipts[0]).transactionHash; r.handle = hit ? readHandle(hit.logs, r.to) : undefined;
+        }
+        publish();
+        return { results, batched: true };
+      }
+    }
+
+    // One confirmation per person. They are submitted back to back and confirmed together.
+    setStage("signing");
+    const submitted: { i: number; hash: `0x${string}` }[] = [];
+    let stopped: unknown;
+    for (let i = 0; i < lines.length; i++) {
+      try {
+        const hash = await withTimeout(wallet.writeContract({ address: token.confidential, abi: transferAbi, functionName: "confidentialTransfer", args: [lines[i].to, enc.handles[i], enc.proof], account, chain: wallet.chain } as never), WALLET_MS, WALLET_MSG);
+        submitted.push({ i, hash });
+      } catch (e) { stopped = e; break; }
+    }
+    setStage("confirming");
+    await Promise.all(submitted.map(async ({ i, hash }) => {
+      try {
+        const receipt = await waitReceipt(hash);
+        if (receipt.status !== "success") throw new Error("The transaction failed onchain.");
+        results[i] = { to: lines[i].to, state: "sent", hash, handle: readHandle(receipt.logs, lines[i].to) };
+      } catch (e) { results[i] = { to: lines[i].to, state: "failed", hash, error: friendlyError(e) }; }
+      publish();
+    }));
+    if (stopped) {
+      const why = friendlyError(stopped);
+      for (const r of results) if (r.state === "queued") { r.state = "failed"; r.error = why; }
+      publish();
+    }
+    return { results, batched: false };
   } finally {
     setStage(null);
   }

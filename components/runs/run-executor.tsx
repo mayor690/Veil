@@ -22,7 +22,7 @@ import { PAYROLL_ADDRESS } from "@/lib/veil/config";
 import { payrollAbi } from "@/lib/veil/abi";
 import { publicClient } from "@/lib/veil/clients";
 import { loadSnapshotCached } from "@/lib/veil/reads";
-import { isPayrollV2 } from "@/lib/veil/version";
+import { isPayrollV2, usePayrollV2 } from "@/lib/veil/version";
 import { ContractFeeNote } from "@/components/ui/contract-fee";
 import { feeFor, useContractSettings } from "@/lib/veil/contract-state";
 
@@ -46,6 +46,7 @@ export function RunExecutor({ owner, run, policies, refresh, onClose, onComplete
   useEffect(() => { if (agent.ready && !chose && run.lines.length > 1) setVia("agent"); }, [agent.ready, chose, run.lines.length]);
 
   const { settings: contractSettings } = useContractSettings();
+  const v2 = usePayrollV2();
   const feeTotal = useMemo(() => run.lines.reduce<bigint>((n, l) => { try { return n + feeFor(parseUnits(l.amount || "0", TOKENS.decimals), contractSettings?.feeBps ?? 0); } catch { return n; } }, 0n), [run.lines, contractSettings]);
 
   const problems = useMemo(() => {
@@ -76,6 +77,9 @@ export function RunExecutor({ owner, run, policies, refresh, onClose, onComplete
   }
 
   const total = run.lines.reduce((n, l) => n + (Number(l.amount) || 0), 0);
+  // On the v2 contract a few people are paid in one confirmation. Anyone not yet on the rule takes one more each.
+  const confirmations = (v2 && run.lines.length > 1 ? Math.ceil(run.lines.length / act.PAY_MANY_CHUNK) : run.lines.length) + missing.length;
+  const confirmNote = `${confirmations} wallet confirmation${confirmations === 1 ? "" : "s"}`;
   const doneCount = status.filter((s) => s.state === "done").length;
   const finished = doneCount === run.lines.length;
   const failedAt = status.findIndex((s) => s.state === "failed");
@@ -187,7 +191,7 @@ export function RunExecutor({ owner, run, policies, refresh, onClose, onComplete
               {running ? <><Loader2 className="size-4 animate-spin" />{via === "agent" ? "Auto-pay is sending" : `Sending ${doneCount + 1} of ${run.lines.length}`}</> : failedAt >= 0 || status.some((x) => x.state === "failed") ? "Retry the rest" : via === "agent" ? `Sign once and send · ${usd(total)}` : `Send · ${usd(total)}`}
             </button>
           )}
-          {!finished && <p className="mt-2 text-center text-xs text-muted-foreground">{via === "agent" ? "One free signature. Your auto-pay wallet sends the payments and pays the gas." : "You’ll confirm each payment in your wallet."}</p>}
+          {!finished && <p className="mt-2 text-center text-xs text-muted-foreground">{via === "agent" ? "One free signature. Your auto-pay wallet sends the payments and pays the gas." : `You’ll confirm in your wallet (${confirmNote}).`}</p>}
         </div>
       }>
       {finished && (
@@ -223,7 +227,7 @@ export function RunExecutor({ owner, run, policies, refresh, onClose, onComplete
       )}
       {!finished && (
         <div className="mt-2 grid grid-cols-2 gap-2" role="group" aria-label="How to send">
-          {([["wallet", "Confirm each", `${run.lines.length} wallet confirmation${run.lines.length === 1 ? "" : "s"}`, Wallet], ["agent", "Sign once", agent.ready ? "Auto-pay sends them" : "Auto-pay not ready", Bot]] as const).map(([id, label, note, Icon]) => (
+          {([["wallet", "Use my wallet", confirmNote, Wallet], ["agent", "Sign once", agent.ready ? "Auto-pay sends them" : "Auto-pay not ready", Bot]] as const).map(([id, label, note, Icon]) => (
             <button key={id} type="button" disabled={running} aria-pressed={via === id} onClick={() => { setVia(id); setChose(true); }}
               className={cn("rounded-2xl border p-3.5 text-left transition", via === id ? "border-primary bg-primary/10" : "border-border hover:bg-muted", running && "opacity-60")}>
               <Icon className={cn("size-4", via === id ? "text-primary" : "text-muted-foreground")} />

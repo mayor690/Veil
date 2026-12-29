@@ -17,6 +17,9 @@ import { toISODate, useRuns, type PayRun } from "@/lib/veil/runs";
 import { cn } from "@/lib/utils";
 import { ContractFeeNote } from "@/components/ui/contract-fee";
 import { feeFor, useContractSettings } from "@/lib/veil/contract-state";
+import { DirectBatchSheet } from "./direct-batch-sheet";
+import { useRevealed } from "@/lib/veil/revealed";
+import { useTokenState } from "@/lib/veil/token-state";
 import { CsvImport } from "./csv-import";
 import { RecipientPicker } from "./recipient-picker";
 
@@ -27,11 +30,17 @@ function units(v: string): bigint | null {
   try { const n = parseUnits(v || "0", TOKENS.decimals); return n > 0n && n <= MAX_AMOUNT ? n : null; } catch { return null; }
 }
 
-/** Pay several people from one spending rule in one go: the same amount each, a total split equally, or custom amounts. */
+/**
+ * Pay several people in one go: the same amount each, a total split equally, or custom amounts.
+ * With a spending rule, payments run under its limits. Without one, they go straight from your private balance,
+ * the same as a quick send, and you can pick anyone from your saved payees.
+ */
 export function MultiPayout({ owner, policy, ready, onAddFunds, refresh }: {
-  owner: Address; policy: LivePolicy; ready: boolean; onAddFunds: () => void; refresh: () => Promise<void>;
+  owner: Address; policy?: LivePolicy; ready: boolean; onAddFunds: () => void; refresh: () => Promise<void>;
 }) {
-  const { nameOf, find } = usePayees(owner);
+  const { nameOf, find, payees } = usePayees(owner);
+  const { state: tokenState } = useTokenState(owner);
+  const clear = useRevealed();
   const { save } = useRuns(owner);
   const [selected, setSelected] = useState<Address[]>([]);
   const [mode, setMode] = useState<Mode>("each");
@@ -45,8 +54,9 @@ export function MultiPayout({ owner, policy, ready, onAddFunds, refresh }: {
   // Everyone on the rule, plus anyone added or imported here. New people join the rule when you send.
   const everyone = useMemo(() => {
     const seen = new Set<string>();
-    return [...policy.recipients, ...selected].filter((a) => !isSelf(a, owner) && (seen.has(a.toLowerCase()) ? false : (seen.add(a.toLowerCase()), true)));
-  }, [policy.recipients, selected, owner]);
+    const base = policy ? policy.recipients : payees.map((p) => p.address);
+    return [...base, ...selected].filter((a) => !isSelf(a, owner) && (seen.has(a.toLowerCase()) ? false : (seen.add(a.toLowerCase()), true)));
+  }, [policy, payees, selected, owner]);
 
   const lines = useMemo(() => {
     if (custom) return sel.map((to) => ({ to, amount: custom[to.toLowerCase()] ?? "" }));
@@ -67,7 +77,11 @@ export function MultiPayout({ owner, policy, ready, onAddFunds, refresh }: {
 
   const toggle = (a: Address) => isSelf(a, owner) ? undefined : setSelected((s) => (s.some((x) => x.toLowerCase() === a.toLowerCase()) ? s.filter((x) => x.toLowerCase() !== a.toLowerCase()) : [...s, a]));
   const editLine = (to: Address, v: string) => setCustom({ ...Object.fromEntries(lines.map((l) => [l.to.toLowerCase(), l.amount])), [to.toLowerCase()]: v });
-  const adhoc: PayRun = { id: "adhoc", name: `Payment to ${lines.length} people`, cadence: "once", nextDue: toISODate(new Date()), policyId: policy.id, lines };
+  const adhoc: PayRun | undefined = policy ? { id: "adhoc", name: `Payment to ${lines.length} people`, cadence: "once", nextDue: toISODate(new Date()), policyId: policy.id, lines } : undefined;
+  // Without a rule, nothing stops you sending more than you have, and the token would quietly move nothing. Say so first.
+  const balance = tokenState ? clear[tokenState.cusdcHandle] : undefined;
+  const totalUnits = parsed.reduce<bigint>((n, u) => n + (u ?? 0n), 0n);
+  const tooMuch = !policy && balance !== undefined && totalUnits > balance;
 
   return (
     <div className="space-y-7">
@@ -91,7 +105,8 @@ export function MultiPayout({ owner, policy, ready, onAddFunds, refresh }: {
             );
           })}
         </div>
-        <div className="mt-4"><p className="mb-2 text-xs text-muted-foreground">Add someone else</p><RecipientPicker owner={owner} allowed={[]} value="" onChange={(a) => { if (a && !selected.some((x) => x.toLowerCase() === a.toLowerCase())) setSelected((s) => [...s, a]); }} /></div>
+        {everyone.length === 0 && !policy && <p className="mt-2.5 text-xs text-muted-foreground">Your saved payees show up here. Search below to add someone by name, @username or address.</p>}
+        <div className="mt-4"><p className="mb-2 text-xs text-muted-foreground">{policy ? "Add someone else" : "Add someone by name, @username or address"}</p><RecipientPicker owner={owner} allowed={[]} value="" onChange={(a) => { if (a && !selected.some((x) => x.toLowerCase() === a.toLowerCase())) setSelected((s) => [...s, a]); }} /></div>
         <button type="button" onClick={() => setImporting(true)} className="mt-4 flex min-h-16 w-full items-center gap-3.5 rounded-3xl border border-dashed border-border-strong bg-muted/50 px-4 text-left transition hover:bg-muted">
           <span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary/10 text-primary"><FileUp className="size-5" /></span>
           <span><span className="block text-sm font-medium">Import from a spreadsheet</span><span className="block text-xs text-muted-foreground">Upload a CSV or text file, or paste rows</span></span>
@@ -136,24 +151,26 @@ export function MultiPayout({ owner, policy, ready, onAddFunds, refresh }: {
         </>
       )}
 
-      {valid && <ContractFeeNote total={feeTotal} />}
+      {valid && policy && <ContractFeeNote total={feeTotal} />}
+      {tooMuch && <p role="alert" className="rounded-2xl bg-warning/10 p-3.5 text-sm text-warning">That is more than your private balance.</p>}
 
       {!ready && <p className="rounded-2xl bg-warning/10 p-3.5 text-sm text-warning">Add money first so you can send. <button type="button" onClick={onAddFunds} className="font-medium underline">Add money</button></p>}
 
       <div>
-        <button type="button" className={button("primary", "w-full py-3.5 text-base")} disabled={!valid || !ready} onClick={() => setRunning(true)}>
+        <button type="button" className={button("primary", "w-full py-3.5 text-base")} disabled={!valid || !ready || tooMuch} onClick={() => setRunning(true)}>
           <Lock className="size-4" />
           {valid ? `Review and send to ${lines.length} ${lines.length === 1 ? "person" : "people"} · ${usd(total)}` : sel.length ? "Enter an amount for everyone" : "Choose who to pay"}
         </button>
-        {valid && <button type="button" className={button("ghost", "mt-2 w-full")} onClick={() => setSaving(true)}><Save className="size-4" />Save as a schedule to repeat it</button>}
-        <p className="mt-3 text-center text-xs text-muted-foreground">Each payment is private. Others can see who was paid and when, never the amounts.</p>
+        {valid && policy && <button type="button" className={button("ghost", "mt-2 w-full")} onClick={() => setSaving(true)}><Save className="size-4" />Save as a schedule to repeat it</button>}
+        <p className="mt-3 text-center text-xs text-muted-foreground">Each payment is private. Others can see who was paid and when, never the amounts.{!policy && " No spending rule is needed."}</p>
       </div>
 
-      {importing && <CsvImport owner={owner} allowed={policy.recipients} onClose={() => setImporting(false)}
+      {importing && <CsvImport owner={owner} allowed={policy?.recipients ?? []} onClose={() => setImporting(false)}
         onAdd={(rows) => { setSelected(rows.map((r) => r.to)); setCustom(Object.fromEntries(rows.map((r) => [r.to.toLowerCase(), r.amount]))); }} />}
-      {saving && <RunEditor owner={owner} policies={[policy]} prefill={{ policyId: policy.id, lines }} onClose={() => setSaving(false)}
+      {saving && policy && <RunEditor owner={owner} policies={[policy]} prefill={{ policyId: policy.id, lines }} onClose={() => setSaving(false)}
         onSave={(r) => { save(r); setSaving(false); notify({ tone: "success", title: "Schedule saved", body: "Find it under Auto-pay." }); }} />}
-      {running && <RunExecutor owner={owner} run={adhoc} policies={[policy]} refresh={refresh} onClose={() => setRunning(false)} onComplete={() => {}} />}
+      {running && policy && adhoc && <RunExecutor owner={owner} run={adhoc} policies={[policy]} refresh={refresh} onClose={() => setRunning(false)} onComplete={() => {}} />}
+      {running && !policy && <DirectBatchSheet owner={owner} lines={lines} refresh={refresh} onClose={() => setRunning(false)} />}
     </div>
   );
 }

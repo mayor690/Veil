@@ -100,6 +100,23 @@ function SendReceipt({ payment, direct, amount, to, at, me, run, busy, lastHash,
   );
 }
 
+/** The optional "Spending rule" switch. Off means money goes straight from your private balance, with no limits and nothing to set up. */
+function RuleSwitch({ checked, onChange, className, children }: { checked: boolean; onChange: (v: boolean) => void; className?: string; children?: React.ReactNode }) {
+  return (
+    <div className={cn("rounded-2xl bg-muted p-4", className)}>
+      <label className="flex cursor-pointer items-center justify-between gap-4">
+        <span className="min-w-0">
+          <span className="block text-sm font-medium">Spending rule</span>
+          <span className="mt-0.5 block text-xs text-muted-foreground">Optional. Limits and approvals</span>
+        </span>
+        <input type="checkbox" role="switch" className="peer sr-only" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+        <span aria-hidden className="relative h-7 w-12 shrink-0 rounded-full bg-border-strong transition peer-checked:bg-primary peer-focus-visible:ring-2 peer-focus-visible:ring-ring after:absolute after:left-0.5 after:top-0.5 after:size-6 after:rounded-full after:bg-white after:shadow after:transition peer-checked:after:translate-x-5" />
+      </label>
+      {children}
+    </div>
+  );
+}
+
 export function PayCard({ address, policies, payments, run, busy, lastTx, ready, onAddFunds, onError, refresh }: {
   refresh: () => Promise<void>; address: Address; policies: LivePolicy[]; payments: LivePayment[]; run: Run; busy: string; lastTx?: act.Tx; ready: boolean; onAddFunds: () => void; onError: (m: string) => void;
 }) {
@@ -293,17 +310,22 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
         ))}
       </div>
       {many ? (
-        policy ? (
-          <>
-            {rulePicker}
+        <>
+          <RuleSwitch checked={useRule} onChange={setUseRule}>
+            {useRule && policy && <div className="mt-3 border-t border-border pt-3">{rulePicker}{usable.length === 1 && <p className="text-xs text-muted-foreground">Paying under <span className="text-foreground">{policy.label}</span>.</p>}</div>}
+          </RuleSwitch>
+          {!useRule ? (
+            <div className="mt-6"><MultiPayout key="direct" owner={address} ready={ready} onAddFunds={onAddFunds} refresh={refresh} /></div>
+          ) : policy ? (
             <div className="mt-6"><MultiPayout key={policy.id} owner={address} policy={policy} ready={ready} onAddFunds={onAddFunds} refresh={refresh} /></div>
-          </>
-        ) : (
-          <div className="py-6 text-center">
-            <p className="text-sm text-muted-foreground">Several people need a spending rule.</p>
-            <Link href="/policies?new=1" className={button("primary", "mt-5")}>Create a spending rule</Link>
-          </div>
-        )
+          ) : (
+            <div className="py-6 text-center">
+              <p className="text-sm text-muted-foreground">Paying under a spending rule needs a rule to pay under.</p>
+              <Link href="/policies?new=1" className={button("primary", "mt-5")}>Create a spending rule</Link>
+              <button type="button" className={button("ghost", "mt-2 w-full")} onClick={() => setUseRule(false)}>Send without a rule instead</button>
+            </div>
+          )}
+        </>
       ) : (
       <form onSubmit={(e) => { e.preventDefault(); void submit(); }}>
         {requestError && (
@@ -354,15 +376,7 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
           <AmountEntry id="payout-amount" value={amount} onChange={setAmount} chips={["100", "500", "1000", "2500"]} />
         </div>
 
-        <div className="mt-6 rounded-2xl bg-muted p-4">
-          <label className="flex cursor-pointer items-center justify-between gap-4">
-            <span className="min-w-0">
-              <span className="block text-sm font-medium">Spending rule</span>
-              <span className="mt-0.5 block text-xs text-muted-foreground">Limits and approvals</span>
-            </span>
-            <input type="checkbox" role="switch" className="peer sr-only" checked={useRule} onChange={(e) => setUseRule(e.target.checked)} />
-            <span aria-hidden className="relative h-7 w-12 shrink-0 rounded-full bg-border-strong transition peer-checked:bg-primary peer-focus-visible:ring-2 peer-focus-visible:ring-ring after:absolute after:left-0.5 after:top-0.5 after:size-6 after:rounded-full after:bg-white after:shadow after:transition peer-checked:after:translate-x-5" />
-          </label>
+        <RuleSwitch checked={useRule} onChange={setUseRule} className="mt-6">
           {useRule && (
             <div className="mt-3 border-t border-border pt-3">
               {rulePicker}
@@ -370,7 +384,7 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
               {policy && usable.length === 1 && <p className="text-xs text-muted-foreground">Paying under <span className="text-foreground">{policy.label}</span>.</p>}
             </div>
           )}
-        </div>
+        </RuleSwitch>
 
         {useRule && <ContractFeeNote units={units} className="mt-4" />}
         {tooMuch && <p role="alert" className="mt-4 text-sm text-warning">{ruleFee > 0n ? "More than your private balance, with the Veil fee." : "More than your private balance."}</p>}
