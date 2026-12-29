@@ -133,9 +133,28 @@ export function useShareExpiries(id: number, auditors: string[], enabled = true)
   return map;
 }
 
-/** "Expires Jan 5", "Expired Jan 5", or empty when the share never expires. */
+/** How long is left, in words: "6 days left", "5h 12m left", "40 min left". */
+export function timeLeft(expiresAt: number, now = Date.now()): string {
+  const s = Math.max(0, Math.floor(expiresAt - now / 1000));
+  if (s >= 2 * 86_400) return `${Math.floor(s / 86_400)} days left`;
+  if (s >= 3_600) return `${Math.floor(s / 3_600)}h ${Math.floor((s % 3_600) / 60)}m left`;
+  if (s >= 60) return `${Math.floor(s / 60)} min left`;
+  return "Under a minute left";
+}
+
+/** Re-renders now and then so a countdown stays honest while the screen is open. */
+export function useNow(everyMs = 30_000): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), everyMs);
+    return () => window.clearInterval(id);
+  }, [everyMs]);
+  return now;
+}
+
+/** "6 days left (Jan 5)", "Expired Jan 5", or empty when the share never expires. */
 export function expiryLabel(expiresAt: number | undefined): string {
   if (!expiresAt) return "";
   const day = new Date(expiresAt * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric" });
-  return isExpired(expiresAt) ? `Expired ${day}` : `Expires ${day}`;
+  return isExpired(expiresAt) ? `Expired ${day}` : `${timeLeft(expiresAt)} (${day})`;
 }

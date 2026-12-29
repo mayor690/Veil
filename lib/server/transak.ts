@@ -113,7 +113,7 @@ async function accessToken(force = false): Promise<string> {
   return (await refreshToken()).token;
 }
 
-export type BuyInput = { side?: "BUY" | "SELL"; address: string; ip: string; referrerDomain: string; theme?: "dark" | "light"; returnUrl?: string; orderId: string };
+export type BuyInput = { /** Test checkout that can't sell USDC: leave the coin open so BNB can be picked and the screens walked through. */ openCoin?: boolean; side?: "BUY" | "SELL"; address: string; ip: string; referrerDomain: string; theme?: "dark" | "light"; returnUrl?: string; orderId: string };
 
 /**
  * A one-time widget link for this wallet. USDC on BNB Smart Chain.
@@ -125,7 +125,7 @@ export async function createWidgetUrl(i: BuyInput): Promise<string> {
     apiKey: apiKey(),
     referrerDomain: i.referrerDomain,
     productsAvailed: sell ? "SELL" : "BUY",
-    cryptoCurrencyCode: "USDC",
+    ...(i.openCoin ? { defaultCryptoCurrency: "BNB" } : { cryptoCurrencyCode: "USDC" }),
     network: "bsc",
     themeColor: "6a55e0",
     hideMenu: true,

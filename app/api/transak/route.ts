@@ -35,6 +35,7 @@ export async function POST(req: Request) {
   try {
     const url = await createWidgetUrl({
       side,
+      openCoin: side === "SELL" && transakSandbox() && !(await transakSellsUsdc()),
       address: getAddress(body.address),
       ip,
       referrerDomain: host,

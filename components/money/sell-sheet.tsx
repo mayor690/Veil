@@ -38,9 +38,9 @@ export function SellSheet({ address, onClose, onTransfer, limited }: { address: 
     else if (e.kind === "transfer") {
       const t = readTransfer(e);
       if (t) onTransfer(t);
-      else { setFrame(""); setPhase("idle"); setError("Transak asked for something other than USDC on BNB Smart Chain, so nothing was filled in. You can still use Send out."); }
+      else { setFrame(""); setPhase("idle"); setError(limited ? "Test walkthrough done. Transak asked for BNB, and Veil only sends USDC, so nothing was filled in. Live sells USDC." : "Transak asked for something other than USDC on BNB Smart Chain, so nothing was filled in. You can still use Send out."); }
     }
-  }, [onTransfer]);
+  }, [onTransfer, limited]);
 
   /** In the app by default. `tab` is the fallback for a phone or browser that won't load it here. */
   async function start(tab = false) {
@@ -86,7 +86,7 @@ export function SellSheet({ address, onClose, onTransfer, limited }: { address: 
           {error && <p role="alert" className="rounded-2xl bg-warning/10 p-3.5 text-sm text-warning">{error}</p>}
           {opened && <p role="status" className="flex items-center gap-2 px-1 text-sm text-muted-foreground"><Loader2 className="size-4 shrink-0 animate-spin" />Waiting for your USDC to leave your wallet…</p>}
           {error && <button type="button" className="px-1 text-xs text-muted-foreground underline" onClick={() => void start(true)}>Open in a new tab instead</button>}
-          {limited ? <p className="px-1 text-xs text-muted-foreground">Test mode. Transak’s test checkout can’t sell USDC on BNB Smart Chain, so expect an error on the next screen. Live works.</p> : isTestnet && <p className="px-1 text-xs text-muted-foreground">Test mode. Transak’s test checkout doesn’t take real tokens.</p>}
+          {limited ? <p className="px-1 text-xs text-muted-foreground">Test mode. Transak’s test checkout can’t sell USDC on BNB Smart Chain, so you can pick BNB and walk through the screens. Veil only sends USDC, so nothing is filled in at the end. Live works.</p> : isTestnet && <p className="px-1 text-xs text-muted-foreground">Test mode. Transak’s test checkout doesn’t take real tokens.</p>}
         </div>
       )}
     </Sheet>

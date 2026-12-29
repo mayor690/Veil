@@ -27,6 +27,7 @@ import { StatementSheet } from "./statement-sheet";
 import { formatDisplay } from "@/lib/currency-store";
 import { QuickSends } from "./quick-sends";
 import { PreviousActivity } from "./previous-activity";
+import { SharedProofs } from "./shared-proofs";
 import { EXPIRIES, expiresAtFor, type ExpiryId } from "@/lib/veil/expiry";
 import { usePayrollV2 } from "@/lib/veil/version";
 import { CashOuts } from "./cash-outs";
@@ -277,6 +278,7 @@ export function LiveActivity() {
 
       <div className="max-w-3xl">
         <CashOuts me={address} />
+        <SharedProofs me={address} />
         <QuickSends me={address} />
         {loading && !snap ? (
           <div className="h-40 animate-pulse rounded-3xl bg-card" role="status" aria-label="Loading activity" />
