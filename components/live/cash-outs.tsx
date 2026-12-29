@@ -2,6 +2,7 @@
 import { useEffect } from "react";
 import { ExternalLink, Landmark } from "lucide-react";
 import type { Address } from "viem";
+import { Fold } from "@/components/ui/fold";
 import { Badge } from "@/components/ui/badge";
 import { Veiled } from "@/components/privacy";
 import { money, PeekButton } from "./secret";
@@ -35,12 +36,11 @@ export function CashOuts({ me }: { me: Address }) {
 
   if (list.length === 0) return null;
   return (
-    <section className="mb-6" aria-label="Cash outs">
-      <h2 className="mb-2 px-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">Cash outs</h2>
+    <Fold id="cash-outs" title="Cash outs" count={list.length} summary={pending.length ? `${pending.length} pending` : undefined}>
       <ul className="divide-y divide-border overflow-hidden rounded-3xl border border-border bg-card shadow-[var(--shadow-soft)]">
         {list.slice(0, 10).map((r) => <Row key={r.id} r={r} me={me} />)}
       </ul>
-    </section>
+    </Fold>
   );
 }
 

@@ -3,6 +3,7 @@ import { TOKENS } from "@/lib/veil/config";
 import { PeekButton } from "./secret";
 import { ExternalLink, Zap } from "lucide-react";
 import type { Address } from "viem";
+import { Fold } from "@/components/ui/fold";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Veiled } from "@/components/privacy";
@@ -25,8 +26,8 @@ export function QuickSends({ me }: { me: Address }) {
   const [detail, setDetail] = useState<Detail>();
   if (sends.length === 0) return null;
   return (
-    <section className="mb-6" aria-label="Quick sends">
-      <h2 className="mb-2 px-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">Quick sends</h2>
+    <>
+    <Fold id="quick-sends" title="Quick sends" count={sends.length} defaultOpen={false} summary={`Latest: ${nameOf(sends[0].to) || shortAddress(sends[0].to)}`}>
       <ul className="divide-y divide-border overflow-hidden rounded-3xl border border-border bg-card shadow-[var(--shadow-soft)]">
         {sends.slice(0, 10).map((s) => {
           const moved = s.handle ? clear[s.handle] : undefined;
@@ -48,7 +49,8 @@ export function QuickSends({ me }: { me: Address }) {
           );
         })}
       </ul>
+    </Fold>
       {detail && <TransactionSheet owner={me} detail={detail} policies={[]} onClose={() => setDetail(undefined)} />}
-    </section>
+    </>
   );
 }

@@ -1,8 +1,9 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { ChevronDown, ShieldCheck } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { getAddress, type Address } from "viem";
 import { Avatar } from "@/components/ui/avatar";
+import { Fold } from "@/components/ui/fold";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { usePayees } from "@/lib/veil/book";
@@ -62,9 +63,8 @@ export function SharedProofs({ me }: { me: Address }) {
   };
 
   return (
-    <section className="mb-4 rounded-3xl border border-border bg-card" aria-label="Proofs you shared">
-      <h2 className="flex items-center gap-2 px-4 pt-4 text-xs font-medium uppercase tracking-wide text-muted-foreground"><ShieldCheck className="size-3.5" />Proofs you shared</h2>
-      <ul className="divide-y divide-border">
+    <Fold id="shared-proofs" title="Proofs you shared" count={groups.length} defaultOpen={false} summary={groups.length === 1 ? nameOf(groups[0].auditor) : undefined}>
+      <ul className="divide-y divide-border overflow-hidden rounded-3xl border border-border bg-card shadow-[var(--shadow-soft)]">
         {groups.map((g) => {
           const k = g.auditor.toLowerCase();
           const sum = summary(g);
@@ -95,6 +95,6 @@ export function SharedProofs({ me }: { me: Address }) {
           );
         })}
       </ul>
-    </section>
+    </Fold>
   );
 }

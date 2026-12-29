@@ -26,6 +26,7 @@ import { StatementSheet } from "./statement-sheet";
 import { formatDisplay } from "@/lib/currency-store";
 import { QuickSends } from "./quick-sends";
 import { PreviousActivity } from "./previous-activity";
+import { Fold } from "@/components/ui/fold";
 import { SharedProofs } from "./shared-proofs";
 import { EXPIRIES, expiresAtFor, type ExpiryId } from "@/lib/veil/expiry";
 import { usePayrollV2 } from "@/lib/veil/version";
@@ -310,19 +311,17 @@ export function LiveActivity() {
             )}
 
             {showHeld && (
-              <section className="mt-6" aria-label="Needs your OK">
-                <h2 className="mb-2 px-1 text-xs font-medium uppercase tracking-wide text-warning">Needs your OK · {heldList.length}</h2>
+              <Fold id="held" title="Needs your OK" count={heldList.length} tone="warning" persist={false} forceOpen={filter === "held" || !!needle ? true : undefined} className="mt-6">
                 <ul className={cn(card, "border-warning/30 bg-warning/5")}>{heldList.map((p) => item(p))}</ul>
-              </section>
+              </Fold>
             )}
 
             {filter !== "held" && filter !== "not-paid" && (
               <div className="mt-6 space-y-6">
-                {days.map((d) => (
-                  <section key={d.label} aria-label={d.label}>
-                    <h2 className="mb-2 px-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">{d.label}</h2>
+                {days.map((d, i) => (
+                  <Fold key={d.label} id={`day-${d.label}`} title={d.label} count={d.items.length} persist={false} defaultOpen={i < 2} forceOpen={needle || filter !== "all" ? true : undefined} className="mb-0">
                     <ul className={card}>{d.items.map((p) => item(p))}</ul>
-                  </section>
+                  </Fold>
                 ))}
                 {main.length > mainShown.length && (
                   <button type="button" className={button("secondary", "w-full")} onClick={() => setLimit((n) => n + PAGE)}>Show {Math.min(PAGE, main.length - mainShown.length)} more</button>

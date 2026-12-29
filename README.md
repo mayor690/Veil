@@ -209,6 +209,10 @@ Each card in Activity, Received and Quick sends has a small eye. It shows that o
 - **Share proof** on one payment offers **No expiry, 7 days or 30 days** on the v2 contract, the same choices as sharing a whole spending rule. The older contract cannot carry an expiry, so the choice is hidden there.
 - **Activity → Previous contract** lists payments you made on the earlier contract, read-only, below the current ones. You can decrypt each amount with your wallet. Nothing there can send, approve or share. See `NEXT_PUBLIC_VEIL_PREVIOUS_PAYROLL_ADDRESS`.
 
+### Collapsible Activity sections
+
+Every block on **Activity** has a tappable heading with a count: Cash outs, Proofs you shared, Quick sends, Needs your OK and each day. Quick sends and Proofs you shared start closed so the page opens on your payments, and your choice is remembered on this device. Today and yesterday start open, older days start closed, and a search or filter opens whatever it finds.
+
 ### Proofs you shared
 
 **Activity → Proofs you shared** lists who you have shared payment proofs with, how many payments, and a live countdown to the soonest expiry ("6 days left"). It turns amber under two days, and tapping a row shows each payment's own countdown. A share can't be taken back onchain, so the expiry is what ends it: Veil stops showing the amount after that time. The list is built from shares made on this device, and the older contract can't carry an expiry, so there it just says "Shared".
