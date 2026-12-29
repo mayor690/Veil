@@ -114,7 +114,8 @@ export async function createWidgetUrl(i: BuyInput): Promise<string> {
     hideMenu: true,
     exchangeScreenTitle: sell ? "Sell USDC" : "Buy USDC",
     partnerOrderId: i.orderId,
-    ...(sell ? {} : { walletAddress: i.address, disableWalletAddressForm: true }),
+    // Selling: when it is time to send the USDC, hand the details back to Veil instead of showing a bare address.
+    ...(sell ? { walletRedirection: true } : { walletAddress: i.address, disableWalletAddressForm: true }),
   };
   if (i.theme) widgetParams.colorMode = i.theme === "dark" ? "DARK" : "LIGHT";
   if (i.returnUrl?.startsWith("https://")) widgetParams.redirectURL = i.returnUrl;

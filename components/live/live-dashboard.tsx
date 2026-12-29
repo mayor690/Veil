@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowRight, AtSign, BellRing, Check, Send, Users, Wallet } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -12,6 +12,7 @@ import { SendOutSheet } from "@/components/money/send-out-sheet";
 import { CashOutSheet } from "@/components/money/cash-out-sheet";
 import { SellSheet } from "@/components/money/sell-sheet";
 import { useTransak } from "@/components/payouts/buy-panel";
+import { readTransfer, type TransakTransfer } from "@/lib/veil/transak-transfer";
 import { useDaya } from "@/lib/veil/daya";
 import { useProfile } from "@/lib/veil/profile";
 import { COPY } from "@/lib/copy";
@@ -115,6 +116,15 @@ export function LiveDashboard() {
   const [sheet, setSheet] = useState<"add" | "withdraw" | "sendout" | "cashout" | "sell">();
   const daya = useDaya();
   const transak = useTransak();
+  const [sendPrefill, setSendPrefill] = useState<TransakTransfer>();
+  // Selling in a new tab: Transak sends you back here with where to send the USDC. Open Send out with it filled in.
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    if (!q.get("sold")) return;
+    const t = readTransfer({ to: q.get("walletAddress") ?? "", amount: q.get("cryptoAmount") ?? "", symbol: q.get("cryptoCurrency") ?? "", network: q.get("network") ?? "", orderId: q.get("orderId") ?? undefined });
+    window.history.replaceState(null, "", window.location.pathname);
+    if (t) { setSendPrefill(t); setSheet("sendout"); }
+  }, []);
   const [claimOpen, setClaimOpen] = useState(false);
   const [profile] = useProfile(address);
   const [detail, setDetail] = useState<Detail>();
@@ -185,9 +195,9 @@ export function LiveDashboard() {
       {detail && <TransactionSheet owner={address} detail={detail} policies={policies} onClose={() => setDetail(undefined)} />}
       {sheet === "add" && <AddMoneySheet address={address} run={run} busy={busy} onClose={() => setSheet(undefined)} />}
       {sheet === "withdraw" && <WithdrawSheet address={address} run={run} busy={busy} onClose={() => setSheet(undefined)} onSendOut={() => setSheet("sendout")} onCashOut={daya?.enabled && daya.offramp.ready ? () => setSheet("cashout") : undefined} onSell={transak?.enabled && transak.sell ? () => setSheet("sell") : undefined} />}
-      {sheet === "sell" && <SellSheet address={address} onClose={() => setSheet(undefined)} />}
+      {sheet === "sell" && <SellSheet address={address} onClose={() => setSheet(undefined)} onTransfer={(t) => { setSendPrefill(t); setSheet("sendout"); }} />}
       {sheet === "cashout" && <CashOutSheet address={address} run={run} busy={busy} onClose={() => setSheet(undefined)} />}
-      {sheet === "sendout" && <SendOutSheet address={address} run={run} busy={busy} onClose={() => setSheet(undefined)} />}
+      {sheet === "sendout" && <SendOutSheet address={address} run={run} busy={busy} prefill={sendPrefill} onClose={() => { setSheet(undefined); setSendPrefill(undefined); }} />}
       {claimOpen && <ClaimSheet address={address} onClose={() => setClaimOpen(false)} />}
     </>
   );

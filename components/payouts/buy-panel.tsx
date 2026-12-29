@@ -41,9 +41,9 @@ export function BuyPanel({ address, status, onMove }: { address: Address; status
   const arrived = opened && baseline.current !== undefined && t && t.usdc > baseline.current;
 
   const onEvent = useCallback((e: TransakEvent) => {
-    if (e === "ordered") { setOrdered(true); setPhase("opened"); }
-    else if (e === "closed") { setFrame(""); setPhase((p) => (p === "opened" ? p : "idle")); }
-    else setError("That order didn’t go through. You can try again.");
+    if (e.kind === "ordered") { setOrdered(true); setPhase("opened"); }
+    else if (e.kind === "closed") { setFrame(""); setPhase((p) => (p === "opened" ? p : "idle")); }
+    else if (e.kind === "failed") setError("That order didn’t go through. You can try again.");
   }, []);
 
   /** In the app by default. `tab` is the fallback for a phone or browser that won't load it here. */

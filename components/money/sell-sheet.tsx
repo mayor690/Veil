@@ -9,12 +9,13 @@ import { TransakFrame, type TransakEvent } from "@/components/ui/transak-frame";
 import { isTestnet } from "@/lib/chains";
 import { COPY } from "@/lib/copy";
 import { invalidateTokens, useTokenState } from "@/lib/veil/token-state";
+import { readTransfer, type TransakTransfer } from "@/lib/veil/transak-transfer";
 
 /**
  * Sell USDC for money in a bank or card through Transak. Transak asks for the amount, checks who you are and shows where
  * to send the USDC. It comes from your public balance, so withdraw from private first. We watch the balance and say when it left.
  */
-export function SellSheet({ address, onClose }: { address: Address; onClose: () => void }) {
+export function SellSheet({ address, onClose, onTransfer }: { address: Address; onClose: () => void; /** Transak says where to send the USDC. The send-out sheet opens with it filled in. */ onTransfer: (t: TransakTransfer) => void }) {
   const { state: t } = useTokenState(address);
   const [phase, setPhase] = useState<"idle" | "working" | "opened">("idle");
   const [frame, setFrame] = useState("");
@@ -31,10 +32,15 @@ export function SellSheet({ address, onClose }: { address: Address; onClose: () 
   }, [opened]);
 
   const onEvent = useCallback((e: TransakEvent) => {
-    if (e === "ordered") setPhase("opened");
-    else if (e === "closed") { setFrame(""); setPhase((p) => (p === "opened" ? p : "idle")); }
-    else setError("That order didn’t go through. You can try again.");
-  }, []);
+    if (e.kind === "ordered") setPhase("opened");
+    else if (e.kind === "closed") { setFrame(""); setPhase((p) => (p === "opened" ? p : "idle")); }
+    else if (e.kind === "failed") setError("That order didn’t go through. You can try again.");
+    else if (e.kind === "transfer") {
+      const t = readTransfer(e);
+      if (t) onTransfer(t);
+      else { setFrame(""); setPhase("idle"); setError("Transak asked for something other than USDC on BNB Smart Chain, so nothing was filled in. You can still use Send out."); }
+    }
+  }, [onTransfer]);
 
   /** In the app by default. `tab` is the fallback for a phone or browser that won't load it here. */
   async function start(tab = false) {

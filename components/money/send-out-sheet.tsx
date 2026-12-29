@@ -35,7 +35,7 @@ function Address6({ a }: { a: string }) {
  * from your public balance (one transaction), or straight from your private balance
  * (it is withdrawn first, then sent: two transactions in one flow).
  */
-export function SendOutSheet({ address, run, busy, onClose }: { address: Address; run: Run; busy: string; onClose: () => void }) {
+export function SendOutSheet({ address, run, busy, onClose, prefill }: { address: Address; run: Run; busy: string; onClose: () => void; /** Filled in by Transak when you sell. You still review and confirm. */ prefill?: { to: string; amount: string } }) {
   // External sends only ever come from the public balance. Private money must be withdrawn to public first.
   const fromPrivate = false as boolean;
   const [token, setToken] = useState<VeilToken>(DEFAULT_TOKEN);
@@ -44,8 +44,8 @@ export function SendOutSheet({ address, run, busy, onClose }: { address: Address
   const stage = useStage();
   const { find, nameOf } = usePayees(address);
   const { sends } = useDirectSends(address);
-  const [to, setTo] = useState("");
-  const [amount, setAmount] = useState("");
+  const [to, setTo] = useState(prefill?.to ?? "");
+  const [amount, setAmount] = useState(prefill?.amount ?? "");
   const [step, setStep] = useState<"form" | "review" | "done">("form");
   const [ack, setAck] = useState(false);
   const [check, setCheck] = useState<DestinationCheck>();
@@ -152,6 +152,7 @@ export function SendOutSheet({ address, run, busy, onClose }: { address: Address
           <div>
             <p className="mb-2 text-sm font-medium">To</p>
             <RecipientPicker owner={address} allowed={[]} value={to} onChange={(a) => setTo(a)} />
+            {prefill && to.toLowerCase() === prefill.to.toLowerCase() && <p className="mt-2 text-xs text-muted-foreground">Address and amount from Transak. Check them before you send.</p>}
             {check?.blocked && <p role="alert" className="mt-2 text-xs text-warning">{check.blocked}</p>}
           </div>
           <div>
