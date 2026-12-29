@@ -67,7 +67,11 @@ function ShareProof({ p, me, name, run, busy, slips }: { p: LivePayment; me: Add
   const toPayee = p.recipient.toLowerCase() !== me.toLowerCase() && !slips.has(p.id);
   const v2 = usePayrollV2();
   const expiries = useShareExpiries(p.id, [p.recipient, ...shares.map((r) => r.auditor)], !!v2 && open);
-  const withExpiry = (who: string) => { const l = expiryLabel(expiries[who.toLowerCase()]); return l ? ` · ${l}` : ""; };
+  // Two short lines that wrap on a phone: who, then how long is left.
+  const sharedChip = (who: string, shown: string) => {
+    const l = expiryLabel(expiries[who.toLowerCase()]);
+    return <span key={who} className="block max-w-full rounded-2xl bg-success/10 px-3.5 py-2 text-xs leading-snug text-success"><span className="block break-words">Already shared with {shown}</span>{l && <span className="block opacity-80">{l}</span>}</span>;
+  };
   const [expiry, setExpiry] = useState<ExpiryId>("never");
   // The v2 contract records an expiry that Veil enforces. The older contract has no way to carry one.
   const share = (who: string) => (v2 ? act.grantPaymentAudits(me, [p.id], who, undefined, expiresAtFor(expiry)) : act.grantPaymentAudit(me, p.id, who));
@@ -100,15 +104,15 @@ function ShareProof({ p, me, name, run, busy, slips }: { p: LivePayment; me: Add
           {busy === `slip-${p.id}` ? <Loader2 className="size-3.5 animate-spin" /> : <ReceiptText className="size-3.5" />}Share with {name}
         </button>
       )}
-      {!toPayee && p.recipient.toLowerCase() !== me.toLowerCase() && <Badge tone="success">Already shared with {name}{withExpiry(p.recipient)}</Badge>}
-      {shares.filter((r) => r.auditor.toLowerCase() !== p.recipient.toLowerCase()).map((r) => <Badge key={r.auditor} tone="success">Already shared with {nameOf(r.auditor)}{withExpiry(r.auditor)}</Badge>)}
+      {!toPayee && p.recipient.toLowerCase() !== me.toLowerCase() && sharedChip(p.recipient, name)}
+      {shares.filter((r) => r.auditor.toLowerCase() !== p.recipient.toLowerCase()).map((r) => sharedChip(r.auditor, nameOf(r.auditor)))}
       {(shares.length > 0 || !toPayee) && (
         <button type="button" className={button("secondary", "w-full justify-start px-3")} onClick={async () => { try { await navigator.clipboard.writeText(proofLink(p.id)); notify({ tone: "success", title: "Proof link copied", body: "Only wallets you shared this payment with can open it." }); } catch { notify({ tone: "error", title: "Couldn’t copy" }); } }}>
           <Link2 className="size-3.5" />Copy proof link
         </button>
       )}
       <form className="flex w-full gap-2" onSubmit={async (e) => { e.preventDefault(); if (await run(`audit-${p.id}`, () => share(other), "Proof shared")) { setOther(""); setOpen(false); } }}>
-        <input className="field font-mono text-xs" placeholder="Someone else: wallet address 0x…" value={other} onChange={(e) => setOther(e.target.value)} aria-label="Wallet address to share with" />
+        <input className="field font-mono text-xs" placeholder="Another wallet: 0x…" value={other} onChange={(e) => setOther(e.target.value)} aria-label="Wallet address to share with" />
         <button className={button("primary", "px-3")} disabled={!isAddress(other) || !!busy}>Share</button>
       </form>
     </div>
