@@ -195,7 +195,7 @@ export function LiveDashboard() {
       {detail && <TransactionSheet owner={address} detail={detail} policies={policies} onClose={() => setDetail(undefined)} />}
       {sheet === "add" && <AddMoneySheet address={address} run={run} busy={busy} onClose={() => setSheet(undefined)} />}
       {sheet === "withdraw" && <WithdrawSheet address={address} run={run} busy={busy} onClose={() => setSheet(undefined)} onSendOut={() => setSheet("sendout")} onCashOut={daya?.enabled && daya.offramp.ready ? () => setSheet("cashout") : undefined} onSell={transak?.enabled && transak.sell ? () => setSheet("sell") : undefined} />}
-      {sheet === "sell" && <SellSheet address={address} onClose={() => setSheet(undefined)} onTransfer={(t) => { setSendPrefill(t); setSheet("sendout"); }} />}
+      {sheet === "sell" && <SellSheet address={address} limited={transak?.sellUsdc === false} onClose={() => setSheet(undefined)} onTransfer={(t) => { setSendPrefill(t); setSheet("sendout"); }} />}
       {sheet === "cashout" && <CashOutSheet address={address} run={run} busy={busy} onClose={() => setSheet(undefined)} />}
       {sheet === "sendout" && <SendOutSheet address={address} run={run} busy={busy} prefill={sendPrefill} onClose={() => { setSheet(undefined); setSendPrefill(undefined); }} />}
       {claimOpen && <ClaimSheet address={address} onClose={() => setClaimOpen(false)} />}

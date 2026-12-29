@@ -15,7 +15,7 @@ import { readTransfer, type TransakTransfer } from "@/lib/veil/transak-transfer"
  * Sell USDC for money in a bank or card through Transak. Transak asks for the amount, checks who you are and shows where
  * to send the USDC. It comes from your public balance, so withdraw from private first. We watch the balance and say when it left.
  */
-export function SellSheet({ address, onClose, onTransfer }: { address: Address; onClose: () => void; /** Transak says where to send the USDC. The send-out sheet opens with it filled in. */ onTransfer: (t: TransakTransfer) => void }) {
+export function SellSheet({ address, onClose, onTransfer, limited }: { address: Address; onClose: () => void; /** Transak's test checkout can't sell USDC on BNB Smart Chain, so warn before it errors. */ limited?: boolean; /** Transak says where to send the USDC. The send-out sheet opens with it filled in. */ onTransfer: (t: TransakTransfer) => void }) {
   const { state: t } = useTokenState(address);
   const [phase, setPhase] = useState<"idle" | "working" | "opened">("idle");
   const [frame, setFrame] = useState("");
@@ -86,7 +86,7 @@ export function SellSheet({ address, onClose, onTransfer }: { address: Address; 
           {error && <p role="alert" className="rounded-2xl bg-warning/10 p-3.5 text-sm text-warning">{error}</p>}
           {opened && <p role="status" className="flex items-center gap-2 px-1 text-sm text-muted-foreground"><Loader2 className="size-4 shrink-0 animate-spin" />Waiting for your USDC to leave your wallet…</p>}
           {error && <button type="button" className="px-1 text-xs text-muted-foreground underline" onClick={() => void start(true)}>Open in a new tab instead</button>}
-          {isTestnet && <p className="px-1 text-xs text-muted-foreground">Test mode. Transak’s test checkout doesn’t take real tokens.</p>}
+          {limited ? <p className="px-1 text-xs text-muted-foreground">Test mode. Transak’s test checkout can’t sell USDC on BNB Smart Chain, so expect an error on the next screen. Live works.</p> : isTestnet && <p className="px-1 text-xs text-muted-foreground">Test mode. Transak’s test checkout doesn’t take real tokens.</p>}
         </div>
       )}
     </Sheet>

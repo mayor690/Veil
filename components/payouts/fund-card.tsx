@@ -62,7 +62,7 @@ type Source = "wallet" | "receive" | "card" | "bridge";
 const SOURCES: { id: Source; label: string; icon: typeof Wallet; soon?: boolean }[] = [
   { id: "wallet", label: "My wallet", icon: Wallet },
   { id: "receive", label: "Receive", icon: QrCode },
-  { id: "card", label: "Card or bank", icon: CreditCard, soon: true },
+  { id: "card", label: "Buy", icon: CreditCard, soon: true },
   { id: "bridge", label: "Bridge", icon: ArrowLeftRight, soon: true },
 ];
 
@@ -96,7 +96,7 @@ function WithdrawTiles({ onSendOut, onCashOut, onSell, disabled }: { onSendOut?:
     <TileRow label="Where is the money going?" disabled={disabled} tiles={[
       { id: "withdraw", label: "Withdraw", icon: Wallet, on: true, onClick: () => undefined },
       { id: "cashout", label: "Naira bank", icon: Landmark, on: false, soon: !onCashOut, onClick: onCashOut },
-      { id: "sell", label: "Card or bank", icon: CreditCard, on: false, soon: !onSell, onClick: onSell },
+      { id: "sell", label: "Sell", icon: CreditCard, on: false, soon: !onSell, onClick: onSell },
       { id: "sendout", label: "Send out", icon: Send, on: false, soon: !onSendOut, onClick: onSendOut },
     ]} />
   );

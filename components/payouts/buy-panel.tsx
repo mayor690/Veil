@@ -9,7 +9,7 @@ import { isTestnet } from "@/lib/chains";
 import { TOKENS } from "@/lib/veil/config";
 import { invalidateTokens, useTokenState } from "@/lib/veil/token-state";
 
-export type TransakStatus = { enabled: boolean; sandbox: boolean; /** Selling USDC (off-ramp) is available too. */ sell?: boolean };
+export type TransakStatus = { enabled: boolean; sandbox: boolean; /** Selling USDC (off-ramp) is available too. */ sell?: boolean; /** Transak lists USDC on BNB Smart Chain as sellable. Its test environment does not, live does. */ sellUsdc?: boolean };
 
 /** Is buying switched on? One quick check per page load. */
 export function useTransak(): TransakStatus | undefined {
