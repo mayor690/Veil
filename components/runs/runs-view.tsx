@@ -17,6 +17,7 @@ import { usePayroll, useLive } from "@/lib/veil/use-live";
 import { cn } from "@/lib/utils";
 import { usePayrollV2 } from "@/lib/veil/version";
 import { AutomaticSection, AutomaticSheet } from "./automatic";
+import { useContractSettings } from "@/lib/veil/contract-state";
 import { RunEditor } from "./run-editor";
 import { RunExecutor } from "./run-executor";
 
@@ -39,6 +40,8 @@ function RunCard({
   onDelete: () => void;
 }) {
   const { find, nameOf } = usePayees(owner);
+  const { settings } = useContractSettings();
+  const creationPaused = !!settings?.schedulesPaused;
   const due = dueLabel(run);
   const urgent = due.tone === "warning" && !run.done;
   const exportBlock = validateRunForExport(run, owner);
@@ -88,7 +91,7 @@ function RunCard({
           {run.done ? "Completed" : "Run now"}
         </button>
         {onAutomate && !run.done && !run.scheduleId && (
-          <button type="button" className={button("secondary", "flex-1")} onClick={onAutomate}>
+          <button type="button" className={button("secondary", "flex-1")} onClick={onAutomate} disabled={creationPaused} title={creationPaused ? "Creating new automatic payments is paused for now." : undefined}>
             <Zap className="size-4" />
             Automatic
           </button>

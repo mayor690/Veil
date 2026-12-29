@@ -483,3 +483,19 @@ export async function sendDirect(account: Address, to: Address, amount: bigint, 
     setStage(null);
   }
 }
+
+// ------------------------------------------------------------ contract admin
+// Only the contract's admin wallet can call these. Anyone else's call reverts, so the admin panel only offers them
+// to that wallet. The fee has a hard cap in the contract, and a change waits for a delay before it applies.
+
+export const proposeFee = (account: Address, bps: number, to: Address) => {
+  if (!Number.isInteger(bps) || bps < 0 || bps > 100) throw new Error("A fee is between 0% and 1%.");
+  if (bps > 0 && !isAddress(to)) throw new Error("Enter the wallet that receives the fee.");
+  return send(account, { address: payroll(), abi: payrollAbi, functionName: "proposeFee", args: [bps, bps === 0 && !isAddress(to) ? "0x0000000000000000000000000000000000000000" : to] });
+};
+
+export const applyFee = (account: Address) =>
+  send(account, { address: payroll(), abi: payrollAbi, functionName: "applyFee" });
+
+export const setScheduleCreationPaused = (account: Address, value: boolean) =>
+  send(account, { address: payroll(), abi: payrollAbi, functionName: "setScheduleCreationPaused", args: [value] });

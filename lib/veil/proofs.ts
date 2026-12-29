@@ -112,3 +112,30 @@ export function useProofExpiries(ids: number[], me?: Address) {
   }, [me, key]);
   return state;
 }
+
+/**
+ * When each wallet's share of one payment stops being honored, from the owner's side. Keys are lowercase wallet
+ * addresses, values unix seconds (0 means no expiry). Empty on the older contract.
+ */
+export function useShareExpiries(id: number, auditors: string[], enabled = true) {
+  const [map, setMap] = useState<Record<string, number>>({});
+  const key = auditors.map((a) => a.toLowerCase()).join(",");
+  useEffect(() => {
+    if (!enabled || !PAYROLL_ADDRESS || auditors.length === 0) return;
+    let alive = true;
+    void Promise.all(auditors.map(async (a) => {
+      const got = await readProofExpiries([id], getAddress(a));
+      return [a.toLowerCase(), got[id] ?? 0] as const;
+    })).then((rows) => { if (alive) setMap(Object.fromEntries(rows)); });
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, key, enabled]);
+  return map;
+}
+
+/** "Expires Jan 5", "Expired Jan 5", or empty when the share never expires. */
+export function expiryLabel(expiresAt: number | undefined): string {
+  if (!expiresAt) return "";
+  const day = new Date(expiresAt * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  return isExpired(expiresAt) ? `Expired ${day}` : `Expires ${day}`;
+}

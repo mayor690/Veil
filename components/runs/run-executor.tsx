@@ -23,6 +23,8 @@ import { payrollAbi } from "@/lib/veil/abi";
 import { publicClient } from "@/lib/veil/clients";
 import { loadSnapshotCached } from "@/lib/veil/reads";
 import { isPayrollV2 } from "@/lib/veil/version";
+import { ContractFeeNote } from "@/components/ui/contract-fee";
+import { feeFor, useContractSettings } from "@/lib/veil/contract-state";
 
 type Status = { state: "queued" | "active" | "done" | "failed"; hash?: `0x${string}`; error?: string };
 const usd = (n: number) => formatDisplay(n);
@@ -42,6 +44,9 @@ export function RunExecutor({ owner, run, policies, refresh, onClose, onComplete
   const [chose, setChose] = useState(false);
   // With several payments, one signature beats one confirmation each, so lead with it when the agent can do it.
   useEffect(() => { if (agent.ready && !chose && run.lines.length > 1) setVia("agent"); }, [agent.ready, chose, run.lines.length]);
+
+  const { settings: contractSettings } = useContractSettings();
+  const feeTotal = useMemo(() => run.lines.reduce<bigint>((n, l) => { try { return n + feeFor(parseUnits(l.amount || "0", TOKENS.decimals), contractSettings?.feeBps ?? 0); } catch { return n; } }, 0n), [run.lines, contractSettings]);
 
   const problems = useMemo(() => {
     const out: string[] = [];
@@ -231,6 +236,7 @@ export function RunExecutor({ owner, run, policies, refresh, onClose, onComplete
       {via === "agent" && !finished && !agent.ready && !agent.loading && <p role="status" className="mt-3 rounded-2xl bg-muted p-3.5 text-xs text-muted-foreground">{agent.reason}</p>}
       {agentError && <p role="alert" className="mt-3 rounded-2xl bg-warning/10 p-3.5 text-xs text-warning">{agentError}</p>}
       {missing.length > 0 && !finished && <p className="mt-3 rounded-2xl bg-muted p-3.5 text-xs leading-relaxed text-muted-foreground">{missing.length === 1 ? nameOf(missing[0]) : `${missing.length} people`} will be added to “{policy?.label}” first. {missing.length === 1 ? "That takes" : "That takes"} one extra confirmation each.</p>}
+      {!finished && <ContractFeeNote total={feeTotal} className="mt-3" />}
       {problems.length > 0 && (
         <div role="alert" className="mt-2 space-y-1.5 rounded-2xl bg-warning/10 p-4 text-sm text-warning">
           <p className="flex items-center gap-2 font-medium"><AlertTriangle className="size-4" />Fix this before running</p>

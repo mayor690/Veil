@@ -14,7 +14,7 @@ import * as act from "@/lib/veil/actions";
 import { usePayees } from "@/lib/veil/book";
 import { PAYROLL_ADDRESS, TOKENS } from "@/lib/veil/config";
 import { usePayslips } from "@/lib/veil/payslips";
-import { useSharedByMe } from "@/lib/veil/proofs";
+import { expiryLabel, useShareExpiries, useSharedByMe } from "@/lib/veil/proofs";
 import { proofLink } from "@/lib/share";
 import { notify } from "@/lib/toast";
 import { usePendingApprovals } from "@/lib/veil/pending";
@@ -65,6 +65,8 @@ function ShareProof({ p, me, name, run, busy, slips }: { p: LivePayment; me: Add
   const shares = mine.filter((r) => r.id === p.id);
   const toPayee = p.recipient.toLowerCase() !== me.toLowerCase() && !slips.has(p.id);
   const v2 = usePayrollV2();
+  const expiries = useShareExpiries(p.id, [p.recipient, ...shares.map((r) => r.auditor)], !!v2 && open);
+  const withExpiry = (who: string) => { const l = expiryLabel(expiries[who.toLowerCase()]); return l ? ` · ${l}` : ""; };
   const [expiry, setExpiry] = useState<ExpiryId>("never");
   // The v2 contract records an expiry that Veil enforces. The older contract has no way to carry one.
   const share = (who: string) => (v2 ? act.grantPaymentAudits(me, [p.id], who, undefined, expiresAtFor(expiry)) : act.grantPaymentAudit(me, p.id, who));
@@ -97,8 +99,8 @@ function ShareProof({ p, me, name, run, busy, slips }: { p: LivePayment; me: Add
           {busy === `slip-${p.id}` ? <Loader2 className="size-3.5 animate-spin" /> : <ReceiptText className="size-3.5" />}Share with {name}
         </button>
       )}
-      {!toPayee && p.recipient.toLowerCase() !== me.toLowerCase() && <Badge tone="success">Already shared with {name}</Badge>}
-      {shares.filter((r) => r.auditor.toLowerCase() !== p.recipient.toLowerCase()).map((r) => <Badge key={r.auditor} tone="success">Already shared with {nameOf(r.auditor)}</Badge>)}
+      {!toPayee && p.recipient.toLowerCase() !== me.toLowerCase() && <Badge tone="success">Already shared with {name}{withExpiry(p.recipient)}</Badge>}
+      {shares.filter((r) => r.auditor.toLowerCase() !== p.recipient.toLowerCase()).map((r) => <Badge key={r.auditor} tone="success">Already shared with {nameOf(r.auditor)}{withExpiry(r.auditor)}</Badge>)}
       {(shares.length > 0 || !toPayee) && (
         <button type="button" className={button("secondary", "w-full justify-start px-3")} onClick={async () => { try { await navigator.clipboard.writeText(proofLink(p.id)); notify({ tone: "success", title: "Proof link copied", body: "Only wallets you shared this payment with can open it." }); } catch { notify({ tone: "error", title: "Couldn’t copy" }); } }}>
           <Link2 className="size-3.5" />Copy proof link

@@ -1,11 +1,14 @@
 "use client";
 import { useMemo, useState } from "react";
-import { Bot, CalendarClock, Check, Loader2, Pause, Play, Trash2 } from "lucide-react";
+import { AlertTriangle, Bot, CalendarClock, Check, Loader2, Pause, Play, Trash2 } from "lucide-react";
 import { parseUnits, type Address } from "viem";
 import { Badge } from "@/components/ui/badge";
 import { button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Sheet } from "@/components/ui/sheet";
+import { ContractFeeNote } from "@/components/ui/contract-fee";
+import { usePayees } from "@/lib/veil/book";
+import { feeFor, useContractSettings } from "@/lib/veil/contract-state";
 import { formatDisplay } from "@/lib/currency-store";
 import * as act from "@/lib/veil/actions";
 import { useAgentStatus } from "@/lib/veil/agent-client";
@@ -34,8 +37,11 @@ export function AutomaticSheet({ owner, run, policies, runner, busy, onClose, on
     () => (policy ? run.lines.filter((l) => !policy.recipients.some((r) => r.toLowerCase() === l.to.toLowerCase())).map((l) => l.to) : []),
     [policy, run.lines],
   );
+  const { settings } = useContractSettings();
+  const feeTotal = useMemo(() => run.lines.reduce<bigint>((n, l) => { try { return n + feeFor(parseUnits(l.amount || "0", TOKENS.decimals), settings?.feeBps ?? 0); } catch { return n; } }, 0n), [run.lines, settings]);
   const needsAllow = agent.status?.configured && agent.registered === false;
-  const blocked = !policy ? "The spending rule for this schedule no longer exists."
+  const blocked = settings?.schedulesPaused ? "Creating new automatic payments is paused for now."
+    : !policy ? "The spending rule for this schedule no longer exists."
     : !policy.active ? `“${policy.label}” is paused. Resume it first.`
       : run.lines.length > 25 ? "Automatic payments take up to 25 people."
         : !agent.status?.configured && !agent.loading ? "Auto-pay isn’t set up on this server yet." : "";
@@ -91,6 +97,7 @@ export function AutomaticSheet({ owner, run, policies, runner, busy, onClose, on
           {agent.ready && <Check className="size-4 text-success" />}
           {needsAllow && <button type="button" className={button("secondary", "shrink-0 px-3 py-1.5 text-xs")} disabled={!!busy} onClick={() => void allowAgent()}>Allow</button>}
         </div>
+        <ContractFeeNote total={feeTotal} />
         {blocked && <p role="alert" className="text-sm text-warning">{blocked}</p>}
         <p className="text-xs text-muted-foreground">Your spending rule limits still apply. Pause or delete it any time.</p>
       </div>
@@ -102,6 +109,7 @@ export function AutomaticSheet({ owner, run, policies, runner, busy, onClose, on
 export function AutomaticSection({ owner, runner, busy, onDeleted }: { owner: Address; runner: Runner; busy: string; onDeleted?: (id: number) => void }) {
   const { schedules, loading, reload } = useSchedules(owner);
   const [confirm, setConfirm] = useState<OnchainSchedule | null>(null);
+  const { nameOf } = usePayees(owner);
   if (loading || schedules.length === 0) return null;
 
   const toggle = async (s: OnchainSchedule) => {
@@ -129,6 +137,13 @@ export function AutomaticSection({ owner, runner, busy, onDeleted }: { owner: Ad
                 <Badge tone={s.active && !finished ? "primary" : "neutral"}>{finished ? "Done" : s.active ? "On" : "Paused"}</Badge>
               </div>
               <p className="mt-4 text-sm text-muted-foreground tabular-nums">{label}{s.runsDone > 0 ? ` · ${s.runsDone} ${s.runsDone === 1 ? "run" : "runs"} so far` : ""}</p>
+              {s.cursor > 0 && !finished && <p role="status" className="mt-1.5 text-xs text-muted-foreground tabular-nums">Run in progress: {s.cursor} of {s.people} paid. The rest go out on the next check.</p>}
+              {s.skipped.length > 0 && !finished && (
+                <p role="alert" className="mt-3 flex items-start gap-1.5 rounded-2xl bg-warning/10 p-3 text-xs leading-relaxed text-warning">
+                  <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+                  <span>{s.skipped.length === 1 ? nameOf(s.skipped[0]) : `${s.skipped.length} people`} {s.skipped.length === 1 ? "is" : "are"} no longer on this spending rule, so {s.skipped.length === 1 ? "that payment is" : "those payments are"} skipped. Add them back to the rule to pay them.</span>
+                </p>
+              )}
               <div className="mt-4 flex items-center gap-2 border-t border-border pt-4">
                 {!finished && (
                   <button type="button" className={button("secondary", "flex-1")} disabled={!!busy} onClick={() => void toggle(s)}>

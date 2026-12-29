@@ -1,5 +1,6 @@
 "use client";
 import { FeeNote } from "@/components/ui/fee-note";
+import { ContractFeeNote, useContractFee } from "@/components/ui/contract-fee";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Loader2, Lock, X } from "lucide-react";
 import { isAddress, parseUnits, type Address } from "viem";
@@ -223,7 +224,9 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
 
   const shielded = !!t && !!t.cusdcHandle && !/^0x0+$/.test(t.cusdcHandle);
   const balance = t ? clear[t.cusdcHandle] : undefined;
-  const tooMuch = !!units && balance !== undefined && units > balance;
+  // Under a spending rule the contract adds its fee on top of the amount, so the balance has to cover both.
+  const { fee: ruleFee } = useContractFee(useRule ? units : undefined);
+  const tooMuch = !!units && balance !== undefined && units + ruleFee > balance;
   // A quick send builds on your newest balance, so wait until that balance can be read. This also stops a payment
   // that is bigger than your balance, which would silently move nothing.
   const waitingBalance = !useRule && shielded && balance === undefined;
@@ -369,7 +372,8 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
           )}
         </div>
 
-        {tooMuch && <p role="alert" className="mt-4 text-sm text-warning">More than your private balance.</p>}
+        {useRule && <ContractFeeNote units={units} className="mt-4" />}
+        {tooMuch && <p role="alert" className="mt-4 text-sm text-warning">{ruleFee > 0n ? "More than your private balance, with the Veil fee." : "More than your private balance."}</p>}
         {waitingBalance && <p role="status" className="mt-4 text-sm text-muted-foreground">Updating your balance…</p>}
         {!shielded && (
           <p className="mt-6 rounded-2xl bg-warning/10 p-3.5 text-sm text-warning">

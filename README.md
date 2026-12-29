@@ -208,6 +208,13 @@ Each card in Activity, Received and Quick sends has a small eye. It shows that o
 - **Share proof** on one payment offers **No expiry, 7 days or 30 days** on the v2 contract, the same choices as sharing a whole spending rule. The older contract cannot carry an expiry, so the choice is hidden there.
 - **Activity → Previous contract** lists payments you made on the earlier contract, read-only, below the current ones. You can decrypt each amount with your wallet. Nothing there can send, approve or share. See `NEXT_PUBLIC_VEIL_PREVIOUS_PAYROLL_ADDRESS`.
 
+### Contract fee, skipped lines and the admin wallet
+
+- **Fee.** When the contract charges a fee (0% today, never above 1%), payments under a spending rule show it on top of the amount, and the balance check counts it. Quick sends never pay it.
+- **Automatic payments.** The Automatic button is disabled while the admin has paused new schedules. A schedule shows a warning when someone on it is no longer on its spending rule (that line is skipped), and shows progress when a run is only partly paid.
+- **Share expiry.** After you share a payment, each "Already shared" badge shows when that share expires.
+- **Owner panel → Payroll contract.** Shows the fee, any fee change waiting, the admin wallet and whether new schedules are paused. Only the contract's admin wallet sees the controls to propose or apply a fee and to pause new schedules.
+
 ### Shared with me, and proof links
 
 **Share proof** already lets you give one payment's amount to another wallet. That wallet now has somewhere to open it:

@@ -15,6 +15,8 @@ import { MAX_AMOUNT, TOKENS } from "@/lib/veil/config";
 import type { LivePolicy } from "@/lib/veil/reads";
 import { toISODate, useRuns, type PayRun } from "@/lib/veil/runs";
 import { cn } from "@/lib/utils";
+import { ContractFeeNote } from "@/components/ui/contract-fee";
+import { feeFor, useContractSettings } from "@/lib/veil/contract-state";
 import { CsvImport } from "./csv-import";
 import { RecipientPicker } from "./recipient-picker";
 
@@ -60,6 +62,8 @@ export function MultiPayout({ owner, policy, ready, onAddFunds, refresh }: {
   const valid = lines.length > 0 && lines.length <= MAX_PEOPLE && parsed.every((u) => u !== null);
   const total = lines.reduce((n, l) => n + (Number(l.amount) || 0), 0);
   const usd = (n: number) => usdWithLocal(n);
+  const { settings } = useContractSettings();
+  const feeTotal = parsed.reduce<bigint>((n, u) => n + (u ? feeFor(u, settings?.feeBps ?? 0) : 0n), 0n);
 
   const toggle = (a: Address) => isSelf(a, owner) ? undefined : setSelected((s) => (s.some((x) => x.toLowerCase() === a.toLowerCase()) ? s.filter((x) => x.toLowerCase() !== a.toLowerCase()) : [...s, a]));
   const editLine = (to: Address, v: string) => setCustom({ ...Object.fromEntries(lines.map((l) => [l.to.toLowerCase(), l.amount])), [to.toLowerCase()]: v });
@@ -131,6 +135,8 @@ export function MultiPayout({ owner, policy, ready, onAddFunds, refresh }: {
           </ul>
         </>
       )}
+
+      {valid && <ContractFeeNote total={feeTotal} />}
 
       {!ready && <p className="rounded-2xl bg-warning/10 p-3.5 text-sm text-warning">Add money first so you can send. <button type="button" onClick={onAddFunds} className="font-medium underline">Add money</button></p>}
 

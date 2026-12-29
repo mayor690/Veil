@@ -12,6 +12,10 @@ export const CADENCE_NAME = ["One time", "Daily", "Weekly", "Every 2 weeks", "Mo
 export type OnchainSchedule = {
   id: number; name: string; cadence: number; nextDue: number; endAt: number; active: boolean;
   runsDone: number; policyId: number; people: number; catchUp: boolean;
+  /** Lines already paid in a run that is only partly done. 0 when no run is in progress. */
+  cursor: number;
+  /** People on the schedule who are no longer on its spending rule. The contract skips their lines. */
+  skipped: Address[];
 };
 
 /** Finished one-time plans cannot restart. */
@@ -29,9 +33,13 @@ export async function readSchedules(owner: Address): Promise<OnchainSchedule[]> 
         publicClient.readContract({ address: PAYROLL_ADDRESS!, abi: payrollAbi, functionName: "getScheduleLines", args: [owner, BigInt(id)] }),
       ]);
       if (!meta.exists) return undefined;
+      const who = [...new Set(lines[0].map((a) => a.toLowerCase()))] as Address[];
+      const allowed = await Promise.all(who.map((a) => publicClient.readContract({ address: PAYROLL_ADDRESS!, abi: payrollAbi, functionName: "isRecipientAllowed", args: [owner, meta.policyId, a] }).catch(() => true)));
+      const skipped = who.filter((_, i) => !allowed[i]);
       return {
         id, name: meta.name, cadence: meta.cadence, nextDue: Number(meta.nextDue), endAt: Number(meta.endAt), active: meta.active,
         runsDone: meta.runsDone, policyId: Number(meta.policyId), people: lines[0].length, catchUp: meta.catchUp,
+        cursor: Number(meta.cursor), skipped,
       } satisfies OnchainSchedule;
     } catch { return undefined; } // deleted schedules revert
   }));
