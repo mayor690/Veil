@@ -12,7 +12,7 @@ import { openConnect } from "@/lib/connect-ui";
 import { friendlyError } from "@/lib/veil/actions";
 import { usePayees } from "@/lib/veil/book";
 import { PAYROLL_ADDRESS, TOKENS } from "@/lib/veil/config";
-import { readPayment } from "@/lib/veil/proofs";
+import { isExpired, readPayment, useProofExpiries } from "@/lib/veil/proofs";
 import type { LivePayment } from "@/lib/veil/reads";
 import { revealNow, useRevealed } from "@/lib/veil/revealed";
 import { useLive } from "@/lib/veil/use-live";
@@ -26,6 +26,8 @@ export function ProofReceipt({ payment, me }: { payment: LivePayment; me: Addres
   const [denied, setDenied] = useState(false);
   const [err, setErr] = useState("");
   const units = clear[payment.sent];
+  const expiry = useProofExpiries([payment.id], me);
+  const expired = isExpired(expiry.map[payment.id]);
 
   const open = useCallback(async () => {
     setBusy(true); setErr(""); setDenied(false);
@@ -37,10 +39,20 @@ export function ProofReceipt({ payment, me }: { payment: LivePayment; me: Addres
     finally { setBusy(false); }
   }, [me, payment.sent]);
 
-  useEffect(() => { if (units === undefined) void open(); }, [units, open]);
+  useEffect(() => { if (units === undefined && expiry.loaded && !expired) void open(); }, [units, open, expiry.loaded, expired]);
 
   const when = new Date(payment.submittedAt * 1000).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
-  const paid = units !== undefined && units > 0n;
+  const paid = units !== undefined && units > 0n && !expired;
+  if (expired) {
+    return (
+      <div className="mx-auto max-w-md rounded-3xl border border-border bg-card p-6 text-center">
+        <span className="mx-auto grid size-12 place-items-center rounded-full bg-warning/12 text-warning"><ShieldCheck className="size-6" /></span>
+        <h1 className="mt-4 text-lg font-medium">This proof has expired</h1>
+        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">The person who shared it set an end date. Ask them to share it again.</p>
+        <Link href="/activity?view=shared" className={button("ghost", "mt-5 w-full")}>Back to Shared with me</Link>
+      </div>
+    );
+  }
   return (
     <div className="mx-auto max-w-md">
       <Receipt

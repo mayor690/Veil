@@ -83,3 +83,32 @@ export function useSharedWithMe(me?: Address) {
   }, [me]);
   return state;
 }
+
+/** When each share to this wallet stops being honored by Veil, in unix seconds. 0 means never. Empty on the older contract. */
+export async function readProofExpiries(ids: number[], auditor: Address): Promise<Record<number, number>> {
+  const out: Record<number, number> = {};
+  if (!PAYROLL_ADDRESS || ids.length === 0) return out;
+  await Promise.all(ids.map(async (id) => {
+    try {
+      const v = await publicClient.readContract({ address: PAYROLL_ADDRESS!, abi: payrollAbi, functionName: "proofExpiry", args: [BigInt(id), auditor] });
+      out[id] = Number(v);
+    } catch { out[id] = 0; }
+  }));
+  return out;
+}
+
+export const isExpired = (expiresAt: number | undefined) => !!expiresAt && expiresAt * 1000 < Date.now();
+
+/** Expiry times for the shares a wallet received. `loaded` flips once they are read, so screens never flash an amount first. */
+export function useProofExpiries(ids: number[], me?: Address) {
+  const [state, setState] = useState<{ loaded: boolean; map: Record<number, number> }>({ loaded: false, map: {} });
+  const key = ids.join(",");
+  useEffect(() => {
+    if (!me || ids.length === 0) { setState({ loaded: true, map: {} }); return; }
+    let alive = true;
+    void readProofExpiries(ids, me).then((map) => { if (alive) setState({ loaded: true, map }); });
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [me, key]);
+  return state;
+}

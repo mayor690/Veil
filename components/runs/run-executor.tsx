@@ -22,6 +22,7 @@ import { PAYROLL_ADDRESS } from "@/lib/veil/config";
 import { payrollAbi } from "@/lib/veil/abi";
 import { publicClient } from "@/lib/veil/clients";
 import { loadSnapshotCached } from "@/lib/veil/reads";
+import { isPayrollV2 } from "@/lib/veil/version";
 
 type Status = { state: "queued" | "active" | "done" | "failed"; hash?: `0x${string}`; error?: string };
 const usd = (n: number) => formatDisplay(n);
@@ -80,19 +81,37 @@ export function RunExecutor({ owner, run, policies, refresh, onClose, onComplete
     if (!(await addMissing())) { setRunning(false); return; }
     let ok = true;
     const next = [...status];
-    for (let i = 0; i < run.lines.length; i++) {
-      if (next[i].state === "done") continue;
-      next[i] = { state: "active" };
-      setStatus([...next]);
-      try {
-        const tx = await act.pay(owner, owner, run.policyId, run.lines[i].to, parseUnits(run.lines[i].amount, TOKENS.decimals));
-        next[i] = { state: "done", hash: tx.hash };
-      } catch (e) {
-        next[i] = { state: "failed", error: act.friendlyError(e) };
-        ok = false;
+    if ((await isPayrollV2()) && run.lines.length > 1) {
+      // v2: several people in one confirmation, a few at a time.
+      const pending = run.lines.map((_, i) => i).filter((i) => next[i].state !== "done");
+      for (let k = 0; k < pending.length && ok; k += act.PAY_MANY_CHUNK) {
+        const idxs = pending.slice(k, k + act.PAY_MANY_CHUNK);
+        idxs.forEach((i) => { next[i] = { state: "active" }; });
+        setStatus([...next]);
+        try {
+          const tx = await act.payMany(owner, owner, run.policyId, idxs.map((i) => ({ to: run.lines[i].to, amount: parseUnits(run.lines[i].amount, TOKENS.decimals) })));
+          idxs.forEach((i) => { next[i] = { state: "done", hash: tx.hash }; });
+        } catch (e) {
+          idxs.forEach((i) => { next[i] = { state: "failed", error: act.friendlyError(e) }; });
+          ok = false;
+        }
+        setStatus([...next]);
       }
-      setStatus([...next]);
-      if (!ok) break;
+    } else {
+      for (let i = 0; i < run.lines.length; i++) {
+        if (next[i].state === "done") continue;
+        next[i] = { state: "active" };
+        setStatus([...next]);
+        try {
+          const tx = await act.pay(owner, owner, run.policyId, run.lines[i].to, parseUnits(run.lines[i].amount, TOKENS.decimals));
+          next[i] = { state: "done", hash: tx.hash };
+        } catch (e) {
+          next[i] = { state: "failed", error: act.friendlyError(e) };
+          ok = false;
+        }
+        setStatus([...next]);
+        if (!ok) break;
+      }
     }
     setRunning(false);
     invalidateTokens();

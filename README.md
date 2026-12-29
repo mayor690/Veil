@@ -371,7 +371,8 @@ curl -X POST "https://use-veil-privacy.vercel.app/api/agent/run" \
 
 The runner encrypts each amount with the Zama SDK, calls `pay` as the agent, and reports a result per line. It skips with a reason if payouts are paused, the wallet is not an approved agent, or a recipient is not allowed, and it flags an agent wallet that is out of gas. An idempotency key (`owner:policyId:UTC-date`) stops the same day being paid twice when the host can keep state.
 
-- **Vercel Cron:** [`vercel.json`](vercel.json) calls `/api/agent/run` on Mondays at 09:00 UTC. Vercel sends the `CRON_SECRET` as a Bearer token. Change the schedule there.
+- **Automatic payments (v2 contract):** on a spending-rule schedule, tap **Automatic**. The contract keeps the schedule, and your auto-pay wallet runs it on each due date with no signature. [`vercel.json`](vercel.json) calls `/api/agent/tick` daily at 09:30 UTC. Vercel's free plan allows daily jobs; for faster runs point any scheduler at `/api/agent/tick` with the same `CRON_SECRET`.
+- **Vercel Cron:** [`vercel.json`](vercel.json) also calls `/api/agent/run` on Mondays at 09:00 UTC. Vercel sends the `CRON_SECRET` as a Bearer token. Change the schedule there.
 - **Any other scheduler** that can send the Bearer token works the same way.
 
 | Outcome | What happens |
@@ -398,7 +399,7 @@ The runner encrypts each amount with the Zama SDK, calls `pay` as the agent, and
 | `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` | Public | [Reown](https://dashboard.reown.com) project ID that enables WalletConnect. Empty hides the option |
 | `PRIVATE_KEY` | Shell only | Deployer key for `npm run deploy:bsc` |
 | `AGENT_PRIVATE_KEY` | Server | Bot key that signs automated and "Sign once" payments |
-| `CRON_SECRET` | Server | Bearer token for `/api/agent/run` |
+| `CRON_SECRET` | Server | Bearer token for `/api/agent/run` and `/api/agent/tick` (automatic payments) |
 | `RPC_URL` | Server | BNB Chain Testnet RPC override |
 | `VEIL_PAYROLL_ADDRESS` | Server | Optional override of the public payroll address |
 | `AGENT_PAY_RUN_PATH` / `AGENT_PAY_RUN_JSON` | Server | Pay-run file path or inline JSON for scheduled runs |

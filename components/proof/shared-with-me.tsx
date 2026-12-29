@@ -11,7 +11,7 @@ import { Veiled } from "@/components/privacy";
 import { money } from "@/components/live/secret";
 import { usePayees } from "@/lib/veil/book";
 import { PAYROLL_ADDRESS, TOKENS } from "@/lib/veil/config";
-import { readPayment, useSharedWithMe } from "@/lib/veil/proofs";
+import { isExpired, readPayment, useProofExpiries, useSharedWithMe } from "@/lib/veil/proofs";
 import type { LivePayment } from "@/lib/veil/reads";
 import { revealQuietly, useRevealed } from "@/lib/veil/revealed";
 
@@ -21,9 +21,10 @@ export function SharedWithMe({ address }: { address: Address }) {
   const { nameOf } = usePayees(address);
   const clear = useRevealed();
   const [payments, setPayments] = useState<Record<number, LivePayment>>({});
+  const expiry = useProofExpiries(proofs.map((s) => s.id), address);
 
   useEffect(() => {
-    if (!proofs.length) return;
+    if (!proofs.length || !expiry.loaded) return;
     let alive = true;
     void Promise.all(proofs.slice(0, 30).map((p) => readPayment(p.id))).then((list) => {
       if (!alive) return;
@@ -31,10 +32,11 @@ export function SharedWithMe({ address }: { address: Address }) {
       list.forEach((p) => { if (p) map[p.id] = p; });
       setPayments(map);
       // One quiet try so amounts show without a tap. Proofs that were not shared with this wallet simply stay closed.
-      void revealQuietly(address, Object.values(map).slice(0, 12).map((p) => ({ handle: p.sent, contract: PAYROLL_ADDRESS! })));
+      void revealQuietly(address, Object.values(map).filter((p) => !isExpired(expiry.map[p.id])).slice(0, 12).map((p) => ({ handle: p.sent, contract: PAYROLL_ADDRESS! })));
     });
     return () => { alive = false; };
-  }, [proofs, address]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [proofs, address, expiry.loaded]);
 
   if (status === "loading") {
     return <Card className="p-6"><p className="flex items-center gap-2.5 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" />Looking for proofs shared with you…</p></Card>;
@@ -51,7 +53,8 @@ export function SharedWithMe({ address }: { address: Address }) {
       <ul className="divide-y divide-border">
         {proofs.map((s) => {
           const p = payments[s.id];
-          const units = p ? clear[p.sent] : undefined;
+          const expired = isExpired(expiry.map[s.id]);
+          const units = p && !expired ? clear[p.sent] : undefined;
           return (
             <li key={s.id}>
               <Link href={`/proof/${s.id}`} className="flex items-center gap-3.5 px-4 py-3.5 transition hover:bg-muted/40 md:px-5">
@@ -63,8 +66,8 @@ export function SharedWithMe({ address }: { address: Address }) {
                   </span>
                 </span>
                 <span className="flex shrink-0 flex-col items-end gap-1">
-                  {units !== undefined && units > 0n ? <span className="text-sm tabular-nums"><Veiled>{money(units)}</Veiled></span> : <Badge>{units === 0n ? "No money moved" : "Shared"}</Badge>}
-                  {units !== undefined && units > 0n && <span className="text-[11px] text-muted-foreground">Shared with you</span>}
+                  {expired ? <Badge>Expired</Badge> : units !== undefined && units > 0n ? <span className="text-sm tabular-nums"><Veiled>{money(units)}</Veiled></span> : <Badge>{units === 0n ? "No money moved" : "Shared"}</Badge>}
+                  {!expired && units !== undefined && units > 0n && <span className="text-[11px] text-muted-foreground">Shared with you</span>}
                 </span>
                 <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
               </Link>

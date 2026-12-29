@@ -15,12 +15,12 @@ import { useCurrency } from "@/lib/currency-store";
 import { readBatchLink } from "@/lib/share";
 import { usePayees } from "@/lib/veil/book";
 import { PAYROLL_ADDRESS, TOKENS } from "@/lib/veil/config";
-import { readPayment, readPolicyLabel } from "@/lib/veil/proofs";
+import { isExpired, readPayment, readPolicyLabel, useProofExpiries } from "@/lib/veil/proofs";
 import type { LivePayment } from "@/lib/veil/reads";
 import { revealNow, useRevealed } from "@/lib/veil/revealed";
 import { useLive } from "@/lib/veil/use-live";
 
-type Access = "checking" | "ok" | "denied";
+type Access = "checking" | "ok" | "denied" | "expired";
 const day = (s: number) => new Date(s * 1000).toLocaleDateString(undefined, { dateStyle: "medium" });
 
 /** One receipt for everyone paid under a spending rule. A wallet only sees the amounts it was given access to. */
@@ -29,15 +29,17 @@ function BatchReceipt({ owner, policyId, payments, label, me }: { owner: Address
   const { active } = useCurrency();
   const clear = useRevealed();
   const [access, setAccess] = useState<Record<number, Access>>({});
+  const expiry = useProofExpiries(payments.map((p) => p.id), me);
   const key = `batch-${owner}-${policyId}`;
 
   // Ask for each amount on its own, so one payment that wasn't shared with this wallet doesn't hide the rest.
   useEffect(() => {
+    if (!expiry.loaded) return;
     let alive = true;
     (async () => {
-      const queue = payments.filter((p) => !(p.sent in clear));
+      const queue = payments.filter((p) => !(p.sent in clear) && !isExpired(expiry.map[p.id]));
       const next: Record<number, Access> = {};
-      payments.forEach((p) => { next[p.id] = p.sent in clear ? "ok" : "checking"; });
+      payments.forEach((p) => { next[p.id] = isExpired(expiry.map[p.id]) ? "expired" : p.sent in clear ? "ok" : "checking"; });
       setAccess(next);
       const worker = async () => {
         for (let p = queue.shift(); p && alive; p = queue.shift()) {
@@ -50,12 +52,16 @@ function BatchReceipt({ owner, policyId, payments, label, me }: { owner: Address
     })();
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [me, payments.map((p) => p.id).join()]);
+  }, [me, payments.map((p) => p.id).join(), expiry.loaded]);
 
-  const rows = payments.map((p) => ({ p, units: clear[p.sent], state: p.sent in clear ? "ok" as Access : access[p.id] ?? "checking" }));
+  const rows = payments.map((p) => {
+    const expired = isExpired(expiry.map[p.id]);
+    return { p, units: expired ? undefined : clear[p.sent], state: expired ? "expired" as Access : p.sent in clear ? "ok" as Access : access[p.id] ?? "checking" };
+  });
   const readable = rows.filter((r) => r.units !== undefined);
   const total = readable.reduce((sum, r) => sum + (r.units ?? 0n), 0n);
   const denied = rows.filter((r) => r.state === "denied" && r.units === undefined).length;
+  const expiredCount = rows.filter((r) => r.state === "expired").length;
   const checking = rows.some((r) => r.state === "checking" && r.units === undefined);
   const dates = payments.map((p) => p.submittedAt).sort((a, b) => a - b);
   const period = dates.length ? (day(dates[0]) === day(dates[dates.length - 1]) ? day(dates[0]) : `${day(dates[0])} to ${day(dates[dates.length - 1])}`) : "";
@@ -82,13 +88,13 @@ function BatchReceipt({ owner, policyId, payments, label, me }: { owner: Address
                 units > 0n
                   ? <><Veiled width="5ch" peekKey={key}>{money(units)}</Veiled>{active !== "USD" && <span className="block text-xs text-muted-foreground tabular-nums"><Veiled width="4ch" peekKey={key}>{usdMoney(units)}</Veiled></span>}</>
                   : <span className="text-muted-foreground">Not paid</span>
-              ) : state === "denied" ? <span className="text-muted-foreground">No access</span> : <Loader2 className="ml-auto size-3.5 animate-spin text-muted-foreground" />}
+              ) : state === "expired" ? <span className="text-muted-foreground">Expired</span> : state === "denied" ? <span className="text-muted-foreground">No access</span> : <Loader2 className="ml-auto size-3.5 animate-spin text-muted-foreground" />}
               <span className="block text-xs text-muted-foreground">{day(p.submittedAt)} · #{p.id}</span>
             </span>,
           ]),
           ["Your balance", "Not changed"],
         ]}
-        note={denied > 0 ? `${denied} ${denied === 1 ? "payment wasn’t" : "payments weren’t"} shared with this wallet.` : checking ? "Unlocking amounts…" : "Opening this doesn’t move any money."}
+        note={expiredCount > 0 ? `${expiredCount} ${expiredCount === 1 ? "share has" : "shares have"} expired.` : denied > 0 ? `${denied} ${denied === 1 ? "payment wasn’t" : "payments weren’t"} shared with this wallet.` : checking ? "Unlocking amounts…" : "Opening this doesn’t move any money."}
         peekKey={key}
         shareText={`Veil batch payment proof: ${label ?? `rule ${policyId}`}`}
         actions={

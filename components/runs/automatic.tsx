@@ -1,0 +1,160 @@
+"use client";
+import { useMemo, useState } from "react";
+import { Bot, CalendarClock, Check, Loader2, Pause, Play, Trash2 } from "lucide-react";
+import { parseUnits, type Address } from "viem";
+import { Badge } from "@/components/ui/badge";
+import { button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Sheet } from "@/components/ui/sheet";
+import { formatDisplay } from "@/lib/currency-store";
+import * as act from "@/lib/veil/actions";
+import { useAgentStatus } from "@/lib/veil/agent-client";
+import { TOKENS } from "@/lib/veil/config";
+import type { LivePolicy } from "@/lib/veil/reads";
+import { runTotal, type PayRun } from "@/lib/veil/runs";
+import { CADENCE_NAME, isFinished, scheduleFromRun, useSchedules, type OnchainSchedule } from "@/lib/veil/schedules";
+import { invalidateTokens } from "@/lib/veil/token-state";
+import { usePayroll } from "@/lib/veil/use-live";
+import { publicClient } from "@/lib/veil/clients";
+import { payrollAbi } from "@/lib/veil/abi";
+import { PAYROLL_ADDRESS } from "@/lib/veil/config";
+
+type Runner = ReturnType<typeof usePayroll>["run"];
+const when = (sec: number) => new Date(sec * 1000).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+
+/** Turn a saved schedule into an automatic payment: the auto-pay wallet runs it on every due date with no signature. */
+export function AutomaticSheet({ owner, run, policies, runner, busy, onClose, onCreated }: {
+  owner: Address; run: PayRun; policies: LivePolicy[]; runner: Runner; busy: string; onClose: () => void; onCreated: (id: number) => void;
+}) {
+  const agent = useAgentStatus(owner);
+  const policy = policies.find((p) => p.id === run.policyId);
+  const plan = useMemo(() => scheduleFromRun(run), [run]);
+  const working = busy === "auto-create";
+  const missing = useMemo(
+    () => (policy ? run.lines.filter((l) => !policy.recipients.some((r) => r.toLowerCase() === l.to.toLowerCase())).map((l) => l.to) : []),
+    [policy, run.lines],
+  );
+  const needsAllow = agent.status?.configured && agent.registered === false;
+  const blocked = !policy ? "The spending rule for this schedule no longer exists."
+    : !policy.active ? `“${policy.label}” is paused. Resume it first.`
+      : run.lines.length > 25 ? "Automatic payments take up to 25 people."
+        : !agent.status?.configured && !agent.loading ? "Auto-pay isn’t set up on this server yet." : "";
+
+  async function allowAgent() {
+    if (!agent.status?.agent) return;
+    await runner("auto-allow", () => act.setAgent(owner, agent.status!.agent!, true), "Auto-pay wallet allowed");
+    window.location.reload();
+  }
+
+  async function create() {
+    const ok = await runner("auto-create", async () => {
+      if (await act.ensureOperator(owner)) invalidateTokens();
+      for (const to of missing) await act.setRecipient(owner, run.policyId, to, true);
+      const tx = await act.createSchedule(owner, {
+        policyId: run.policyId, name: run.name.slice(0, 64), cadence: plan.cadence, anchorDay: plan.anchorDay, firstDue: plan.firstDue, endAt: 0, catchUp: false,
+        lines: run.lines.map((l) => ({ to: l.to, amount: parseUnits(l.amount, TOKENS.decimals) })),
+      });
+      return tx;
+    }, `${run.name} is now automatic`);
+    if (ok && PAYROLL_ADDRESS) {
+      const id = Number(await publicClient.readContract({ address: PAYROLL_ADDRESS, abi: payrollAbi, functionName: "scheduleCount", args: [owner] }).catch(() => 0n));
+      if (id > 0) onCreated(id);
+      onClose();
+    }
+  }
+
+  return (
+    <Sheet
+      title="Make it automatic"
+      subtitle={run.name}
+      onClose={onClose}
+      footer={
+        <button type="button" className={button("primary", "w-full py-3")} disabled={!!blocked || !agent.ready || !!busy} onClick={() => void create()}>
+          {working && <Loader2 className="size-4 animate-spin" />}{working ? "Setting up" : "Make automatic"}
+        </button>
+      }
+    >
+      <div className="space-y-4 pb-2">
+        <dl className="divide-y divide-border rounded-2xl border border-border">
+          {([
+            ["Repeats", CADENCE_NAME[plan.cadence]],
+            ["First run", when(plan.firstDue)],
+            ["People", String(run.lines.length)],
+            ["Each run", formatDisplay(runTotal(run))],
+          ] as const).map(([k, v]) => (
+            <div key={k} className="flex items-center justify-between gap-4 px-4 py-3 text-sm"><dt className="text-muted-foreground">{k}</dt><dd className="font-medium tabular-nums">{v}</dd></div>
+          ))}
+        </dl>
+        <div className="flex items-center gap-3 rounded-2xl bg-muted px-4 py-3 text-sm">
+          <Bot className="size-4 shrink-0 text-muted-foreground" />
+          <span className="min-w-0 flex-1">{agent.loading ? "Checking auto-pay…" : agent.ready ? "Auto-pay wallet is ready" : agent.reason}</span>
+          {agent.ready && <Check className="size-4 text-success" />}
+          {needsAllow && <button type="button" className={button("secondary", "shrink-0 px-3 py-1.5 text-xs")} disabled={!!busy} onClick={() => void allowAgent()}>Allow</button>}
+        </div>
+        {blocked && <p role="alert" className="text-sm text-warning">{blocked}</p>}
+        <p className="text-xs text-muted-foreground">Your spending rule limits still apply. Pause or delete it any time.</p>
+      </div>
+    </Sheet>
+  );
+}
+
+/** Automatic payments already saved onchain, with pause, resume and permanent delete. */
+export function AutomaticSection({ owner, runner, busy, onDeleted }: { owner: Address; runner: Runner; busy: string; onDeleted?: (id: number) => void }) {
+  const { schedules, loading, reload } = useSchedules(owner);
+  const [confirm, setConfirm] = useState<OnchainSchedule | null>(null);
+  if (loading || schedules.length === 0) return null;
+
+  const toggle = async (s: OnchainSchedule) => {
+    if (await runner(`sch-${s.id}`, () => act.setScheduleActive(owner, s.id, !s.active), s.active ? "Paused" : "Resumed")) void reload();
+  };
+  const remove = async (s: OnchainSchedule) => {
+    if (await runner(`sch-${s.id}`, () => act.deleteSchedule(owner, s.id), "Deleted for good. Past payments stay on record.")) { setConfirm(null); onDeleted?.(s.id); void reload(); }
+  };
+
+  return (
+    <section className="mb-8" aria-label="Automatic payments">
+      <h2 className="mb-3 text-sm font-medium">Automatic payments</h2>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+        {schedules.map((s) => {
+          const finished = isFinished(s);
+          const label = finished ? "Done" : s.active ? `Next ${when(s.nextDue)}` : "Paused";
+          const working = busy === `sch-${s.id}`;
+          return (
+            <Card key={s.id} className="p-5">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h3 className="truncate font-medium">{s.name}</h3>
+                  <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground"><CalendarClock className="size-3" />{CADENCE_NAME[s.cadence]} · {s.people} {s.people === 1 ? "person" : "people"}</p>
+                </div>
+                <Badge tone={s.active && !finished ? "primary" : "neutral"}>{finished ? "Done" : s.active ? "On" : "Paused"}</Badge>
+              </div>
+              <p className="mt-4 text-sm text-muted-foreground tabular-nums">{label}{s.runsDone > 0 ? ` · ${s.runsDone} ${s.runsDone === 1 ? "run" : "runs"} so far` : ""}</p>
+              <div className="mt-4 flex items-center gap-2 border-t border-border pt-4">
+                {!finished && (
+                  <button type="button" className={button("secondary", "flex-1")} disabled={!!busy} onClick={() => void toggle(s)}>
+                    {working ? <Loader2 className="size-4 animate-spin" /> : s.active ? <Pause className="size-4" /> : <Play className="size-4" />}{s.active ? "Pause" : "Resume"}
+                  </button>
+                )}
+                <button type="button" aria-label={`Delete ${s.name}`} className={button("ghost", finished ? "flex-1" : "px-3")} disabled={!!busy} onClick={() => setConfirm(s)}>
+                  <Trash2 className="size-4" />{finished && "Delete"}
+                </button>
+              </div>
+            </Card>
+          );
+        })}
+      </div>
+      {confirm && (
+        <dialog open className="fixed inset-0 z-50 m-auto w-[calc(100%-2rem)] max-w-sm rounded-3xl border border-border bg-card p-6 text-foreground shadow-[var(--shadow-pop)]">
+          <h2 className="text-lg font-medium">Delete “{confirm.name}” for good?</h2>
+          <p className="mt-2 text-sm text-muted-foreground">It will never run again and can’t be brought back. Past payments stay on record.</p>
+          <div className="mt-6 flex justify-end gap-2">
+            <button type="button" className={button("secondary")} onClick={() => setConfirm(null)}>Cancel</button>
+            <button type="button" className={button("danger-solid")} disabled={!!busy} onClick={() => void remove(confirm)}>
+              {busy === `sch-${confirm.id}` && <Loader2 className="size-4 animate-spin" />}Delete
+            </button>
+          </div>
+        </dialog>
+      )}
+    </section>
+  );
+}

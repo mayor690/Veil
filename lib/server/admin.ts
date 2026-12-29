@@ -67,6 +67,15 @@ export async function readFlags(fresh = false): Promise<Flags> {
   return cached.flags;
 }
 /** True when an owner has switched this feature off. */
+async function lastKeeperRun() {
+  try {
+    const raw = await cmd<string | null>(["GET", "veil:keeper:last"]);
+    if (!raw) return null;
+    const k = JSON.parse(raw) as { at: number; ok: boolean; scanned: number; due: number; ran: number; failed: number; skipped: number; reason?: string };
+    return { at: k.at, ok: k.ok, scanned: k.scanned, due: k.due, ran: k.ran, failed: k.failed, skipped: k.skipped, reason: k.reason ?? null };
+  } catch { return null; }
+}
+
 export const flagOff = async (id: FlagId) => Boolean((await readFlags())[id]);
 
 export async function setFlag(id: FlagId, off: boolean, by: string) {
@@ -124,6 +133,7 @@ export async function gatherStatus() {
     },
     transak: { configuredByEnv: transakEnabled(), sandbox: transakSandbox(), switchedOff: Boolean(flags.transak), lastProblem: await lastTransakProblem() },
     handles: { switchedOff: Boolean(flags.handles) },
+    keeper: { switchedOff: Boolean(flags.keeper), last: await lastKeeperRun() },
     breet: { configuredByEnv: breetEnabled(), sandbox: breetSandbox(), switchedOff: Boolean(flags.breet) },
     agent: { configured: Boolean(process.env.AGENT_PRIVATE_KEY?.trim()), wallet: agent ?? null, cronSecretSet: Boolean(process.env.CRON_SECRET?.trim()) },
     flags,

@@ -32,7 +32,7 @@ const pc = () => createPublicClient({ transport: http(rpc()) });
 const confidentialTransferAbi = parseAbi(["function confidentialTransfer(address to, bytes32 encryptedAmount, bytes inputProof) returns (bytes32)"]);
 
 /** Upper bounds on gas per call. They only size the top-up. The wallet keeps whatever it does not use. */
-const LIGHT = 300_000n, HEAVY = 2_500_000n;
+const LIGHT = 300_000n, HEAVY = 2_500_000n, BATCH = 12_000_000n;
 type Entry = { name: string; cap: bigint };
 let table: Map<string, Entry> | undefined;
 
@@ -47,7 +47,8 @@ function allowlist(): Map<string, Entry> {
   if (table) return table;
   const m = new Map<string, Entry>();
   for (const [n, cap] of [["createPolicy", HEAVY], ["updatePolicy", HEAVY], ["setPolicyActive", LIGHT], ["setRecipient", LIGHT], ["setAgent", LIGHT], ["setPaused", LIGHT],
-    ["pay", HEAVY], ["approvePayment", HEAVY], ["declinePayment", HEAVY], ["grantPaymentAudit", LIGHT], ["grantPolicyAudit", LIGHT]] as const) {
+    ["pay", HEAVY], ["approvePayment", HEAVY], ["declinePayment", HEAVY], ["grantPaymentAudit", LIGHT], ["grantPolicyAudit", LIGHT],
+    ["payMany", BATCH], ["createSchedule", BATCH], ["setScheduleActive", LIGHT], ["deleteSchedule", LIGHT], ["grantPaymentAudits", HEAVY]] as const) {
     if (PAYROLL_ADDRESS) add(m, PAYROLL_ADDRESS, payrollAbi, n, cap);
   }
   for (const t of TOKEN_LIST) {

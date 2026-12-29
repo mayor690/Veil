@@ -149,6 +149,18 @@ export function AdminView() {
             <Line title="Scheduled runs secret set">{yes(s.agent.cronSecretSet)}</Line>
           </Section>
 
+          <Section title="Automatic payments">
+            <Line title="Status">{s.keeper.switchedOff ? "Paused by an owner" : "Running"}</Line>
+            <Line title="Last check" note={s.keeper.last ? `${s.keeper.last.scanned} schedules looked at` : "Runs when the scheduled job calls /api/agent/tick"}>
+              {s.keeper.last ? new Date(s.keeper.last.at).toLocaleString() : "Never"}
+            </Line>
+            {s.keeper.last && (
+              <Line title="Result" note={s.keeper.last.reason ?? undefined}>
+                {`${s.keeper.last.ran} ran, ${s.keeper.last.failed} failed, ${s.keeper.last.skipped} skipped`}
+              </Line>
+            )}
+          </Section>
+
           <Section title="Recent owner activity">
             {data!.log.length === 0 ? <Line title="Nothing yet" /> : data!.log.map((l, i) => <Line key={i} title={l.action} note={`${l.by} · ${new Date(l.at).toLocaleString()}`} />)}
           </Section>

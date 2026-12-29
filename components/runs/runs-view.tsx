@@ -1,7 +1,7 @@
 "use client";
 import { formatDisplay, localEquivalent, usdWithLocal } from "@/lib/currency-store";
 import { useEffect, useState } from "react";
-import { CalendarClock, ChevronDown, Download, Pencil, Play, Plus, Repeat, Trash2 } from "lucide-react";
+import { CalendarClock, ChevronDown, Download, Pencil, Play, Plus, Repeat, Trash2, Zap } from "lucide-react";
 import type { Address } from "viem";
 import { AgentCard } from "@/components/payouts/agent-card";
 import { Avatar } from "@/components/ui/avatar";
@@ -15,6 +15,8 @@ import { downloadAutomationPack, validateRunForExport } from "@/lib/veil/export-
 import { dueLabel, runTotal, useRuns, type PayRun } from "@/lib/veil/runs";
 import { usePayroll, useLive } from "@/lib/veil/use-live";
 import { cn } from "@/lib/utils";
+import { usePayrollV2 } from "@/lib/veil/version";
+import { AutomaticSection, AutomaticSheet } from "./automatic";
 import { RunEditor } from "./run-editor";
 import { RunExecutor } from "./run-executor";
 
@@ -27,9 +29,11 @@ function RunCard({
   onRun,
   onEdit,
   onDelete,
+  onAutomate,
 }: {
   run: PayRun;
   owner: Address;
+  onAutomate?: () => void;
   onRun: () => void;
   onEdit: () => void;
   onDelete: () => void;
@@ -66,7 +70,7 @@ function RunCard({
             {CADENCE[run.cadence]}
           </p>
         </div>
-        <Badge tone={due.tone === "neutral" ? "neutral" : due.tone}>{due.text}</Badge>
+        <Badge tone={run.scheduleId ? "primary" : due.tone === "neutral" ? "neutral" : due.tone}>{run.scheduleId ? "Automatic" : due.text}</Badge>
       </div>
       <p className="mt-5 text-3xl font-medium tracking-tight tabular-nums">{usd(runTotal(run))}</p>
       {localEquivalent(runTotal(run)) && <p className="mt-1 text-xs text-muted-foreground tabular-nums">{usdWithLocal(runTotal(run)).split(" (")[0]} USDC per run</p>}
@@ -79,10 +83,16 @@ function RunCard({
         <p className="min-w-0 truncate text-xs text-muted-foreground">{run.lines.map((l) => nameOf(l.to)).join(", ")}</p>
       </div>
       <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-border pt-4">
-        <button type="button" className={button(urgent ? "primary" : "secondary", "flex-1")} onClick={onRun} disabled={run.done}>
+        <button type="button" className={button(urgent ? "primary" : "secondary", "flex-1")} onClick={onRun} disabled={run.done || !!run.scheduleId} title={run.scheduleId ? "This one runs by itself. Pause or delete it under Automatic payments to run it by hand." : undefined}>
           <Play className="size-4" />
           {run.done ? "Completed" : "Run now"}
         </button>
+        {onAutomate && !run.done && !run.scheduleId && (
+          <button type="button" className={button("secondary", "flex-1")} onClick={onAutomate}>
+            <Zap className="size-4" />
+            Automatic
+          </button>
+        )}
         <button
           type="button"
           className={button("secondary", "flex-1")}
@@ -93,7 +103,7 @@ function RunCard({
           <Download className="size-4" />
           Export
         </button>
-        <button type="button" aria-label="Edit schedule" className={button("ghost", "px-3")} onClick={onEdit}>
+        <button type="button" aria-label="Edit schedule" className={button("ghost", "px-3")} onClick={onEdit} disabled={!!run.scheduleId} title={run.scheduleId ? "Delete the automatic payment first to change who gets paid" : undefined}>
           <Pencil className="size-4" />
         </button>
         <button type="button" aria-label="Delete schedule" className={button("ghost", "px-3")} onClick={onDelete}>
@@ -129,6 +139,8 @@ export function RunsPanel({ embedded = false }: { embedded?: boolean }) {
     if (hit && !hit.done) setRunning(hit);
   }, [runs]);
   const [confirmDelete, setConfirmDelete] = useState<PayRun | null>(null);
+  const [automating, setAutomating] = useState<PayRun | null>(null);
+  const v2 = usePayrollV2();
   if (!address) return null;
   const policies = snap?.policies ?? [];
   const sorted = [...runs].sort((a, b) => Number(!!a.done) - Number(!!b.done) || a.nextDue.localeCompare(b.nextDue));
@@ -159,6 +171,8 @@ export function RunsPanel({ embedded = false }: { embedded?: boolean }) {
         </p>
       )}
 
+      {v2 && <AutomaticSection owner={address} runner={run} busy={busy} onDeleted={(id) => runs.filter((r) => r.scheduleId === id).forEach((r) => save({ ...r, scheduleId: undefined }))} />}
+
       {sorted.length === 0 ? (
         <EmptyState
           icon={CalendarClock}
@@ -177,6 +191,7 @@ export function RunsPanel({ embedded = false }: { embedded?: boolean }) {
               onRun={() => setRunning(r)}
               onEdit={() => setEditing(r)}
               onDelete={() => setConfirmDelete(r)}
+              onAutomate={v2 ? () => setAutomating(r) : undefined}
             />
           ))}
         </div>
@@ -221,6 +236,17 @@ export function RunsPanel({ embedded = false }: { embedded?: boolean }) {
           onComplete={(r) => {
             save(r); // keep the sheet open: it now shows the receipt, and Done closes it
           }}
+        />
+      )}
+      {automating && (
+        <AutomaticSheet
+          owner={address}
+          run={automating}
+          policies={policies}
+          runner={run}
+          busy={busy}
+          onClose={() => setAutomating(null)}
+          onCreated={(id) => save({ ...automating, scheduleId: id })}
         />
       )}
       {confirmDelete && (

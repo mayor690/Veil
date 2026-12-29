@@ -15,6 +15,8 @@ export type PayRun = {
   lines: RunLine[];
   lastRun?: string;
   done?: boolean;
+  /** Set when this run was made automatic onchain (v2). The auto-pay wallet then runs it on each due date. */
+  scheduleId?: number;
 };
 
 const store = createLocalStore<PayRun[]>("veil:runs", []);
