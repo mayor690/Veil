@@ -22,6 +22,23 @@ const base = () => {
     : { partners: "https://api.transak.com", gateway: "https://api-gateway.transak.com" };
 };
 
+/**
+ * Can Transak take USDC on BNB Smart Chain from a wallet (selling)? Transak lists this per coin, and it differs between
+ * its test and live environments, so we ask rather than assume. If we can't tell, selling stays hidden.
+ */
+let sellMemo: { ok: boolean; at: number } | undefined;
+export async function transakSellsUsdc(): Promise<boolean> {
+  if (sellMemo && Date.now() - sellMemo.at < (sellMemo.ok ? 600_000 : 60_000)) return sellMemo.ok;
+  let ok = false;
+  try {
+    const res = await fetch(`${base().partners}/api/v2/currencies/crypto-currencies`, { cache: "no-store", signal: AbortSignal.timeout(8_000) });
+    const json = (await res.json()) as { response?: { symbol?: string; isAllowed?: boolean; isPayInAllowed?: boolean; network?: { name?: string } }[] };
+    ok = !!json.response?.some((c) => c.symbol === "USDC" && c.network?.name === "bsc" && c.isAllowed && c.isPayInAllowed);
+  } catch { ok = sellMemo?.ok ?? false; }
+  sellMemo = { ok, at: Date.now() };
+  return ok;
+}
+
 /** Countries where Transak isn't offered, so people there don't hit a dead end. None by default. Set TRANSAK_HIDE_COUNTRIES (comma-separated country codes) to hide it. */
 export const transakHidden = (country: string) => {
   const list = (process.env.TRANSAK_HIDE_COUNTRIES ?? "").toUpperCase().split(/[,\s]+/).filter(Boolean);
