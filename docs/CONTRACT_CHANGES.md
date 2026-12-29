@@ -87,7 +87,7 @@ is wanted.
 
 **No contract change needed for these:**
 
-- Cash out margin: Breet's markup (0 to 10%) is set through its dashboard or API.
+- Cash out margin: Daya's developer fee (0 to 50% of each deposit) is set per funding account in the server code, so no contract change is needed.
 - Buying USDC: Transak's partner fee is set in its dashboard.
 - Sponsored network fees: the fee hook in the app (`lib/server/fee.ts`) can charge or stay at zero.
 
@@ -137,7 +137,7 @@ These are not contract features, but they gate launch.
 - Verify the source on BscScan.
 - Decide how users move from the testnet contract to the mainnet one. There is no data to migrate, but the app should
   read the right address per network. Today it reads one address from `NEXT_PUBLIC_VEIL_PAYROLL_ADDRESS`.
-- Re-check the Breet and Transak accounts in live mode, and the BNB mainnet USDC address.
+- Re-check the Daya and Transak accounts in live mode, and the BNB mainnet USDC address.
 - Give the mainnet warning once more before any mainnet configuration is added.
 
 ## Suggested order

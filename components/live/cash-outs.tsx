@@ -5,24 +5,26 @@ import type { Address } from "viem";
 import { Badge } from "@/components/ui/badge";
 import { Veiled } from "@/components/privacy";
 import { money, PeekButton } from "./secret";
-import { cashOutLabel, cashOutStatusQuiet, updateCashOut, useCashOuts, type CashOutRecord } from "@/lib/veil/breet";
+import { dayaLabel } from "@/lib/daya-shared";
+import { cashOutStatusQuiet, updateCashOut, useCashOuts, type CashOutRecord } from "@/lib/veil/daya";
 import { TOKENS, explorerTx } from "@/lib/veil/config";
 
 const when = (at: number) => new Date(at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-const FINAL = ["completed", "flagged", "deleted", "failed"];
+const FINAL = ["completed", "flagged", "failed"];
 
 /** Cash outs to a bank that you started from this device, newest first. Pending ones update themselves. */
 export function CashOuts({ me }: { me: Address }) {
   const [list] = useCashOuts(me);
-  const pending = list.filter((r) => !FINAL.includes(r.status ?? "pending") && Date.now() - r.at < 24 * 3_600_000);
+  // Only cash outs made through Daya can be checked. Older ones from before Daya keep the status they had.
+  const pending = list.filter((r) => !!r.fundingId && !FINAL.includes(r.status ?? "pending") && Date.now() - r.at < 24 * 3_600_000);
 
   useEffect(() => {
     if (pending.length === 0) return;
     let alive = true;
     const tick = async () => {
       for (const r of pending) {
-        const latest = await cashOutStatusQuiet(me, r.depositAddress);
-        if (alive && latest && latest.status !== r.status) updateCashOut(me, r.id, { status: latest.status, ngn: latest.ngn, hash: latest.txHash ?? r.hash });
+        const latest = await cashOutStatusQuiet(me, r.fundingId!);
+        if (alive && latest && latest.state !== r.status) updateCashOut(me, r.id, { status: latest.state, ngn: latest.ngn });
       }
     };
     void tick();
@@ -43,7 +45,7 @@ export function CashOuts({ me }: { me: Address }) {
 }
 
 function Row({ r, me }: { r: CashOutRecord; me: Address }) {
-  const st = cashOutLabel(r.status);
+  const st = dayaLabel(r.status === "deleted" ? "failed" : r.status);
   const key = `cash-${r.id}`;
   return (
     <li className="flex items-center gap-3.5 px-4 py-3.5">

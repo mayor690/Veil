@@ -7,10 +7,10 @@ import { FeeNote } from "@/components/ui/fee-note";
 import { Sheet } from "@/components/ui/sheet";
 import { button } from "@/components/ui/button";
 import { usdMoney } from "@/components/live/secret";
-import type { Bank } from "@/lib/breet-shared";
+import { dayaLabel, type Bank, type CashOutQuote, type CashOutTarget } from "@/lib/daya-shared";
 import { COPY } from "@/lib/copy";
 import * as act from "@/lib/veil/actions";
-import { addCashOut, cashOutLabel, cashOutStatus, createCashOut, loadBanks, mockCashOut, updateCashOut, useBreet, verifyAccount, type CashOutTarget } from "@/lib/veil/breet";
+import { addCashOut, cashOutStatus, createCashOut, loadBanks, quoteCashOut, rehearseCashOut, updateCashOut, useDaya, verifyAccount } from "@/lib/veil/daya";
 import { TOKENS } from "@/lib/veil/config";
 import { useStage } from "@/lib/veil/stage";
 import { useTokenState } from "@/lib/veil/token-state";
@@ -21,16 +21,16 @@ type Run = ReturnType<typeof usePayroll>["run"];
 const ngn = (n: number) => new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN", maximumFractionDigits: 0 }).format(n);
 
 /**
- * Cash out to a Nigerian bank account. Money moves from your public balance to a deposit address made for your verified
- * bank account, and Breet pays the naira out. Your private balance is not involved: withdraw to public first.
+ * Cash out to a Nigerian bank account. Money moves from your public balance to a temporary deposit address made for your
+ * verified bank account, and Daya pays the naira out. Your private balance is not involved: withdraw to public first.
+ * In Daya's test environment (Ethereum only) nothing is sent: the deposit is simulated so the flow can be tried safely.
  */
 export function CashOutSheet({ address, run, busy, onClose }: { address: Address; run: Run; busy: string; onClose: () => void }) {
-  const status = useBreet();
+  const status = useDaya();
   const { state: t } = useTokenState(address);
   const stage = useStage();
   const asset = status?.offramp.asset;
   const sandbox = !!status?.sandbox;
-  const testNet = !!status?.offramp.testNetworkOnly;
 
   const [banks, setBanks] = useState<Bank[]>();
   const [bankErr, setBankErr] = useState("");
@@ -47,6 +47,7 @@ export function CashOutSheet({ address, run, busy, onClose }: { address: Address
   const [target, setTarget] = useState<CashOutTarget>();
   const [recId, setRecId] = useState("");
   const [track, setTrack] = useState<string>("pending");
+  const [quote, setQuote] = useState<CashOutQuote>();
   const [ngnOut, setNgnOut] = useState<number>();
   const stop = useRef(false);
 
@@ -68,27 +69,35 @@ export function CashOutSheet({ address, run, busy, onClose }: { address: Address
   const usd = units ? Number(formatUnits(units, TOKENS.decimals)) : 0;
   const publicBal = t?.usdc ?? 0n;
   const over = !!units && units > publicBal;
-  const min = asset?.minimum ?? 0;
-  const tooSmall = !!units && usd < min;
-  const estimate = asset?.rateNgn && usd ? usd * asset.rateNgn : undefined;
-  const canReview = !!who && !!units && units > 0n && !over && !tooSmall && !!asset;
+  const estimate = quote?.ngn;
+  const tooSmall = estimate !== undefined && estimate < 100;
+  const canReview = !!who && !!units && units > 0n && !over && !tooSmall && !!asset && estimate !== undefined;
+
+  // Once the account is checked, ask Daya what this amount is worth in naira, after its fees.
+  useEffect(() => {
+    setQuote(undefined);
+    if (!who || !usd || usd <= 0 || over) return;
+    let alive = true;
+    const t = window.setTimeout(() => { quoteCashOut(address, usd).then((q) => { if (alive) setQuote(q); }).catch((e) => { if (alive) setErr(e instanceof Error ? e.message : "Couldn’t get a rate right now."); }); }, 500);
+    return () => { alive = false; window.clearTimeout(t); };
+  }, [address, who, usd, over]);
 
   async function start() {
     if (!units || !who || !asset) return;
     setWorking(true); setErr("");
     try {
-      const tg = await createCashOut(address, bankId, acct);
+      const tg = await createCashOut(address, bankId, acct, usd);
       setTarget(tg);
       const id = `${Date.now()}`;
       let hash: string | undefined;
-      if (tg.testNetworkOnly || tg.sandbox) {
-        // Test environment: Breet's test networks can't receive this test USDC, so they pretend it arrived.
-        await mockCashOut(address, tg.depositAddress, usd);
+      if (tg.sandbox) {
+        // Daya's test environment only runs on Ethereum and can't receive this test USDC, so it pretends the deposit arrived.
+        await rehearseCashOut(address, tg.fundingId);
       } else {
         const ok = await run("cashout", async () => { const tx = await act.sendPublic(address, tg.depositAddress as Address, units); hash = tx.hash; return tx; }, "Sent to the cash out address");
         if (!ok) { setWorking(false); return; }
       }
-      addCashOut(address, { id, at: Date.now(), units: units.toString(), bankName: tg.bankName || who.bankName, last4: acct.slice(-4), accountName: tg.accountName, depositAddress: tg.depositAddress, hash, test: tg.testNetworkOnly || tg.sandbox, status: "pending" });
+      addCashOut(address, { id, at: Date.now(), units: units.toString(), bankName: tg.bankName || who.bankName, last4: acct.slice(-4), accountName: tg.accountName, depositAddress: tg.depositAddress, fundingId: tg.fundingId, hash, test: tg.sandbox, status: "pending" });
       setRecId(id); setStep("done");
     } catch (e) { setErr(e instanceof Error ? e.message : "Couldn’t start the cash out."); }
     finally { setWorking(false); }
@@ -102,13 +111,13 @@ export function CashOutSheet({ address, run, busy, onClose }: { address: Address
     const tick = async () => {
       if (stop.current) return;
       try {
-        const { transactions } = await cashOutStatus(address, target.depositAddress);
-        const latest = transactions[0];
+        const { deposits } = await cashOutStatus(address, target.fundingId);
+        const latest = deposits[0];
         if (latest) {
-          setTrack(latest.status);
+          setTrack(latest.state);
           if (latest.ngn) setNgnOut(latest.ngn);
-          updateCashOut(address, recId, { status: latest.status, ngn: latest.ngn, hash: latest.txHash ?? undefined });
-          if (["completed", "flagged", "deleted", "failed"].includes(latest.status)) return;
+          updateCashOut(address, recId, { status: latest.state, ngn: latest.ngn });
+          if (["completed", "flagged", "failed"].includes(latest.state)) return;
         }
       } catch { /* try again on the next beat */ }
       if (++tries < 40 && !stop.current) window.setTimeout(tick, 6000);
@@ -117,7 +126,7 @@ export function CashOutSheet({ address, run, busy, onClose }: { address: Address
     return () => { stop.current = true; };
   }, [step, target, recId, address]);
 
-  const label = cashOutLabel(track);
+  const label = dayaLabel(track);
   const working2 = working || busy === "cashout";
 
   return (
@@ -127,7 +136,7 @@ export function CashOutSheet({ address, run, busy, onClose }: { address: Address
       onClose={onClose}
       footer={
         step === "done" ? <button type="button" className={button("primary", "w-full py-3")} onClick={onClose}>Done</button>
-        : step === "details" ? <button type="button" className={button("primary", "w-full py-3")} disabled={!canReview} onClick={() => { setAck(false); setStep("review"); }}>{!who ? "Add your bank account" : !units ? "Enter an amount" : over ? "More than your public balance" : tooSmall ? `Minimum is $${min}` : "Review"}</button>
+        : step === "details" ? <button type="button" className={button("primary", "w-full py-3")} disabled={!canReview} onClick={() => { setAck(false); setStep("review"); }}>{!who ? "Add your bank account" : !units ? "Enter an amount" : over ? "More than your public balance" : tooSmall ? "Under the smallest payout" : estimate === undefined ? "Getting the rate" : "Review"}</button>
         : <button type="button" className={button("primary", "w-full py-3")} disabled={!ack || working2} onClick={() => void start()}>{working2 && <Loader2 className="size-4 animate-spin" />}{working2 ? stage?.label ?? "Working" : `Cash out ${units ? usdMoney(units) : ""}`}</button>
       }
     >
@@ -145,7 +154,7 @@ export function CashOutSheet({ address, run, busy, onClose }: { address: Address
             <div className="flex justify-between gap-4 px-4 py-3"><dt className="text-muted-foreground">To</dt><dd className="text-right">{target?.bankName} · •••• {acct.slice(-4)}</dd></div>
             <div className="flex justify-between gap-4 px-4 py-3"><dt className="text-muted-foreground">Account name</dt><dd className="text-right">{who?.accountName}</dd></div>
           </dl>
-          {(target?.testNetworkOnly || target?.sandbox) && <p className="rounded-2xl bg-primary/8 p-3.5 text-xs text-muted-foreground"><b className="font-medium text-foreground">Test mode.</b> No real money moved.</p>}
+          {target?.sandbox && <p className="rounded-2xl bg-primary/8 p-3.5 text-xs text-muted-foreground"><b className="font-medium text-foreground">Test mode.</b> Daya’s test environment runs on Ethereum, so nothing was sent from your wallet and no real money moved.</p>}
           
         </div>
       ) : step === "review" ? (
@@ -153,15 +162,15 @@ export function CashOutSheet({ address, run, busy, onClose }: { address: Address
           <div className="rounded-3xl bg-muted p-5 text-center">
             <p className="text-xs text-muted-foreground">You cash out</p>
             <p className="mt-1 text-3xl font-medium tabular-nums">{units ? usdMoney(units) : ""}</p>
-            {estimate && <p className="mt-1 text-sm text-muted-foreground">About {ngn(estimate)} before Breet’s fee</p>}
+            {estimate !== undefined && <p className="mt-1 text-sm text-muted-foreground">About {ngn(estimate)} after Daya’s fees</p>}
           </div>
           <dl className="divide-y divide-border rounded-2xl border border-border text-sm">
             <div className="flex justify-between gap-4 px-4 py-3"><dt className="text-muted-foreground">Bank</dt><dd className="text-right">{who?.bankName}</dd></div>
             <div className="flex justify-between gap-4 px-4 py-3"><dt className="text-muted-foreground">Account</dt><dd className="text-right">{who?.accountName}<span className="block text-xs text-muted-foreground">•••• {acct.slice(-4)}</span></dd></div>
             <div className="flex justify-between gap-4 px-4 py-3"><dt className="text-muted-foreground">Sent from</dt><dd className="text-right">{COPY.publicBalance}</dd></div>
-            <div className="flex justify-between gap-4 px-4 py-3"><dt className="text-muted-foreground">Network</dt><dd className="text-right">{testNet ? asset?.network ?? "Test network" : "BNB Smart Chain"} · {asset?.symbol ?? "USDC"}</dd></div>
+            <div className="flex justify-between gap-4 px-4 py-3"><dt className="text-muted-foreground">Network</dt><dd className="text-right">{sandbox ? "Test (nothing is sent)" : asset?.network ?? "BNB Smart Chain"} · {asset?.symbol ?? "USDC"}</dd></div>
           </dl>
-          <p className="text-xs text-muted-foreground">Breet’s fee comes out of what you receive.</p>
+          <p className="text-xs text-muted-foreground">The rate and Daya’s fees are in the amount above. The rate can move a little before the payout.</p>
           <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-border p-3.5 text-sm">
             <input type="checkbox" className="mt-0.5 size-4 accent-[var(--color-primary)]" checked={ack} onChange={(e) => setAck(e.target.checked)} />
             <span>This is my account and the details are right.</span>
@@ -172,7 +181,7 @@ export function CashOutSheet({ address, run, busy, onClose }: { address: Address
         </div>
       ) : (
         <div className="space-y-5 pb-2">
-          {testNet && <p className="rounded-2xl bg-primary/8 p-3.5 text-xs text-muted-foreground"><b className="font-medium text-foreground">Test mode.</b> No real money.</p>}
+          {sandbox && <p className="rounded-2xl bg-primary/8 p-3.5 text-xs text-muted-foreground"><b className="font-medium text-foreground">Test mode.</b> No real money, and nothing is sent from your wallet.</p>}
           {status && !status.offramp.ready && <p role="alert" className="rounded-2xl bg-warning/10 p-3.5 text-sm text-warning">{status.offramp.reason ?? "Cash out isn’t available right now."}</p>}
 
           <div className="rounded-2xl bg-muted p-3.5 text-sm">
@@ -202,7 +211,7 @@ export function CashOutSheet({ address, run, busy, onClose }: { address: Address
             </p>
           </div>
 
-          <AmountInput label="Amount to cash out (USDC)" id="co-amount" value={amount} onChange={setAmount} chips={["50", "100", "500"]} hint={estimate ? `About ${ngn(estimate)} before fees${min ? ` · minimum $${min}` : ""}` : min ? `Minimum $${min}` : undefined} error={over ? "That is more than your public balance." : tooSmall ? `The minimum is $${min}.` : undefined} />
+          <AmountInput label="Amount to cash out (USDC)" id="co-amount" value={amount} onChange={setAmount} chips={["50", "100", "500"]} hint={estimate !== undefined ? `About ${ngn(estimate)} after fees` : undefined} error={over ? "That is more than your public balance." : tooSmall ? "That is under the smallest payout of ₦100." : undefined} />
           {publicBal > 0n && <button type="button" className="text-xs text-primary underline" onClick={() => setAmount(formatUnits(publicBal, TOKENS.decimals))}>Use my whole public balance</button>}
         </div>
       )}

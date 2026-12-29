@@ -1,5 +1,7 @@
 "use client";
 import { BuyPanel, useTransak } from "@/components/payouts/buy-panel";
+import { NairaPanel } from "@/components/payouts/naira-panel";
+import { useDaya } from "@/lib/veil/daya";
 import { FeeNote } from "@/components/ui/fee-note";
 import { ACTIVE_NETWORK, isTestnet } from "@/lib/chains";
 import { notify } from "@/lib/toast";
@@ -154,7 +156,12 @@ export function AddMoneySheet({ address, run, busy, onClose }: { address: Addres
   const [token, setToken] = useState<VeilToken>(DEFAULT_TOKEN);
   const [source, setSource] = useState<Source>("wallet");
   const transak = useTransak();
-  const cardOn = !!transak?.enabled;
+  const daya = useDaya();
+  const cardAvailable = !!transak?.enabled;
+  const nairaOn = !!daya?.enabled && !!daya.onramp.ready;
+  const cardOn = cardAvailable || nairaOn;
+  const [via, setVia] = useState<"card" | "naira">("card");
+  const buyVia = via === "naira" && nairaOn ? "naira" : cardAvailable ? "card" : "naira";
   const { state: t } = useTokenState(address, token);
   const stage = useStage();
   const [amount, setAmount] = useState("100");
@@ -221,7 +228,21 @@ export function AddMoneySheet({ address, run, busy, onClose }: { address: Addres
       ) : (
         <>
           <SourceTabs value={source} onChange={setSource} disabled={!!busy} cardOn={cardOn} />
-          {source === "receive" ? <ReceivePanel address={address} onBack={() => setSource("wallet")} /> : source === "card" && transak?.enabled ? <BuyPanel address={address} status={transak} onMove={(a) => { setAmount(a); setSource("wallet"); }} /> : source !== "wallet" ? <SoonPanel source={source} onBack={() => setSource("wallet")} /> : (
+          {source === "receive" ? <ReceivePanel address={address} onBack={() => setSource("wallet")} /> : source === "card" && cardOn ? (
+            <div className="space-y-4">
+              {cardAvailable && nairaOn && (
+                <div role="tablist" aria-label="How do you want to pay?" className="grid grid-cols-2 gap-2">
+                  {([["card", "Card or bank"], ["naira", "Naira transfer"]] as const).map(([id, label]) => (
+                    <button key={id} role="tab" type="button" aria-selected={buyVia === id} onClick={() => setVia(id)}
+                      className={cn("min-h-11 rounded-2xl border px-3 text-sm transition", buyVia === id ? "border-primary bg-primary/10 text-foreground" : "border-border text-muted-foreground hover:text-foreground")}>{label}</button>
+                  ))}
+                </div>
+              )}
+              {buyVia === "naira" && daya
+                ? <NairaPanel address={address} sandbox={daya.sandbox} onMove={(a) => { setAmount(a); setSource("wallet"); }} />
+                : transak && <BuyPanel address={address} status={transak} onMove={(a) => { setAmount(a); setSource("wallet"); }} />}
+            </div>
+          ) : source !== "wallet" ? <SoonPanel source={source} onBack={() => setSource("wallet")} /> : (
         <>
           <TokenPicker value={token} onChange={setToken} />
           {t && t.usdc > 0n && (

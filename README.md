@@ -147,7 +147,7 @@ Confirm screens say "Network fee: covered by Veil on testnet" only when Veil wil
 | Variable | What it does |
 | --- | --- |
 | `TRANSAK_API_KEY`, `TRANSAK_API_SECRET`, `TRANSAK_ENV`, `TRANSAK_REFERRER_DOMAIN` | Server | Optional. Turns on **Buy USDC** in Add money. `TRANSAK_ENV` is `staging` (default) or `production`. The referrer domain defaults to the site you are on. |
-| `BREET_APP_ID`, `BREET_APP_SECRET`, `BREET_ENV` | Server | Optional. Turns on **Cash out to bank** (Nigeria). `BREET_ENV` is `sandbox` (default) or `production`. |
+| `DAYA_API_KEY`, `DAYA_ENV`, `DAYA_CUSTOMER_EMAIL_DOMAIN` | Server | Optional. Turns on **Cash out to bank** and **Top up with naira** (Nigeria). `DAYA_ENV` is `sandbox` (default) or `production`; with no setting the key decides. `DAYA_CUSTOMER_EMAIL_DOMAIN` is the domain for the placeholder email Daya asks for (default `customers.veil.app`). |
 | `ADMIN_ADDRESSES` | Server | Optional. Comma-separated owner wallet addresses allowed to open `/admin`. `OWNER_ADDRESS` is also accepted. |
 | `SPONSOR_PRIVATE_KEY` (or `RELAYER_PRIVATE_KEY`) | Server secret. A dedicated test wallet funded with test BNB. Turns sponsorship on. Never reuse the auto-pay key. |
 | `SPONSORSHIP_ENABLED` | `false` switches it off. |
@@ -170,15 +170,18 @@ On **Spending rules**, each rule has a **Share proof** button. Choose who to sha
 
 After clearing your browser or signing in on a new phone, Veil brings your things back on its own. Your **@username** returns straight away with no sign-in, because it is in the public directory. Your **contacts** come back from your encrypted backup. With a Google or email sign-in this is silent. With a wallet app it asks you to sign once, and if you decline it won't ask again for a day. The backup is encrypted with a key only your wallet can make, so the server only ever holds scrambled data. For Google and email sign-ins, backup also switches itself on the first time you have contacts, so your next device just works. It needs the storage keys, and wallets that sign differently each time can use Export and Import instead.
 
-### Cash out to a Nigerian bank (Breet)
+### Cash out and top up with naira (Daya)
 
-**Withdraw → Cash out to bank** turns USDC into naira in a Nigerian bank account. It works from your **public balance**, so withdraw from private first. You pick your bank, type your account number, and Veil shows the name on the account so you can check it is yours. You enter an amount and confirm, and the USDC goes to a deposit address made for your account. Breet converts it and pays your bank. Progress shows in **Activity → Cash outs** as Pending, Sent to your bank, or Failed. Breet's payout fee comes out of what you receive.
+Veil uses [Daya](https://docs.daya.co) for Nigerian bank transfers, in both directions.
 
-- **Server only.** Every Breet call goes through the app's own routes (`/api/breet/...`). The app secret never reaches the browser. A person signs one message to open a one-hour cash out session. Bank details go to Breet only to set up the payout. Veil keeps only the last four digits on your device.
-- **Set up.** Add `BREET_APP_ID`, `BREET_APP_SECRET` and `BREET_ENV` (`sandbox` or `production`; default `sandbox`) from the Breet dashboard. It also needs the storage keys, which remember each person's deposit address so it is made once. Keep "who pays the payout fee" set to the user in the Breet dashboard. Without the keys the option is hidden and everything else works.
-- **Test mode.** Breet's test environment has only test networks, so it can't receive Veil's test USDC. In test mode Veil asks Breet to pretend the deposit arrived, so you can see the whole flow with no real money or tokens.
-- **Asset.** Veil looks for USDC, then USDT, on BNB Smart Chain in Breet's list. If neither is enabled on your Breet account in live mode, cash out stays off.
-- **No naira on-ramp through Breet.** Breet's "on-ramp" sells crypto from a business's own balance. It has no way for a person to pay naira and receive USDC, so Veil does not offer one. Buying USDC is a separate option (Transak).
+- **Cash out.** **Withdraw → Cash out to bank** turns USDC into naira in a Nigerian bank account. It works from your **public balance**, so withdraw from private first. You pick your bank, type your account number, and Veil shows the name on the account so you can check it is yours. You enter an amount, see about how many naira you get after Daya's fees, and confirm. Veil asks Daya for a temporary USDC address for your account, then sends the USDC to it. Daya converts it and pays your bank. Progress shows in **Activity → Cash outs** as Pending, Sent to your bank, Under review or Failed.
+- **Top up.** **Add money → Card or bank → Naira transfer** gives you bank details for one transfer. Pay from your own Nigerian bank app, for that account and that exact amount. Daya sends USDC to your wallet, it lands in your **public balance**, and you move it to private. The option only appears when Daya can send **USDC** on this network. On BNB Smart Chain, Daya currently delivers naira top-ups as USDT, so the option stays hidden until USDC is enabled there. Veil checks Daya's live list each time and never assumes.
+- **Server only.** Every Daya call goes through the app's own routes (`/api/daya/...`). The API key never reaches the browser. A person signs one message to open a one-hour session for bank transfers. Bank details go to Daya only to set up the payout. Veil keeps only the last four digits on your device.
+- **Set up.** Add `DAYA_API_KEY` (and `DAYA_ENV`) from the Daya dashboard. It also needs the storage keys, which remember each wallet's Daya profile so it is made once. The key needs write, read and withdraw permissions.
+- **Test mode.** Daya's test environment only supports Ethereum, and Veil's test network is BNB Chain Testnet, so no test token can be sent. In test mode Veil asks Daya for an Ethereum address, simulates the deposit through Daya's sandbox, and never asks your wallet to send a token. You can walk through the whole flow with nothing real moving. Use the sandbox bank `044` and account `0690000031`.
+- **Safety checks.** The app turns bank transfers off, with a reason in the owner panel, if a live key is used with the test network, a test key with a real-money network, or the key and `DAYA_ENV` disagree. It also checks that Daya's address is on the expected network and token before your wallet sends anything.
+- **Fees.** Daya's fees come out of the amount shown. Veil adds no fee of its own on bank transfers.
+- **Not built yet.** Daya webhooks (status is checked every few seconds instead), and USD or EUR virtual accounts for other African countries.
 
 ### Buy USDC (Transak)
 
@@ -188,7 +191,7 @@ After clearing your browser or signing in on a new phone, Veil brings your thing
 - **Set up.** Add `TRANSAK_API_KEY`, `TRANSAK_API_SECRET` and `TRANSAK_ENV` (`staging` or `production`; default `staging`) from the Transak partner dashboard. `TRANSAK_REFERRER_DOMAIN` is optional and defaults to the site you are on. Without the keys the option stays labelled "Soon".
 - **Allow-listing (important).** Transak only accepts these calls from server IP addresses you have registered with them, and every call includes the buyer's IP. Register your server's static outbound IPs in Transak's partner checklist. On Vercel that needs its static IPs feature. Ordinary serverless functions have no fixed address.
 - **Test mode is a rehearsal.** Transak's staging checkout lets you walk through the flow with their test accounts, but it does not send tokens to BNB Chain Testnet, so no USDC arrives. The panel says so. Real USDC arrives only with production keys on a real-money network.
-- **Not offered in Africa.** Transak is hidden for visitors in African countries (read from the hosting provider's country header), so people in Nigeria and Ghana use Breet cash out instead and see "Soon" for buying. Change the list with `TRANSAK_HIDE_COUNTRIES` (comma-separated country codes).
+- **Countries.** Transak is offered everywhere it works. To hide it for some countries, set `TRANSAK_HIDE_COUNTRIES` to a comma-separated list of country codes.
 - **Owner panel.** The panel shows the last Transak problem (step, status and a short message, never a key).
 - **Going live** needs Transak to approve your production account.
 

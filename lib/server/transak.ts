@@ -20,10 +20,9 @@ const base = () => {
     : { partners: "https://api.transak.com", gateway: "https://api-gateway.transak.com" };
 };
 
-/** Countries where Transak isn't offered, so people there don't hit a dead end. Africa by default. Override with TRANSAK_HIDE_COUNTRIES. */
-const AFRICA = "DZ,AO,BJ,BW,BF,BI,CV,CM,CF,TD,KM,CG,CD,CI,DJ,EG,GQ,ER,SZ,ET,GA,GM,GH,GN,GW,KE,LS,LR,LY,MG,MW,ML,MR,MU,MA,MZ,NA,NE,NG,RW,ST,SN,SC,SL,SO,ZA,SS,SD,TZ,TG,TN,UG,ZM,ZW";
+/** Countries where Transak isn't offered, so people there don't hit a dead end. None by default. Set TRANSAK_HIDE_COUNTRIES (comma-separated country codes) to hide it. */
 export const transakHidden = (country: string) => {
-  const list = (process.env.TRANSAK_HIDE_COUNTRIES ?? AFRICA).toUpperCase().split(/[,\s]+/).filter(Boolean);
+  const list = (process.env.TRANSAK_HIDE_COUNTRIES ?? "").toUpperCase().split(/[,\s]+/).filter(Boolean);
   return !!country && list.includes(country);
 };
 

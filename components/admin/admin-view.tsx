@@ -140,10 +140,12 @@ export function AdminView() {
             {s.transak.lastProblem && <Line title="Last problem" note={`${s.transak.lastProblem.step}: ${s.transak.lastProblem.status || "no answer"} ${s.transak.lastProblem.message} · ${new Date(s.transak.lastProblem.at).toLocaleString()}`} />}
           </Section>
 
-          <Section title="Cash out to a bank (Breet)">
-            <Line title="Configured" note="Needs an app ID, an app secret and storage">{yes(s.breet.configuredByEnv)}</Line>
-            <Line title="Environment">{s.breet.sandbox ? "Test (sandbox)" : "Live"}</Line>
-            <Line title="Status">{!s.breet.configuredByEnv ? "Off" : s.breet.switchedOff ? "Paused by an owner" : "Running"}</Line>
+          <Section title="Bank transfers (Daya)" note="Cash out to a Nigerian bank, and naira top-ups.">
+            <Line title="Configured" note="Needs a Daya API key and storage">{yes(s.daya.configuredByEnv)}</Line>
+            <Line title="Environment">{s.daya.sandbox ? "Test (sandbox)" : "Live"}</Line>
+            <Line title="Status">{!s.daya.configuredByEnv ? "Off" : s.daya.switchedOff ? "Paused by an owner" : "Running"}</Line>
+            {s.daya.configuredByEnv && <Line title="Daya reachable">{yes(s.daya.reachable)}</Line>}
+            {s.daya.problem && <Line title="Setup problem" note={s.daya.problem} />}
           </Section>
 
           <Section title="Auto-pay wallet">
