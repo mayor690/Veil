@@ -21,7 +21,7 @@ export async function GET(req: Request) {
 /** A one-time Transak link for this wallet. The secret stays here. */
 export async function POST(req: Request) {
   if (!transakEnabled() || (await flagOff("transak")) || transakHidden(countryOf(req))) return fail("Buying isn’t available in your country yet.", 503);
-  const body = (await req.json().catch(() => null)) as { address?: string; theme?: string; side?: string } | null;
+  const body = (await req.json().catch(() => null)) as { address?: string; theme?: string; side?: string; embedded?: boolean } | null;
   const side = body?.side === "sell" ? "SELL" : "BUY";
   if (side === "SELL" && !transakSellEnabled()) return fail("Selling isn’t available yet.", 503);
   if (!body?.address || !isAddress(body.address)) return fail("That wallet address isn’t valid.", 400);
@@ -39,7 +39,8 @@ export async function POST(req: Request) {
       ip,
       referrerDomain: host,
       theme: body.theme === "light" ? "light" : body.theme === "dark" ? "dark" : undefined,
-      returnUrl: origin.startsWith("https://") ? `${origin}/dashboard?${side === "SELL" ? "sold" : "bought"}=1` : undefined,
+      // Inside the app there is nothing to go back to, and a redirect would load Veil inside the frame.
+      returnUrl: !body.embedded && origin.startsWith("https://") ? `${origin}/dashboard?${side === "SELL" ? "sold" : "bought"}=1` : undefined,
       orderId: `veil-${Date.now()}-${randomBytes(4).toString("hex")}`,
     });
     return NextResponse.json({ url }, { headers: noStore });

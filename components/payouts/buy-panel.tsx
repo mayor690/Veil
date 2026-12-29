@@ -1,8 +1,9 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
-import { CheckCircle2, ExternalLink, Loader2 } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { CheckCircle2, Loader2 } from "lucide-react";
 import { formatUnits, type Address } from "viem";
 import { button } from "@/components/ui/button";
+import { TransakFrame, type TransakEvent } from "@/components/ui/transak-frame";
 import { money } from "@/components/live/secret";
 import { isTestnet } from "@/lib/chains";
 import { TOKENS } from "@/lib/veil/config";
@@ -25,12 +26,13 @@ export function useTransak(): TransakStatus | undefined {
 export function BuyPanel({ address, status, onMove }: { address: Address; status: TransakStatus; onMove: (amount: string) => void }) {
   const { state: t } = useTokenState(address);
   const [phase, setPhase] = useState<"idle" | "working" | "opened">("idle");
-  const [link, setLink] = useState("");
+  const [frame, setFrame] = useState("");
   const [error, setError] = useState("");
+  const [ordered, setOrdered] = useState(false);
   const baseline = useRef<bigint | undefined>(undefined);
   const opened = phase === "opened";
 
-  // After Transak is opened, watch for the USDC to arrive in the wallet.
+  // After an order is placed, watch for the USDC to arrive in the wallet.
   useEffect(() => {
     if (!opened) return;
     const id = window.setInterval(() => invalidateTokens(), 12_000);
@@ -38,21 +40,27 @@ export function BuyPanel({ address, status, onMove }: { address: Address; status
   }, [opened]);
   const arrived = opened && baseline.current !== undefined && t && t.usdc > baseline.current;
 
-  async function start() {
-    setError(""); setLink("");
+  const onEvent = useCallback((e: TransakEvent) => {
+    if (e === "ordered") { setOrdered(true); setPhase("opened"); }
+    else if (e === "closed") { setFrame(""); setPhase((p) => (p === "opened" ? p : "idle")); }
+    else setError("That order didn’t go through. You can try again.");
+  }, []);
+
+  /** In the app by default. `tab` is the fallback for a phone or browser that won't load it here. */
+  async function start(tab = false) {
+    setError(""); setOrdered(false);
     setPhase("working");
     baseline.current = t?.usdc ?? 0n;
-    // Open the tab in the same tap so the browser allows it, then point it at the one-time link.
-    const tab = window.open("", "_blank");
+    // A new tab has to be opened in the same tap so the browser allows it, then pointed at the one-time link.
+    const win = tab ? window.open("", "_blank") : null;
     try {
       const theme = document.documentElement.dataset.theme ?? (window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
-      const res = await fetch("/api/transak", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ address, theme }) });
+      const res = await fetch("/api/transak", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ address, theme, embedded: !tab }) });
       const data = (await res.json().catch(() => ({}))) as { url?: string; error?: string };
       if (!res.ok || !data.url) throw new Error(data.error ?? "Couldn’t open Transak right now.");
-      if (tab) tab.location.href = data.url; else setLink(data.url);
-      setPhase("opened");
+      if (win) { win.location.href = data.url; setPhase("opened"); } else { setFrame(data.url); setPhase("opened"); }
     } catch (e) {
-      tab?.close();
+      win?.close();
       setPhase("idle");
       setError(e instanceof Error ? e.message : "Couldn’t open Transak right now.");
     }
@@ -72,15 +80,17 @@ export function BuyPanel({ address, status, onMove }: { address: Address; status
     );
   }
 
+  if (frame) return <TransakFrame url={frame} onEvent={onEvent} />;
+
   return (
     <div className="space-y-3">
       <button type="button" className={button("primary", "w-full py-3")} disabled={phase === "working"} onClick={() => void start()}>
-        {phase === "working" ? <Loader2 className="size-4 animate-spin" /> : <ExternalLink className="size-4" />}
-        {phase === "working" ? "Opening Transak" : opened ? "Open Transak again" : "Buy USDC with Transak"}
+        {phase === "working" && <Loader2 className="size-4 animate-spin" />}
+        {phase === "working" ? "Opening" : ordered ? "Buy more" : "Buy USDC"}
       </button>
       {error && <p role="alert" className="rounded-2xl bg-warning/10 p-3.5 text-sm text-warning">{error}</p>}
-      {link && <a href={link} target="_blank" rel="noopener noreferrer" className={button("secondary", "w-full")}>Tap here if Transak didn’t open</a>}
-      {opened && !arrived && <p role="status" className="flex items-center gap-2 px-1 text-sm text-muted-foreground"><Loader2 className="size-4 shrink-0 animate-spin" />Waiting for your USDC…</p>}
+      {opened && !arrived && <p role="status" className="flex items-center gap-2 px-1 text-sm text-muted-foreground"><Loader2 className="size-4 shrink-0 animate-spin" />{ordered ? "Waiting for your USDC…" : "Finish in the other tab."}</p>}
+      {error && <button type="button" className="px-1 text-xs text-muted-foreground underline" onClick={() => void start(true)}>Open in a new tab instead</button>}
       {(isTestnet || status.sandbox) && <p className="px-1 text-xs text-muted-foreground">Test mode. No tokens are sent.</p>}
     </div>
   );
