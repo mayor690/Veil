@@ -203,6 +203,11 @@ Each card in Activity, Received and Quick sends has a small eye. It shows that o
 - **Who can open it.** Only the wallet addresses in `ADMIN_ADDRESSES` (comma separated). `OWNER_ADDRESS` counts too. One signature from an owner wallet opens it for an hour. It is not linked from the app, and it needs the storage keys.
 - **Limits and keys** (fee limits, budgets, provider keys) are still changed in your environment settings. Editing them from the panel would mean storing secrets in the app, and I'd rather keep them out.
 
+### Expiry on a single payment, and the previous contract
+
+- **Share proof** on one payment offers **No expiry, 7 days or 30 days** on the v2 contract, the same choices as sharing a whole spending rule. The older contract cannot carry an expiry, so the choice is hidden there.
+- **Activity → Previous contract** lists payments you made on the earlier contract, read-only, below the current ones. You can decrypt each amount with your wallet. Nothing there can send, approve or share. See `NEXT_PUBLIC_VEIL_PREVIOUS_PAYROLL_ADDRESS`.
+
 ### Shared with me, and proof links
 
 **Share proof** already lets you give one payment's amount to another wallet. That wallet now has somewhere to open it:
@@ -389,6 +394,7 @@ The runner encrypts each amount with the Zama SDK, calls `pay` as the agent, and
 | Variable | Scope | Purpose |
 | --- | --- | --- |
 | `NEXT_PUBLIC_VEIL_PAYROLL_ADDRESS` | Public | Deployed `VeilPayroll`. Empty means demo mode |
+| `NEXT_PUBLIC_VEIL_PREVIOUS_PAYROLL_ADDRESS` | Public | Optional. An earlier `VeilPayroll` contract whose payments show read-only under **Activity → Previous contract**. Empty uses v1 when the address above is the published v2 contract. `none` hides it |
 | `NEXT_PUBLIC_SITE_URL` | Public | Canonical origin for absolute social-card URLs |
 | `NEXT_PUBLIC_PRIVY_APP_ID` | Public | [Privy](https://dashboard.privy.io) app ID that turns on "Continue with Google or email" (an embedded wallet). Empty hides the option |
 | `SPONSOR_PRIVATE_KEY` | Server secret | Optional. A dedicated test wallet funded with test BNB. Turns on network-fee sponsorship (and **Get free gas**). Test network only. `GAS_SPONSOR_PRIVATE_KEY` still works. |

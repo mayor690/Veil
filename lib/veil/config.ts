@@ -5,6 +5,21 @@ const raw = process.env.NEXT_PUBLIC_VEIL_PAYROLL_ADDRESS ?? "";
 /** The deployed VeilPayroll contract. Unset means the app runs in demo mode with sample data. */
 export const PAYROLL_ADDRESS = (/^0x[0-9a-fA-F]{40}$/.test(raw) ? raw : undefined) as `0x${string}` | undefined;
 
+const V1_PAYROLL = "0xfF2AF9cece22cb658d1B626c9024588DF2E301C8";
+const V2_PAYROLL = "0x94B9548861De13e4781101Eb89Ec08015478b0b4";
+const prevRaw = process.env.NEXT_PUBLIC_VEIL_PREVIOUS_PAYROLL_ADDRESS ?? "";
+
+/**
+ * An earlier VeilPayroll contract whose payments are shown read-only beside the current one.
+ * Set `NEXT_PUBLIC_VEIL_PREVIOUS_PAYROLL_ADDRESS` to choose one, or `none` to switch it off.
+ * With no setting, the live v2 contract shows the published v1 contract. Any other setup shows nothing.
+ */
+export const PREVIOUS_PAYROLL_ADDRESS = ((): `0x${string}` | undefined => {
+  if (!PAYROLL_ADDRESS) return undefined;
+  const pick = /^0x[0-9a-fA-F]{40}$/.test(prevRaw) ? prevRaw : prevRaw.toLowerCase() === "none" ? undefined : PAYROLL_ADDRESS.toLowerCase() === V2_PAYROLL.toLowerCase() ? V1_PAYROLL : undefined;
+  return pick && pick.toLowerCase() !== PAYROLL_ADDRESS.toLowerCase() ? (pick as `0x${string}`) : undefined;
+})();
+
 /** Zama's confidential test tokens on BNB Smart Chain Testnet (from Zama's published testnet addresses). */
 export const TOKENS = {
   /** Confidential USDC (Mock), an ERC-7984 wrapper of USDCMock. */

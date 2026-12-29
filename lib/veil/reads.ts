@@ -1,7 +1,7 @@
 import { parseAbiItem, type Address } from "viem";
 import { payrollAbi, cusdcAbi, usdcAbi } from "./abi";
 import { logsClient, publicClient } from "./clients";
-import { PAYROLL_ADDRESS, TOKENS } from "./config";
+import { PAYROLL_ADDRESS, PREVIOUS_PAYROLL_ADDRESS, TOKENS } from "./config";
 import { DEFAULT_TOKEN, type VeilToken } from "./tokens";
 
 export type Handle = `0x${string}`;
@@ -84,6 +84,36 @@ export async function loadSnapshot(owner: Address): Promise<LiveSnapshot> {
     .filter((p) => p.owner.toLowerCase() === me);
 
   return { policies, payments, paymentCount: Number(total), paused, window: { day: Number(win[0]), week: Number(win[1]) } };
+}
+
+export type PreviousHistory = { address: Address; payments: LivePayment[]; labels: Record<number, string>; total: number };
+
+/**
+ * Payments `owner` made on the earlier contract, newest first. Public fields only, and read-only: nothing here
+ * can send a transaction. Returns undefined when there is no earlier contract to show.
+ */
+export async function loadPreviousHistory(owner: Address): Promise<PreviousHistory | undefined> {
+  const address = PREVIOUS_PAYROLL_ADDRESS;
+  if (!address) return undefined;
+  const [count, total] = await Promise.all([
+    publicClient.readContract({ address, abi: payrollAbi, functionName: "policyCount", args: [owner] }),
+    publicClient.readContract({ address, abi: payrollAbi, functionName: "paymentCount" }),
+  ]);
+  const first = total > BigInt(RECENT_PAYMENTS) ? total - BigInt(RECENT_PAYMENTS) + 1n : 1n;
+  const ids: bigint[] = [];
+  for (let id = total; id >= first && id > 0n; id--) ids.push(id);
+  const policyIds = Array.from({ length: Number(count) }, (_, i) => BigInt(i + 1));
+  const [raw, metas] = await Promise.all([
+    Promise.all(ids.map((id) => publicClient.readContract({ address, abi: payrollAbi, functionName: "getPayment", args: [id] }))),
+    Promise.all(policyIds.map((id) => publicClient.readContract({ address, abi: payrollAbi, functionName: "getPolicyMeta", args: [owner, id] }).catch(() => undefined))),
+  ]);
+  const me = owner.toLowerCase();
+  const payments = raw
+    .map((p, i): LivePayment => ({ id: Number(ids[i]), owner: p[0], submitter: p[1], recipient: p[2], policyId: Number(p[3]), submittedAt: Number(p[4]), resolved: p[5], sent: p[6], pending: p[7] }))
+    .filter((p) => p.owner.toLowerCase() === me);
+  const labels: Record<number, string> = {};
+  policyIds.forEach((id, i) => { const m = metas[i]; if (m) labels[Number(id)] = m[2]; });
+  return { address, payments, labels, total: payments.length };
 }
 
 /**

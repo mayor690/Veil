@@ -26,6 +26,9 @@ import { PeekButton, RevealButton, Secret } from "./secret";
 import { StatementSheet } from "./statement-sheet";
 import { formatDisplay } from "@/lib/currency-store";
 import { QuickSends } from "./quick-sends";
+import { PreviousActivity } from "./previous-activity";
+import { EXPIRIES, expiresAtFor, type ExpiryId } from "@/lib/veil/expiry";
+import { usePayrollV2 } from "@/lib/veil/version";
 import { CashOuts } from "./cash-outs";
 import { TransactionSheet } from "./transaction-sheet";
 import { useDirectSends } from "@/lib/veil/direct-sends";
@@ -61,6 +64,10 @@ function ShareProof({ p, me, name, run, busy, slips }: { p: LivePayment; me: Add
   const [mine] = useSharedByMe(me);
   const shares = mine.filter((r) => r.id === p.id);
   const toPayee = p.recipient.toLowerCase() !== me.toLowerCase() && !slips.has(p.id);
+  const v2 = usePayrollV2();
+  const [expiry, setExpiry] = useState<ExpiryId>("never");
+  // The v2 contract records an expiry that Veil enforces. The older contract has no way to carry one.
+  const share = (who: string) => (v2 ? act.grantPaymentAudits(me, [p.id], who, undefined, expiresAtFor(expiry)) : act.grantPaymentAudit(me, p.id, who));
   if (!open) {
     return <button className={button("ghost", "px-3 py-2")} onClick={() => setOpen(true)}><ShieldQuestion className="size-3.5" />{COPY.shareProof}</button>;
   }
@@ -73,9 +80,20 @@ function ShareProof({ p, me, name, run, busy, slips }: { p: LivePayment; me: Add
         </div>
         <button type="button" className="grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-card" aria-label="Close" onClick={() => setOpen(false)}><X className="size-4" /></button>
       </div>
+      {v2 && (
+        <div role="group" aria-label="Proof expires" className="space-y-1.5">
+          <p className="text-xs text-muted-foreground">Proof expires</p>
+          <div className="flex flex-wrap gap-2">
+            {EXPIRIES.map(([id, label]) => (
+              <button key={id} type="button" aria-pressed={expiry === id} onClick={() => setExpiry(id)}
+                className={cn("min-h-9 rounded-full border px-3.5 text-xs transition", expiry === id ? "border-primary bg-primary/12 text-foreground" : "border-border text-muted-foreground hover:text-foreground")}>{label}</button>
+            ))}
+          </div>
+        </div>
+      )}
       {toPayee && (
         <button className={button("secondary", "w-full justify-start px-3")} disabled={!!busy}
-          onClick={async () => { if (await run(`slip-${p.id}`, () => act.grantPaymentAudit(me, p.id, p.recipient), `Proof shared with ${name}`)) { slips.mark(p.id); setOpen(false); } }}>
+          onClick={async () => { if (await run(`slip-${p.id}`, () => share(p.recipient), `Proof shared with ${name}`)) { slips.mark(p.id); setOpen(false); } }}>
           {busy === `slip-${p.id}` ? <Loader2 className="size-3.5 animate-spin" /> : <ReceiptText className="size-3.5" />}Share with {name}
         </button>
       )}
@@ -86,7 +104,7 @@ function ShareProof({ p, me, name, run, busy, slips }: { p: LivePayment; me: Add
           <Link2 className="size-3.5" />Copy proof link
         </button>
       )}
-      <form className="flex w-full gap-2" onSubmit={async (e) => { e.preventDefault(); if (await run(`audit-${p.id}`, () => act.grantPaymentAudit(me, p.id, other), "Proof shared")) { setOther(""); setOpen(false); } }}>
+      <form className="flex w-full gap-2" onSubmit={async (e) => { e.preventDefault(); if (await run(`audit-${p.id}`, () => share(other), "Proof shared")) { setOther(""); setOpen(false); } }}>
         <input className="field font-mono text-xs" placeholder="Someone else: wallet address 0x…" value={other} onChange={(e) => setOther(e.target.value)} aria-label="Wallet address to share with" />
         <button className={button("primary", "px-3")} disabled={!isAddress(other) || !!busy}>Share</button>
       </form>
@@ -321,6 +339,7 @@ export function LiveActivity() {
           </>
         )}
       </div>
+      <div className="max-w-3xl"><PreviousActivity me={address} /></div>
       {statement && <StatementSheet owner={address} payments={payments} policies={snap?.policies ?? []} onClose={() => setStatement(false)} />}
     </>
   );

@@ -7,6 +7,7 @@ import { button } from "@/components/ui/button";
 import { RecipientPicker } from "@/components/payouts/recipient-picker";
 import * as act from "@/lib/veil/actions";
 import { useAgentStatus } from "@/lib/veil/agent-client";
+import { EXPIRIES, expiresAtFor, type ExpiryId } from "@/lib/veil/expiry";
 import { usePayrollV2 } from "@/lib/veil/version";
 import { useSharedByMe } from "@/lib/veil/proofs";
 import type { LivePayment, LivePolicy } from "@/lib/veil/reads";
@@ -16,7 +17,6 @@ import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
 type Run = ReturnType<typeof usePayroll>["run"];
-const EXPIRIES = [["never", "No expiry", 0], ["7", "7 days", 7], ["30", "30 days", 30]] as const;
 const PERIODS = [["all", "All"], ["30", "Last 30 days"], ["7", "Last 7 days"]] as const;
 
 /**
@@ -28,7 +28,7 @@ export function BatchProofSheet({ me, policy, payments, run, busy, onClose }: { 
   const [period, setPeriod] = useState<(typeof PERIODS)[number][0]>("all");
   const [progress, setProgress] = useState<{ done: number; total: number }>();
   const [shared, setShared] = useState(false);
-  const [expiry, setExpiry] = useState<(typeof EXPIRIES)[number][0]>("never");
+  const [expiry, setExpiry] = useState<ExpiryId>("never");
   const v2 = usePayrollV2();
   const agent = useAgentStatus(me);
   const [mine] = useSharedByMe(me);
@@ -50,8 +50,7 @@ export function BatchProofSheet({ me, policy, payments, run, busy, onClose }: { 
   };
   const share = async () => {
     if (!valid || todo.length === 0) return;
-    const days = EXPIRIES.find((e) => e[0] === expiry)?.[2] ?? 0;
-    const expiresAt = v2 && days > 0 ? Math.floor(Date.now() / 1000) + days * 86_400 : 0;
+    const expiresAt = v2 ? expiresAtFor(expiry) : 0;
     const ids = todo.map((p) => p.id);
     const who = getAddress(auditor);
     // One signature, and the auto-pay wallet covers the network fee, when it is available. Otherwise one confirmation from you.
