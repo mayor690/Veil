@@ -10,6 +10,8 @@ import { AddMoneySheet, WithdrawSheet } from "@/components/payouts/fund-card";
 import { ClaimSheet, Greeting } from "@/components/live/greeting";
 import { SendOutSheet } from "@/components/money/send-out-sheet";
 import { CashOutSheet } from "@/components/money/cash-out-sheet";
+import { SellSheet } from "@/components/money/sell-sheet";
+import { useTransak } from "@/components/payouts/buy-panel";
 import { useDaya } from "@/lib/veil/daya";
 import { useProfile } from "@/lib/veil/profile";
 import { COPY } from "@/lib/copy";
@@ -110,8 +112,9 @@ function GetStarted({ hasMoney, hasHandle, hasSent, hasPayees, onAdd, onClaim }:
 export function LiveDashboard() {
   const { address, snap, busy, run } = usePayroll();
   const { state: t, shielded } = useTokenState(address);
-  const [sheet, setSheet] = useState<"add" | "withdraw" | "sendout" | "cashout">();
+  const [sheet, setSheet] = useState<"add" | "withdraw" | "sendout" | "cashout" | "sell">();
   const daya = useDaya();
+  const transak = useTransak();
   const [claimOpen, setClaimOpen] = useState(false);
   const [profile] = useProfile(address);
   const [detail, setDetail] = useState<Detail>();
@@ -181,7 +184,8 @@ export function LiveDashboard() {
 
       {detail && <TransactionSheet owner={address} detail={detail} policies={policies} onClose={() => setDetail(undefined)} />}
       {sheet === "add" && <AddMoneySheet address={address} run={run} busy={busy} onClose={() => setSheet(undefined)} />}
-      {sheet === "withdraw" && <WithdrawSheet address={address} run={run} busy={busy} onClose={() => setSheet(undefined)} onSendOut={() => setSheet("sendout")} onCashOut={daya?.enabled && daya.offramp.ready ? () => setSheet("cashout") : undefined} />}
+      {sheet === "withdraw" && <WithdrawSheet address={address} run={run} busy={busy} onClose={() => setSheet(undefined)} onSendOut={() => setSheet("sendout")} onCashOut={daya?.enabled && daya.offramp.ready ? () => setSheet("cashout") : undefined} onSell={transak?.enabled && transak.sell ? () => setSheet("sell") : undefined} />}
+      {sheet === "sell" && <SellSheet address={address} onClose={() => setSheet(undefined)} />}
       {sheet === "cashout" && <CashOutSheet address={address} run={run} busy={busy} onClose={() => setSheet(undefined)} />}
       {sheet === "sendout" && <SendOutSheet address={address} run={run} busy={busy} onClose={() => setSheet(undefined)} />}
       {claimOpen && <ClaimSheet address={address} onClose={() => setClaimOpen(false)} />}

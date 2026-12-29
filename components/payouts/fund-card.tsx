@@ -66,50 +66,44 @@ const SOURCES: { id: Source; label: string; icon: typeof Wallet; soon?: boolean 
   { id: "bridge", label: "Bridge", icon: ArrowLeftRight, soon: true },
 ];
 
-/** Where the money comes from. Everything outside Veil lands in your public balance first, then you move it to private. */
-function SourceTabs({ value, onChange, disabled, cardOn }: { value: Source; onChange: (s: Source) => void; disabled?: boolean; cardOn?: boolean }) {
-  return (
-    <div role="tablist" aria-label="Where is the money coming from?" className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
-      {SOURCES.map(({ id, label, icon: Icon, soon: soonRaw }) => {
-        const soon = id === "card" && cardOn ? false : soonRaw;
-        return (
-        <button key={id} role="tab" type="button" aria-selected={value === id} disabled={disabled} onClick={() => onChange(id)}
-          className={cn("relative flex min-h-[4.25rem] flex-col items-center justify-center gap-1.5 rounded-2xl border px-2 py-2.5 text-xs font-medium transition active:scale-[0.98] disabled:opacity-50",
-            value === id ? "border-primary bg-primary/10 text-foreground" : "border-border text-muted-foreground hover:border-border-strong hover:text-foreground")}>
-          <Icon className={cn("size-[18px]", value === id && "text-primary")} />
-          {label}
-          {soon && <span className="absolute right-1.5 top-1.5 rounded-full bg-muted px-1.5 py-px text-[9px] font-medium uppercase tracking-wide text-muted-foreground">Soon</span>}
-        </button>
-        );
-      })}
-    </div>
-  );
-}
+type Tile = { id: string; label: string; icon: typeof Wallet; on: boolean; soon?: boolean; onClick?: () => void };
 
-/** Where the money goes. Withdraw is this sheet. Cash out and Send out open their own sheets. */
-function WithdrawTiles({ onSendOut, onCashOut, disabled }: { onSendOut?: () => void; onCashOut?: () => void; disabled?: boolean }) {
-  const tiles = [
-    { id: "withdraw", label: "Withdraw", icon: Wallet, on: true, act: undefined as (() => void) | undefined, soon: false },
-    { id: "cashout", label: "Cash out", icon: Landmark, on: false, act: onCashOut, soon: !onCashOut },
-    { id: "sendout", label: "Send out", icon: Send, on: false, act: onSendOut, soon: !onSendOut },
-  ];
+/** One row of tiles. Add money and Withdraw both use it, so the two sheets look and line up the same. */
+function TileRow({ tiles, label, disabled }: { tiles: Tile[]; label: string; disabled?: boolean }) {
   return (
-    <div role="tablist" aria-label="Where is the money going?" className="mb-5 grid grid-cols-3 gap-2">
-      {tiles.map(({ id, label, icon: Icon, on, act, soon }) => (
-        <button key={id} role="tab" type="button" aria-selected={on} disabled={disabled || soon} onClick={act}
+    <div role="tablist" aria-label={label} className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+      {tiles.map(({ id, label: text, icon: Icon, on, soon, onClick }) => (
+        <button key={id} role="tab" type="button" aria-selected={on} disabled={disabled || !onClick} onClick={onClick}
           className={cn("relative flex min-h-[4.25rem] flex-col items-center justify-center gap-1.5 rounded-2xl border px-2 py-2.5 text-xs font-medium transition active:scale-[0.98] disabled:opacity-60",
             on ? "border-primary bg-primary/10 text-foreground" : "border-border text-muted-foreground hover:border-border-strong hover:text-foreground")}>
           <Icon className={cn("size-[18px]", on && "text-primary")} />
-          {label}
-          {soon && <span className="absolute right-1 top-1 rounded-full bg-muted px-1.5 py-px text-[9px] font-medium uppercase tracking-wide text-muted-foreground">Soon</span>}
+          {text}
+          {soon && <span className="absolute right-1.5 top-1.5 rounded-full bg-muted px-1.5 py-px text-[9px] font-medium uppercase tracking-wide text-muted-foreground">Soon</span>}
         </button>
       ))}
     </div>
   );
 }
 
+/** Where the money comes from. Everything outside Veil lands in your public balance first, then you move it to private. */
+function SourceTabs({ value, onChange, disabled, cardOn }: { value: Source; onChange: (s: Source) => void; disabled?: boolean; cardOn?: boolean }) {
+  return <TileRow label="Where is the money coming from?" disabled={disabled} tiles={SOURCES.map((s) => ({ id: s.id, label: s.label, icon: s.icon, on: value === s.id, soon: s.id === "card" && cardOn ? false : s.soon, onClick: () => onChange(s.id) }))} />;
+}
+
+/** Where the money goes. Withdraw is this sheet. The others open their own sheets. */
+function WithdrawTiles({ onSendOut, onCashOut, onSell, disabled }: { onSendOut?: () => void; onCashOut?: () => void; onSell?: () => void; disabled?: boolean }) {
+  return (
+    <TileRow label="Where is the money going?" disabled={disabled} tiles={[
+      { id: "withdraw", label: "Withdraw", icon: Wallet, on: true, onClick: () => undefined },
+      { id: "cashout", label: "Naira bank", icon: Landmark, on: false, soon: !onCashOut, onClick: onCashOut },
+      { id: "sell", label: "Card or bank", icon: CreditCard, on: false, soon: !onSell, onClick: onSell },
+      { id: "sendout", label: "Send out", icon: Send, on: false, soon: !onSendOut, onClick: onSendOut },
+    ]} />
+  );
+}
+
 /** Your own wallet address as a QR code and text, to receive USDC from another wallet or an exchange. */
-function ReceivePanel({ address, onBack }: { address: Address; onBack: () => void }) {
+function ReceivePanel({ address }: { address: Address }) {
   const [svg, setSvg] = useState("");
   const [copied, setCopied] = useState(false);
   useEffect(() => {
@@ -132,23 +126,13 @@ function ReceivePanel({ address, onBack }: { address: Address; onBack: () => voi
         <p className="mt-4 break-all font-mono text-xs leading-relaxed text-foreground">{address}</p>
         <button type="button" onClick={copy} className={button("secondary", "mt-3 px-4 py-2")}>{copied ? <Check className="size-4 text-success" /> : <Copy className="size-4" />}{copied ? "Copied" : "Copy address"}</button>
       </div>
-      <p className="text-center text-xs text-muted-foreground">Only send USDC on {ACTIVE_NETWORK.name}. It arrives in your public balance.</p>
-      <button type="button" className={button("ghost", "w-full")} onClick={onBack}>Back to my wallet</button>
+      <p className="text-center text-xs text-muted-foreground">USDC on {ACTIVE_NETWORK.name} only.</p>
     </div>
   );
 }
 
-function SoonPanel({ source, onBack }: { source: Source; onBack: () => void }) {
-  const copy = source === "card"
-    ? { title: "Buy with card", body: "Coming soon." }
-    : { title: "Bridge from another network", body: "Coming soon." };
-  return (
-    <div className="rounded-3xl bg-muted p-5">
-      <p className="font-medium">{copy.title}</p>
-      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{copy.body}</p>
-      <button type="button" className={button("secondary", "mt-4")} onClick={onBack}>Use my wallet instead</button>
-    </div>
-  );
+function SoonPanel() {
+  return <p className="rounded-2xl bg-muted p-4 text-sm text-muted-foreground">Coming soon.</p>;
 }
 
 /** One flow to put money into your private balance. Steps that are already done are skipped. */
@@ -199,7 +183,7 @@ export function AddMoneySheet({ address, run, busy, onClose }: { address: Addres
   return (
     <Sheet
       title={COPY.addMoney}
-      subtitle={isTestnet ? COPY.testnet : "This is real money. Transactions can’t be undone."}
+      subtitle={isTestnet ? undefined : "This is real money. Transactions can’t be undone."}
       onClose={onClose}
       footer={
         added ? (
@@ -228,7 +212,7 @@ export function AddMoneySheet({ address, run, busy, onClose }: { address: Addres
       ) : (
         <>
           <SourceTabs value={source} onChange={setSource} disabled={!!busy} cardOn={cardOn} />
-          {source === "receive" ? <ReceivePanel address={address} onBack={() => setSource("wallet")} /> : source === "card" && cardOn ? (
+          {source === "receive" ? <ReceivePanel address={address} /> : source === "card" && cardOn ? (
             <div className="space-y-4">
               {cardAvailable && nairaOn && (
                 <div role="tablist" aria-label="How do you want to pay?" className="grid grid-cols-2 gap-2">
@@ -242,33 +226,26 @@ export function AddMoneySheet({ address, run, busy, onClose }: { address: Addres
                 ? <NairaPanel address={address} sandbox={daya.sandbox} onMove={(a) => { setAmount(a); setSource("wallet"); }} />
                 : transak && <BuyPanel address={address} status={transak} onMove={(a) => { setAmount(a); setSource("wallet"); }} />}
             </div>
-          ) : source !== "wallet" ? <SoonPanel source={source} onBack={() => setSource("wallet")} /> : (
+          ) : source !== "wallet" ? <SoonPanel /> : (
         <>
           <TokenPicker value={token} onChange={setToken} />
           {t && t.usdc > 0n && (
-            <div className="mb-4 flex items-center justify-between gap-3 rounded-2xl bg-muted px-4 py-3">
-              <span className="min-w-0">
-                <span className="block text-xs text-muted-foreground">{COPY.publicBalance}</span>
-                <span className="block text-sm font-medium tabular-nums">{money(t.usdc)}</span>
-              </span>
-              <button type="button" disabled={!!busy} onClick={() => setAmount(formatUnits(t.usdc, token.decimals))}
-                className="min-h-9 shrink-0 rounded-full bg-card px-3.5 text-xs font-medium shadow-[var(--shadow-soft)] ring-1 ring-border transition active:scale-95 disabled:opacity-50">Use all</button>
+            <div className="mb-3 flex items-center justify-between gap-3 px-1 text-xs text-muted-foreground">
+              <span>{COPY.publicBalance} <span className="font-medium tabular-nums text-foreground">{money(t.usdc)}</span></span>
+              <button type="button" disabled={!!busy} onClick={() => setAmount(formatUnits(t.usdc, token.decimals))} className="font-medium text-primary hover:underline disabled:opacity-50">Use all</button>
             </div>
           )}
           <AmountInput
             value={amount}
             onChange={setAmount}
             chips={["100", "500", "1000"]}
-            hint={t ? (isTestnet ? `${money(t.usdc)} of public balance is used first. Anything extra is topped up with test money.` : notEnough ? `Your wallet has ${money(t.usdc)}. Add more USDC to your wallet first, or enter a smaller amount.` : `Moves up to ${money(t.usdc)} from your wallet to your private balance.`) : undefined}
+            hint={notEnough ? `Your wallet has ${money(t!.usdc)}.` : needsMint ? "Test money covers the rest." : undefined}
             disabled={!!busy}
             size="lg"
             autoFocus
           />
           <Progress items={items} />
           <FeeNote address={address} className="mt-4" />
-          <p className="mt-3 text-xs text-muted-foreground">
-            You may be asked to confirm each step. Only you can see your private balance.
-          </p>
         </>
           )}
         </>
@@ -278,7 +255,7 @@ export function AddMoneySheet({ address, run, busy, onClose }: { address: Addres
 }
 
 /** Move money from your private balance back to your public wallet balance. */
-export function WithdrawSheet({ address, run, busy, onClose, onSendOut, onCashOut }: { address: Address; run: Run; busy: string; onClose: () => void; onSendOut?: () => void; onCashOut?: () => void }) {
+export function WithdrawSheet({ address, run, busy, onClose, onSendOut, onCashOut, onSell }: { address: Address; run: Run; busy: string; onClose: () => void; onSendOut?: () => void; onCashOut?: () => void; onSell?: () => void }) {
   const [token, setToken] = useState<VeilToken>(DEFAULT_TOKEN);
   const { state: t } = useTokenState(address, token);
   const clear = useRevealed();
@@ -318,7 +295,7 @@ export function WithdrawSheet({ address, run, busy, onClose, onSendOut, onCashOu
         )
       }
     >
-      {!done && <WithdrawTiles onSendOut={onSendOut} onCashOut={onCashOut} disabled={!!busy} />}
+      {!done && <WithdrawTiles onSendOut={onSendOut} onCashOut={onCashOut} onSell={onSell} disabled={!!busy} />}
       {done ? (
         <div className="-mx-2 pb-2 pt-1">
           <Receipt

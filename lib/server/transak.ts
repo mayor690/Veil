@@ -11,6 +11,8 @@ const apiKey = () => (process.env.TRANSAK_API_KEY ?? "").trim();
 const apiSecret = () => (process.env.TRANSAK_API_SECRET ?? "").trim();
 export const transakSandbox = () => (process.env.TRANSAK_ENV ?? "staging").trim().toLowerCase() !== "production";
 export const transakEnabled = () => Boolean(apiKey() && apiSecret());
+/** Selling USDC (off-ramp) must also be switched on in the Transak partner dashboard. Set TRANSAK_SELL=off to hide it here. */
+export const transakSellEnabled = () => (process.env.TRANSAK_SELL ?? "on").trim().toLowerCase() !== "off";
 
 const base = () => {
   const o = (process.env.TRANSAK_API_BASE_OVERRIDE ?? "").trim().replace(/\/$/, ""); // for tests only
@@ -94,22 +96,25 @@ async function accessToken(force = false): Promise<string> {
   return (await refreshToken()).token;
 }
 
-export type BuyInput = { address: string; ip: string; referrerDomain: string; theme?: "dark" | "light"; returnUrl?: string; orderId: string };
+export type BuyInput = { side?: "BUY" | "SELL"; address: string; ip: string; referrerDomain: string; theme?: "dark" | "light"; returnUrl?: string; orderId: string };
 
-/** A one-time widget link for this wallet. USDC on BNB Smart Chain, the address locked, nothing else for us to hold. */
+/**
+ * A one-time widget link for this wallet. USDC on BNB Smart Chain.
+ * Buying locks the destination address. Selling needs no address: Transak shows where to send the USDC from your public balance.
+ */
 export async function createWidgetUrl(i: BuyInput): Promise<string> {
+  const sell = i.side === "SELL";
   const widgetParams: Record<string, unknown> = {
     apiKey: apiKey(),
     referrerDomain: i.referrerDomain,
-    productsAvailed: "BUY",
+    productsAvailed: sell ? "SELL" : "BUY",
     cryptoCurrencyCode: "USDC",
     network: "bsc",
-    walletAddress: i.address,
-    disableWalletAddressForm: true,
     themeColor: "6a55e0",
     hideMenu: true,
-    exchangeScreenTitle: "Buy USDC",
+    exchangeScreenTitle: sell ? "Sell USDC" : "Buy USDC",
     partnerOrderId: i.orderId,
+    ...(sell ? {} : { walletAddress: i.address, disableWalletAddressForm: true }),
   };
   if (i.theme) widgetParams.colorMode = i.theme === "dark" ? "DARK" : "LIGHT";
   if (i.returnUrl?.startsWith("https://")) widgetParams.redirectURL = i.returnUrl;
@@ -128,7 +133,7 @@ export async function createWidgetUrl(i: BuyInput): Promise<string> {
   const url = json?.data?.widgetUrl;
   if (!res?.ok || !url || !/^https:\/\/([\w-]+\.)*transak\.com(\/|\?|$)/.test(url)) {
     await noteProblem("widget link", res?.status, json?.error?.message ?? (url ? "unexpected link" : "no link returned"));
-    throw new TransakError(res?.status === 400 ? "That request isn’t valid." : "Buying isn’t available right now. Try again later.", res?.status === 400 ? 400 : 503);
+    throw new TransakError(res?.status === 400 ? "That request isn’t valid." : `${sell ? "Selling" : "Buying"} isn’t available right now. Try again later.`, res?.status === 400 ? 400 : 503);
   }
   return url;
 }

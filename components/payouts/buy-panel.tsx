@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { CheckCircle2, CreditCard, ExternalLink, Loader2, ShieldCheck } from "lucide-react";
+import { CheckCircle2, ExternalLink, Loader2 } from "lucide-react";
 import { formatUnits, type Address } from "viem";
 import { button } from "@/components/ui/button";
 import { money } from "@/components/live/secret";
@@ -8,7 +8,7 @@ import { isTestnet } from "@/lib/chains";
 import { TOKENS } from "@/lib/veil/config";
 import { invalidateTokens, useTokenState } from "@/lib/veil/token-state";
 
-export type TransakStatus = { enabled: boolean; sandbox: boolean };
+export type TransakStatus = { enabled: boolean; sandbox: boolean; /** Selling USDC (off-ramp) is available too. */ sell?: boolean };
 
 /** Is buying switched on? One quick check per page load. */
 export function useTransak(): TransakStatus | undefined {
@@ -73,28 +73,15 @@ export function BuyPanel({ address, status, onMove }: { address: Address; status
   }
 
   return (
-    <div className="space-y-4">
-      <div className="rounded-3xl bg-muted p-5 text-center">
-        <span className="mx-auto grid size-11 place-items-center rounded-full bg-primary/12 text-primary"><CreditCard className="size-5" /></span>
-        <p className="mt-3 font-medium">Buy USDC</p>
-        <p className="mt-1 text-sm text-muted-foreground">Card, Apple Pay or bank transfer</p>
-      </div>
-
+    <div className="space-y-3">
       <button type="button" className={button("primary", "w-full py-3")} disabled={phase === "working"} onClick={() => void start()}>
         {phase === "working" ? <Loader2 className="size-4 animate-spin" /> : <ExternalLink className="size-4" />}
-        {phase === "working" ? "Opening Transak" : opened ? "Open Transak again" : "Continue with Transak"}
+        {phase === "working" ? "Opening Transak" : opened ? "Open Transak again" : "Buy USDC with Transak"}
       </button>
-
       {error && <p role="alert" className="rounded-2xl bg-warning/10 p-3.5 text-sm text-warning">{error}</p>}
       {link && <a href={link} target="_blank" rel="noopener noreferrer" className={button("secondary", "w-full")}>Tap here if Transak didn’t open</a>}
-      {opened && !arrived && (
-        <p role="status" className="flex items-start gap-2.5 rounded-2xl bg-muted p-3.5 text-sm text-muted-foreground">
-          <Loader2 className="mt-0.5 size-4 shrink-0 animate-spin" />Finish in the Transak tab. We’ll show it here when the USDC arrives.
-        </p>
-      )}
-
-      {(isTestnet || status.sandbox) && <p className="rounded-2xl bg-primary/8 p-3.5 text-xs text-muted-foreground"><b className="font-medium text-foreground">Test mode.</b> Transak’s test checkout doesn’t send tokens.</p>}
-      <p className="flex items-center justify-center gap-2 text-xs text-muted-foreground"><ShieldCheck className="size-3.5 shrink-0" />Paid through Transak. Veil never sees your card.</p>
+      {opened && !arrived && <p role="status" className="flex items-center gap-2 px-1 text-sm text-muted-foreground"><Loader2 className="size-4 shrink-0 animate-spin" />Waiting for your USDC…</p>}
+      {(isTestnet || status.sandbox) && <p className="px-1 text-xs text-muted-foreground">Test mode. No tokens are sent.</p>}
     </div>
   );
 }

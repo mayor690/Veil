@@ -146,7 +146,7 @@ Confirm screens say "Network fee: covered by Veil on testnet" only when Veil wil
 
 | Variable | What it does |
 | --- | --- |
-| `TRANSAK_API_KEY`, `TRANSAK_API_SECRET`, `TRANSAK_ENV`, `TRANSAK_REFERRER_DOMAIN` | Server | Optional. Turns on **Buy USDC** in Add money. `TRANSAK_ENV` is `staging` (default) or `production`. The referrer domain defaults to the site you are on. |
+| `TRANSAK_API_KEY`, `TRANSAK_API_SECRET`, `TRANSAK_ENV`, `TRANSAK_REFERRER_DOMAIN`, `TRANSAK_SELL` | Server | Optional. Turns on **Buy USDC** in Add money. `TRANSAK_ENV` is `staging` (default) or `production`. The referrer domain defaults to the site you are on. |
 | `DAYA_API_KEY`, `DAYA_ENV`, `DAYA_CUSTOMER_EMAIL_DOMAIN` | Server | Optional. Turns on **Cash out to bank** and **Top up with naira** (Nigeria). `DAYA_ENV` is `sandbox` (default) or `production`; with no setting the key decides. `DAYA_CUSTOMER_EMAIL_DOMAIN` is the domain for the placeholder email Daya asks for (default `customers.veil.app`). |
 | `ADMIN_ADDRESSES` | Server | Optional. Comma-separated owner wallet addresses allowed to open `/admin`. `OWNER_ADDRESS` is also accepted. |
 | `SPONSOR_PRIVATE_KEY` (or `RELAYER_PRIVATE_KEY`) | Server secret. A dedicated test wallet funded with test BNB. Turns sponsorship on. Never reuse the auto-pay key. |
@@ -191,6 +191,7 @@ Veil uses [Daya](https://docs.daya.co) for Nigerian bank transfers, in both dire
 - **Set up.** Add `TRANSAK_API_KEY`, `TRANSAK_API_SECRET` and `TRANSAK_ENV` (`staging` or `production`; default `staging`) from the Transak partner dashboard. `TRANSAK_REFERRER_DOMAIN` is optional and defaults to the site you are on. Without the keys the option stays labelled "Soon".
 - **Allow-listing (important).** Transak only accepts these calls from server IP addresses you have registered with them, and every call includes the buyer's IP. Register your server's static outbound IPs in Transak's partner checklist. On Vercel that needs its static IPs feature. Ordinary serverless functions have no fixed address.
 - **Test mode is a rehearsal.** Transak's staging checkout lets you walk through the flow with their test accounts, but it does not send tokens to BNB Chain Testnet, so no USDC arrives. The panel says so. Real USDC arrives only with production keys on a real-money network.
+- **Selling USDC (off-ramp).** **Withdraw → Card or bank** opens Transak to sell USDC from your **public balance** for a card or bank payout. Selling must be switched on for your account in the Transak partner dashboard. Set `TRANSAK_SELL=off` to hide the tile. Veil watches your public balance and says when the USDC left.
 - **Countries.** Transak is offered everywhere it works. To hide it for some countries, set `TRANSAK_HIDE_COUNTRIES` to a comma-separated list of country codes.
 - **Owner panel.** The panel shows the last Transak problem (step, status and a short message, never a key).
 - **Going live** needs Transak to approve your production account.
