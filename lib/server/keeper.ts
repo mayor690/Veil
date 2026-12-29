@@ -39,7 +39,7 @@ const short = (e: unknown) => {
 };
 
 async function discover(payroll: Address, deadline: number): Promise<string[]> {
-  const logs = createPublicClient({ chain: bscTestnet, transport: http(ACTIVE_NETWORK.logsRpc[0]) });
+  const logs = createPublicClient({ chain: bscTestnet, transport: http(ACTIVE_NETWORK.logsRpc?.[0] ?? ACTIVE_NETWORK.rpc[0]) });
   const key = payroll.toLowerCase();
   const persist = bookConfigured();
   const stored = persist ? await cmd<string | null>(["GET", CURSOR_KEY(payroll)]).catch(() => null) : null;
