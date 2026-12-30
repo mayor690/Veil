@@ -5,7 +5,7 @@ import { button } from "@/components/ui/button";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LayoutGroup, LazyMotion, MotionConfig, m } from "framer-motion";
-import { LifeBuoy, PiggyBank, Activity, CalendarClock, ChevronRight, Eye, EyeOff, Home, LineChart, MoreHorizontal, Search, Send, Settings, ShieldCheck, Sparkles, Users, Wallet, type LucideIcon } from "lucide-react";
+import { Bot, LifeBuoy, PiggyBank, Activity, CalendarClock, ChevronRight, Eye, EyeOff, Home, LineChart, MoreHorizontal, Search, Send, Settings, ShieldCheck, Sparkles, Users, Wallet, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Sheet } from "./ui/sheet";
 import { CommandPalette, openPalette } from "./command-palette";
@@ -43,13 +43,14 @@ const ACTIVITY: Item = { href: "/activity", label: NAV.activity, icon: Activity,
 const RULES: Item = { href: "/policies", label: NAV.rules, icon: ShieldCheck };
 const PAYEES: Item = { href: "/payees", label: NAV.payees, icon: Users };
 const AUTOPAY: Item = { href: "/runs", label: NAV.autoPay, icon: CalendarClock };
+const AGENT: Item = { href: "/agent", label: NAV.agent, icon: Bot };
 const INSIGHTS: Item = { href: "/insights", label: NAV.insights, icon: LineChart };
 const EARN: Item = { href: "/earn", label: NAV.earn, icon: PiggyBank };
 const SETTINGS: Item = { href: "/settings", label: NAV.settings, icon: Settings };
 const HELP: Item = { href: "/help", label: NAV.help, icon: LifeBuoy };
 
 const MAIN: Item[] = [HOME, SEND, ACTIVITY];
-const MORE: Item[] = [RULES, PAYEES, AUTOPAY, INSIGHTS, EARN, SETTINGS, HELP];
+const MORE: Item[] = [RULES, PAYEES, AUTOPAY, AGENT, INSIGHTS, EARN, SETTINGS, HELP];
 const isOn = (item: Item, path: string) => [item.href, ...(item.also ?? [])].some((h) => path.startsWith(h));
 
 function usePendingCount() {

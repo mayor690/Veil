@@ -3,8 +3,7 @@ import { formatDisplay, localEquivalent, usdWithLocal } from "@/lib/currency-sto
 import { useEffect, useState } from "react";
 import { CalendarClock, ChevronDown, Download, Pencil, Play, Plus, Repeat, Trash2, Zap } from "lucide-react";
 import type { Address } from "viem";
-import { AgentCard } from "@/components/payouts/agent-card";
-import { AutopaySetup } from "@/components/payouts/autopay-setup";
+import { AgentNotice } from "@/components/runs/agent-notice";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { button } from "@/components/ui/button";
@@ -201,23 +200,7 @@ export function RunsPanel({ embedded = false }: { embedded?: boolean }) {
         </div>
       )}
 
-      {!embedded && <details
-        className="group mt-8 rounded-3xl border border-border bg-card shadow-[var(--shadow-soft)]"
-        open={agentOpen}
-        onToggle={(e) => setAgentOpen((e.target as HTMLDetailsElement).open)}
-      >
-        <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-5 marker:hidden">
-          <span className="text-sm font-medium">Auto-pay wallet</span>
-          <span className="flex items-center gap-2 text-xs text-muted-foreground">
-            <span className="group-open:hidden">Advanced</span>
-            <ChevronDown className={cn("size-4 transition group-open:rotate-180")} />
-          </span>
-        </summary>
-        <div className="border-t border-border">
-          <AgentCard address={address} paused={snap?.paused ?? false} run={run} busy={busy} bare />
-          <div className="px-5 pb-5"><AutopaySetup address={address} run={run} busy={busy} /></div>
-        </div>
-      </details>}
+      {!embedded && <AgentNotice address={address} paused={snap?.paused ?? false} />}
 
       {editing && (
         <RunEditor

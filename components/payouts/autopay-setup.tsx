@@ -1,24 +1,23 @@
 "use client";
 import { Check, Circle, Loader2, ShieldCheck } from "lucide-react";
-import { formatUnits, type Address } from "viem";
+import type { Address } from "viem";
 import { Badge } from "@/components/ui/badge";
 import { button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import * as act from "@/lib/veil/actions";
 import { useAgentStatus } from "@/lib/veil/agent-client";
-import { TOKENS } from "@/lib/veil/config";
 import { disableRelaySending, enableRelaySending, refreshRelay, RELAY_ALLOWANCE_USDC, setRelayAllowance, useRelayState } from "@/lib/veil/relay-actions";
 import type { usePayroll } from "@/lib/veil/use-live";
 import { FeeNote } from "@/components/ui/fee-note";
 
 type Run = ReturnType<typeof usePayroll>["run"];
 
-const CAN = [
+export const CAN = [
   "Send what you signed, to the people you signed, in the amounts you signed",
   "Move an exact amount you signed between your public and private balance, to you only",
   "Submit a proof share you signed, and finish a withdrawal you started",
 ];
-const CANNOT = [
+export const CANNOT = [
   "Create, edit or pause spending rules and schedules",
   "Approve or decline payments waiting for your OK",
   "Change which auto-pay wallet is allowed",
@@ -95,15 +94,6 @@ export function AutopaySetup({ address, run, busy }: { address: Address; run: Ru
         </>
       )}
 
-      <details className="mt-4 rounded-2xl bg-muted p-4 text-xs text-muted-foreground">
-        <summary className="cursor-pointer font-medium text-foreground">What it can and can&apos;t do</summary>
-        <p className="mt-3 font-medium text-foreground">It can</p>
-        <ul className="mt-1 list-disc space-y-1 pl-4">{CAN.map((c) => <li key={c}>{c}</li>)}</ul>
-        <p className="mt-3 font-medium text-foreground">It can&apos;t</p>
-        <ul className="mt-1 list-disc space-y-1 pl-4">{CANNOT.map((c) => <li key={c}>{c}</li>)}</ul>
-        <p className="mt-3">Amounts are encrypted on your device. The auto-pay wallet never sees them. Choose &quot;I pay the fee&quot; on any screen to skip it for that action.</p>
-        {allowanceOk && <p className="mt-2">Shield allowance now: {Number(formatUnits(relay.allowance, TOKENS.decimals)).toLocaleString()} USDC.</p>}
-      </details>
     </Card>
   );
 }

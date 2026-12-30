@@ -14,7 +14,7 @@ import { shortAddress } from "@/lib/wallet";
 
 type Run = ReturnType<typeof usePayroll>["run"];
 
-export function AgentCard({ address, paused, run, busy, bare }: { address: Address; paused: boolean; run: Run; busy: string; bare?: boolean }) {
+export function AgentCard({ address, paused, run, busy, bare, compact }: { address: Address; paused: boolean; run: Run; busy: string; bare?: boolean; compact?: boolean }) {
   const [agent, setAgent] = useState("");
   const [status, setStatus] = useState<boolean>();
   const valid = isAddress(agent);
@@ -29,6 +29,7 @@ export function AgentCard({ address, paused, run, busy, bare }: { address: Addre
   const Wrap = bare ? "div" : Card;
   return (
     <Wrap className="p-5 md:p-6">
+      {!compact && (<>
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <span className="grid size-10 place-items-center rounded-xl bg-primary/10"><Bot className="size-5 text-primary" strokeWidth={1.6} /></span>
@@ -43,6 +44,8 @@ export function AgentCard({ address, paused, run, busy, bare }: { address: Addre
       <p className="mt-4 text-xs text-muted-foreground">
         You: <span className="font-mono text-foreground">{shortAddress(address)}</span>
       </p>
+
+      </>)}
 
       <p className="mt-4 text-sm text-muted-foreground">
         An auto-pay wallet can send private payments inside your spending rules. It cannot see your limits or whether its payments went through, and you can switch it off any time.
@@ -101,6 +104,7 @@ export function AgentCard({ address, paused, run, busy, bare }: { address: Addre
         </ul>
       </div>
 
+      {!compact && (
       <div className="mt-5 border-t border-border pt-4">
         <button
           type="button"
@@ -112,6 +116,7 @@ export function AgentCard({ address, paused, run, busy, bare }: { address: Addre
           {paused ? "Resume all payments" : "Pause all payments"}
         </button>
       </div>
+      )}
     </Wrap>
   );
 }
