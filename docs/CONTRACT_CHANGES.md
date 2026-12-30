@@ -8,7 +8,7 @@ Last updated 28 Dec 2026 (added: auto-pay wallet can share proofs).
 
 ## Status (28 Dec 2026)
 
-Built as `VeilPayroll` v2 and deployed to BNB Testnet at `0x94B9548861De13e4781101Eb89Ec08015478b0b4` (admin `0x5894…3c89`, fee 0%, fee delay 0). Source: `contracts/src/VeilPayroll.sol`, design: `contracts/VeilPayroll-design.md`. The app detects v2 by itself. Set `NEXT_PUBLIC_VEIL_PAYROLL_ADDRESS` to the v2 address and it shows automatic payments, one-confirmation payments to several people, and shares that expire. Also wired: old-contract history under Activity (read-only), an expiry choice on the single-payment share, the contract fee shown on payments under a spending rule, a pause check for new automatic payments, a warning for schedule lines that will be skipped, share expiry on the owner side, and a contract section in the owner panel for the admin wallet.
+Built as `VeilPayroll` v2 and deployed to BNB Testnet at `0x94B9548861De13e4781101Eb89Ec08015478b0b4` (fee 0%, fee delay 0). Source: `contracts/src/VeilPayroll.sol`, design: `contracts/VeilPayroll-design.md`. The app detects v2 by itself. Set `NEXT_PUBLIC_VEIL_PAYROLL_ADDRESS` to the v2 address and it shows automatic payments, one-confirmation payments to several people, and shares that expire. Also wired: old-contract history under Activity (read-only), an expiry choice on the single-payment share, the contract fee shown on payments under a spending rule, a pause check for new automatic payments, a warning for schedule lines that will be skipped, share expiry on the owner side, and a contract section in the owner panel for the admin wallet.
 
 ## Read this first
 

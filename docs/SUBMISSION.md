@@ -27,7 +27,7 @@ Ready for a testnet submission once the three open items below are done. Mainnet
 | Live web demo | https://use-veil-privacy.vercel.app loads and is wired to the deployment (payroll address set on Vercel) |
 | Public repository | https://github.com/mayor690/Veil (readable without sign-in) |
 | Social card and icons | Open Graph, Twitter card, favicon, Apple icon and manifest all load on the live site |
-| Onchain proof of real use | `paymentCount` is 2 and the owner wallet `0x5894…3c89` has one policy with 6 recipients. A full encrypted payout through the live cUSDCMock has succeeded |
+| Onchain proof of real use | `paymentCount` is 2 and the owner wallet has one policy with 6 recipients. A full encrypted payout through the live cUSDCMock has succeeded |
 | Mobile layout | Payouts overflow on narrow screens (the page zoomed out) is fixed in the code. Re-check on your phone after the next deploy |
 
 ## Required links
