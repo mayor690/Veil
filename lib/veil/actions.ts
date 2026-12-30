@@ -596,6 +596,12 @@ export const proposeFee = (account: Address, bps: number, to: Address) => {
   return send(account, { address: payroll(), abi: payrollAbi, functionName: "proposeFee", args: [bps, bps === 0 && !isAddress(to) ? "0x0000000000000000000000000000000000000000" : to] });
 };
 
+/** Hand the admin role to another wallet in two steps: the current admin proposes, the new wallet accepts. */
+export const transferAdmin = (account: Address, to: Address) =>
+  send(account, { address: payroll(), abi: payrollAbi, functionName: "transferOwnership", args: [to] });
+export const acceptAdmin = (account: Address) =>
+  send(account, { address: payroll(), abi: payrollAbi, functionName: "acceptOwnership" });
+
 export const applyFee = (account: Address) =>
   send(account, { address: payroll(), abi: payrollAbi, functionName: "applyFee" });
 

@@ -4,6 +4,7 @@ import { Loader2, LogOut, RefreshCw, ShieldCheck } from "lucide-react";
 import { getAddress, type Address } from "viem";
 import { Line, Section, Switch } from "@/components/settings/parts";
 import { ContractAdmin } from "./contract-admin";
+import { PayrollDeploy } from "./payroll-deploy";
 import { RelayAdmin } from "./relay-admin";
 import { button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -124,6 +125,7 @@ export function AdminView() {
           </Section>
 
           <ContractAdmin wallet={w.address} />
+          <PayrollDeploy wallet={w.address} />
           <RelayAdmin wallet={w.address} />
 
           <Section title="Network fee sponsorship">

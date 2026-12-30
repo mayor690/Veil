@@ -13,10 +13,12 @@ export type ContractSettings = {
   schedulesPaused: boolean;
   pendingFee: { bps: number; to: Address; effectiveAt: number } | undefined;
   admin: Address | undefined;
+  /** A wallet the admin has proposed as the new admin. It takes over once it accepts. */
+  pendingAdmin: Address | undefined;
 };
 
 const NONE = "0x0000000000000000000000000000000000000000";
-const EMPTY: ContractSettings = { feeBps: 0, feeRecipient: undefined, schedulesPaused: false, pendingFee: undefined, admin: undefined };
+const EMPTY: ContractSettings = { feeBps: 0, feeRecipient: undefined, schedulesPaused: false, pendingFee: undefined, admin: undefined, pendingAdmin: undefined };
 
 let cache: { at: number; value: ContractSettings } | undefined;
 let inflight: Promise<ContractSettings> | undefined;
@@ -31,12 +33,13 @@ export async function readContractSettings(maxAgeMs = 20_000): Promise<ContractS
     const address = PAYROLL_ADDRESS;
     const read = <T,>(functionName: string, fallback: T) =>
       publicClient.readContract({ address, abi: payrollAbi, functionName } as never).then((v) => v as T, () => fallback);
-    const [bps, to, paused, pending, admin] = await Promise.all([
+    const [bps, to, paused, pending, admin, pendingAdmin] = await Promise.all([
       read<number>("feeBps", 0),
       read<Address>("feeRecipient", NONE as Address),
       read<boolean>("schedulesPaused", false),
       read<readonly [number, Address, bigint] | undefined>("pendingFee", undefined),
       read<Address>("owner", NONE as Address),
+      read<Address>("pendingOwner", NONE as Address),
     ]);
     const value: ContractSettings = {
       feeBps: Number(bps),
@@ -44,6 +47,7 @@ export async function readContractSettings(maxAgeMs = 20_000): Promise<ContractS
       schedulesPaused: paused,
       pendingFee: pending && Number(pending[2]) > 0 && (Number(pending[0]) !== Number(bps) || pending[1] !== to) ? { bps: Number(pending[0]), to: pending[1], effectiveAt: Number(pending[2]) } : undefined,
       admin: admin === NONE ? undefined : admin,
+      pendingAdmin: pendingAdmin === NONE ? undefined : pendingAdmin,
     };
     cache = { at: Date.now(), value };
     subs.forEach((l) => l());

@@ -22,10 +22,12 @@ export function ContractAdmin({ wallet }: { wallet?: string }) {
   const [busy, setBusy] = useState("");
   const [bps, setBps] = useState("");
   const [to, setTo] = useState("");
+  const [next, setNext] = useState("");
   if (!PAYROLL_ADDRESS) return null;
   if (!settings) return <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" />Reading the contract…</p>;
 
   const isAdmin = !!wallet && !!settings.admin && wallet.toLowerCase() === settings.admin.toLowerCase();
+  const isPendingAdmin = !!wallet && !!settings.pendingAdmin && wallet.toLowerCase() === settings.pendingAdmin.toLowerCase();
   const pending = settings.pendingFee;
   const ready = !!pending && pending.effectiveAt * 1000 <= Date.now();
   const percent = Number(bps);
@@ -49,6 +51,29 @@ export function ContractAdmin({ wallet }: { wallet?: string }) {
         <a className="text-primary underline underline-offset-2" href={explorerAddress(PAYROLL_ADDRESS)} target="_blank" rel="noreferrer">BscScan</a>
       </Line>
       <Line title="Admin wallet" note={settings.admin ?? "Unknown"}>{isAdmin ? "This wallet" : settings.admin ? shortAddress(settings.admin) : "—"}</Line>
+      {settings.pendingAdmin && (
+        <Line title="Admin change waiting" note={`${settings.pendingAdmin} must accept it from its own wallet. Until then ${settings.admin ? shortAddress(settings.admin) : "the current admin"} stays admin.`}>
+          {isPendingAdmin ? (
+            <button type="button" className={button("primary", "px-3 py-1.5 text-xs")} disabled={!!busy} onClick={() => void act1("accept", () => act.acceptAdmin(wallet as Address), "You are the admin now")}>
+              {busy === "accept" && <Loader2 className="size-3.5 animate-spin" />}Accept
+            </button>
+          ) : isAdmin ? (
+            <button type="button" className="rounded-full bg-muted px-3 py-1.5 text-xs font-medium" disabled={!!busy} onClick={() => void act1("cancel-admin", () => act.transferAdmin(wallet as Address, "0x0000000000000000000000000000000000000000"), "Admin change cancelled")}>
+              {busy === "cancel-admin" ? <Loader2 className="size-3.5 animate-spin" /> : "Cancel"}
+            </button>
+          ) : null}
+        </Line>
+      )}
+      {isAdmin && !settings.pendingAdmin && (
+        <Line title="Hand over the admin role" note="Two steps: you propose a wallet, then that wallet accepts. Nothing changes until it does.">
+          <span className="flex items-center gap-2">
+            <input value={next} onChange={(e) => setNext(e.target.value.trim())} placeholder="0x…" spellCheck={false} className="h-9 w-36 rounded-lg border border-border bg-background px-2 font-mono text-xs" aria-label="New admin wallet" />
+            <button type="button" className={button("primary", "px-3 py-1.5 text-xs")} disabled={!!busy || !isAddress(next) || next.toLowerCase() === wallet?.toLowerCase()} onClick={() => void act1("admin", async () => { await act.transferAdmin(wallet as Address, next as Address); setNext(""); }, "Proposed. The new wallet has to accept")}>
+              {busy === "admin" && <Loader2 className="size-3.5 animate-spin" />}Propose
+            </button>
+          </span>
+        </Line>
+      )}
       <Line title="Veil fee" note={settings.feeRecipient ? `Goes to ${shortAddress(settings.feeRecipient)}. Capped at 1% in the contract.` : "No fee wallet set. Capped at 1% in the contract."}>{feePercent(settings.feeBps)}</Line>
       {pending && (
         <Line title="Fee change waiting" note={`${feePercent(pending.bps)} to ${shortAddress(pending.to)} · ${ready ? "ready to apply" : `applies after ${when(pending.effectiveAt)}`}`}>

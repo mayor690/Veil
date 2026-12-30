@@ -428,6 +428,21 @@ The runner encrypts each amount with the Zama SDK, calls `pay` as the agent, and
 
 ---
 
+## Deploying the contracts from the owner panel
+
+Both contracts can be deployed with your connected wallet, so a new version never needs a private key or a terminal.
+
+- **Payroll contract.** Owner panel, then **Deploy a payroll contract**. You choose the admin wallet (it defaults to the connected one) and the fee-change delay (none, 1, 2 or 7 days), review the summary, then confirm in your wallet. The app checks the new contract's admin and token before showing its address. Then set `NEXT_PUBLIC_VEIL_PAYROLL_ADDRESS` to it, set `NEXT_PUBLIC_VEIL_PREVIOUS_PAYROLL_ADDRESS` to the old one so history stays visible, and redeploy the app.
+- **Handing over the admin.** The admin can be changed any time, in two steps: the current admin proposes a wallet under **Payroll contract**, then that wallet signs in and presses **Accept**. Until it accepts, nothing changes, and the current admin can cancel. The admin can only change the fee (after the delay) and pause new schedules.
+- **Auto-pay relay.** Owner panel, then **Auto-pay relay**, then **Deploy relay**. It has no owner at all.
+- **After changing a contract.** The deploy buttons use the compiled code in `lib/veil/payroll-bytecode.ts` and `lib/veil/relay-bytecode.ts`. After any change in `contracts/src`, run `forge build` and regenerate them:
+
+```bash
+node -e "const f=require('fs'),h=(n,c)=>f.readFileSync('lib/veil/'+n,'utf8').replace(/(export const \w+_CREATION_BYTECODE = \")0x[0-9a-f]*(\")/,'\$1'+require('./contracts/out/'+c+'.sol/'+c+'.json').bytecode.object+'\$2');f.writeFileSync('lib/veil/payroll-bytecode.ts',h('payroll-bytecode.ts','VeilPayroll'));f.writeFileSync('lib/veil/relay-bytecode.ts',h('relay-bytecode.ts','VeilRelay'))"
+```
+
+Only a testnet is configured. Moving to a real-money network needs its own review and settings, which you do outside this panel.
+
 ## Environment variables
 
 | Variable | Scope | Purpose |
