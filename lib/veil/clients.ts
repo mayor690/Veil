@@ -14,8 +14,34 @@ export const logsClient = createPublicClient({
 });
 
 /** Wallet client over the connected browser wallet. */
+const isUnauthorized = (e: unknown) => {
+  const code = (e as { code?: unknown } | undefined)?.code;
+  return code === 4100 || /has not been authorized|not been authorized by the user/i.test(e instanceof Error ? e.message : String(e));
+};
+
+/**
+ * A wallet forgets which sites may use which account (cleared site permissions, a switched account, a wallet app restart).
+ * The request then fails with "has not been authorized". Ask the wallet to authorize this site again, check that the
+ * account we need is among the allowed ones, and retry the request once.
+ */
+function reauthorizing(eth: NonNullable<ReturnType<typeof getEth>>, account: Address) {
+  return {
+    request: async (args: { method: string; params?: unknown[] }) => {
+      try { return await eth.request(args); }
+      catch (e) {
+        if (!isUnauthorized(e) || args.method === "eth_requestAccounts") throw e;
+        const accounts = (await eth.request({ method: "eth_requestAccounts" })) as string[];
+        if (!accounts.some((a) => a.toLowerCase() === account.toLowerCase())) {
+          throw new Error(`Your wallet is on a different account. Switch it to ${account.slice(0, 6)}…${account.slice(-4)} and try again.`);
+        }
+        return eth.request(args);
+      }
+    },
+  };
+}
+
 export function getWalletClient(account: Address) {
   const eth = getEth();
   if (!eth) throw new Error("No wallet found. Install a browser wallet and try again.");
-  return createWalletClient({ account, chain: bscTestnet, transport: custom(eth as never) });
+  return createWalletClient({ account, chain: bscTestnet, transport: custom(reauthorizing(eth, account) as never) });
 }

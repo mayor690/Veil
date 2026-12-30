@@ -59,7 +59,7 @@ export function AdminView() {
       if (!res.ok || !d.token) throw new Error(d.error ?? "Couldn’t sign in.");
       sessionStorage.setItem(KEY, JSON.stringify(d));
       setToken(d.token);
-    } catch (e) { setError(e instanceof Error ? e.message : "Couldn’t sign in."); }
+    } catch (e) { setError(/not been authorized/i.test(e instanceof Error ? e.message : "") ? "Your wallet isn’t letting this site use that account. Open your wallet, connect this site to the account, then try again." : e instanceof Error ? e.message : "Couldn’t sign in."); }
     finally { setBusy(""); }
   }
 
