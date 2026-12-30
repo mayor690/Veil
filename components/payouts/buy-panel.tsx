@@ -9,7 +9,7 @@ import { isTestnet } from "@/lib/chains";
 import { TOKENS } from "@/lib/veil/config";
 import { invalidateTokens, useTokenState } from "@/lib/veil/token-state";
 
-export type TransakStatus = { enabled: boolean; sandbox: boolean; /** Selling USDC (off-ramp) is available too. */ sell?: boolean; /** Transak lists USDC on BNB Smart Chain as sellable. Its test environment does not, live does. */ sellUsdc?: boolean };
+export type TransakStatus = { enabled: boolean; sandbox: boolean; /** Selling USDC (off-ramp) is available too. */ sell?: boolean; /** Transak lists USDC on BNB Smart Chain as sellable. Its test environment does not, live does. */ sellUsdc?: boolean; /** Veil's fee in percent, set in the Transak dashboard and shown by Transak in its total. 0 means none. */ feePercent?: number };
 
 /** Is buying switched on? One quick check per page load. */
 export function useTransak(): TransakStatus | undefined {
@@ -91,6 +91,7 @@ export function BuyPanel({ address, status, onMove }: { address: Address; status
       {error && <p role="alert" className="rounded-2xl bg-warning/10 p-3.5 text-sm text-warning">{error}</p>}
       {opened && !arrived && <p role="status" className="flex items-center gap-2 px-1 text-sm text-muted-foreground"><Loader2 className="size-4 shrink-0 animate-spin" />{ordered ? "Waiting for your USDC…" : "Finish in the other tab."}</p>}
       {error && <button type="button" className="px-1 text-xs text-muted-foreground underline" onClick={() => void start(true)}>Open in a new tab instead</button>}
+      {!!status.feePercent && <p className="px-1 text-xs text-muted-foreground">Transak’s total includes a {status.feePercent}% Veil fee.</p>}
       {(isTestnet || status.sandbox) && <p className="px-1 text-xs text-muted-foreground">Test mode. No tokens are sent.</p>}
     </div>
   );

@@ -3,6 +3,7 @@ import { getAddress, isAddress } from "viem";
 import { ACTIVE_NETWORK } from "@/lib/chains";
 import type { Bank, BuyQuote, BuyTarget, CashOutQuote, CashOutTarget, DayaAsset, DayaDeposit, DayaState } from "@/lib/daya-shared";
 import { bookConfigured, cmd, macFor } from "@/lib/server/book-store";
+import { dayaFee, feeString } from "@/lib/server/platform-fee";
 
 /**
  * Daya moves money between Nigerian naira and stablecoins. Veil uses it two ways:
@@ -148,12 +149,15 @@ async function customerFor(veil: string, fullName?: string): Promise<string> {
 // ---- previews
 const num = (v: unknown) => (v === undefined || v === null || v === "" ? undefined : Number(v));
 
+/** Veil's fee, sent with the quote and with the funding account so the estimate and the real payment agree. */
+const developerFee = () => { const f = dayaFee().percent; return f > 0 ? { developer_fee: { percentage: feeString(f) } } : {}; };
+
 type RawQuote = { destination_amount?: string; rate?: string; rate_id?: string; expires_at?: string };
 
 async function quote(source: "USDC" | "NGN", destination: "USDC" | "NGN", amount: number): Promise<RawQuote> {
   return call<RawQuote>("/v1/quotes", {
     method: "POST",
-    body: { source_currency: source, destination_currency: destination, source_amount: amount.toFixed(source === "NGN" ? 2 : 6), chain: dayaChain() },
+    body: { source_currency: source, destination_currency: destination, source_amount: amount.toFixed(source === "NGN" ? 2 : 6), chain: dayaChain(), ...developerFee() },
   });
 }
 
@@ -203,7 +207,7 @@ export async function createCashOut(veil: string, bankCode: string, accountNumbe
     method: "POST",
     idempotent: true,
     body: {
-      type: "TEMPORARY", rail: "CRYPTO_ADDRESS", customer: { customer_id: customerId }, asset: asset.symbol, chain: asset.chain,
+      type: "TEMPORARY", rail: "CRYPTO_ADDRESS", customer: { customer_id: customerId }, asset: asset.symbol, chain: asset.chain, ...developerFee(),
       settlement_destination: { type: "NGN_PAYOUT", rate_id: q.rate_id, destination_bank: { account_number: accountNumber, bank_code: bankCode } },
     },
   });
@@ -233,7 +237,7 @@ export async function createBuy(veil: string, ngn: number): Promise<BuyTarget> {
     method: "POST",
     idempotent: true,
     body: {
-      type: "TEMPORARY", rail: "NGN_VIRTUAL_ACCOUNT", customer: { customer_id: customerId }, currency: "NGN", amount: Math.round(ngn),
+      type: "TEMPORARY", rail: "NGN_VIRTUAL_ACCOUNT", customer: { customer_id: customerId }, currency: "NGN", amount: Math.round(ngn), ...developerFee(),
       settlement_destination: { type: "ONCHAIN", rate_id: rate.rate_id, destination_asset: asset.symbol, destination_chain: asset.chain, destination_address: getAddress(veil) },
     },
   });

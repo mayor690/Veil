@@ -136,6 +136,7 @@ export function AdminView() {
           <Section title="Buying USDC (Transak)">
             <Line title="Configured" note="Needs an API key and an API secret">{yes(s.transak.configuredByEnv)}</Line>
             <Line title="Environment">{s.transak.sandbox ? "Test (staging)" : "Live"}</Line>
+            <Line title="Veil fee" note={s.transak.fee.problem ?? "Transak only takes this from its dashboard (Products, Partner fee, up to 5%). Set the same number there. This setting only lets Veil tell people about it."}>{s.transak.fee.percent ? `${s.transak.fee.percent}%` : "Off"}</Line>
             <Line title="Status">{!s.transak.configuredByEnv ? "Off" : s.transak.switchedOff ? "Paused by an owner" : "Running"}</Line>
             {s.transak.lastProblem && <Line title="Last problem" note={`${s.transak.lastProblem.step}: ${s.transak.lastProblem.status || "no answer"} ${s.transak.lastProblem.message} · ${new Date(s.transak.lastProblem.at).toLocaleString()}`} />}
           </Section>
@@ -146,6 +147,7 @@ export function AdminView() {
             <Line title="Status">{!s.daya.configuredByEnv ? "Off" : s.daya.switchedOff ? "Paused by an owner" : "Running"}</Line>
             {s.daya.configuredByEnv && <Line title="Daya reachable">{yes(s.daya.reachable)}</Line>}
             {s.daya.configuredByEnv && <Line title="Live status updates" note="Add DAYA_WEBHOOK_SECRET and point Daya at /api/daya/webhook. Without it, status is checked every few seconds.">{yes(s.daya.webhooks)}</Line>}
+            <Line title="Veil fee" note={s.daya.fee.problem ?? "Kept by Veil through Daya, taken out of the amount. Set VEIL_FEE_PERCENT between 0.1 and 0.25."}>{s.daya.fee.percent ? `${s.daya.fee.percent}%` : "Off"}</Line>
             {s.daya.problem && <Line title="Setup problem" note={s.daya.problem} />}
           </Section>
 

@@ -182,6 +182,14 @@ Veil uses [Daya](https://docs.daya.co) for Nigerian bank transfers, in both dire
 - **Recent top-ups.** The naira panel lists your last few top-ups on this device with their status. A top-up still waiting for its transfer has a **Details** button that brings the bank details back until they expire.
 - **Not built yet.** USD or EUR virtual accounts for other African countries.
 
+### Veil's own fee on buying and selling
+
+A small platform fee, **0.1% to 0.25%**, can be charged on bank and card buying and selling. It needs no contract change and never touches payroll payments.
+
+- **Daya (set in the app).** Set `VEIL_FEE_PERCENT` (for example `0.2`). Veil sends it to Daya with every quote and every cash out or top-up as Daya's developer fee, so Daya keeps it for your merchant account and reports it separately on each deposit. It comes out of the amount, it is not added on top, and the estimate you see already includes it. The cash out sheet and the naira panel say so. Collect it from your Daya balance in the Daya dashboard.
+- **Transak (set in Transak's dashboard).** Transak only takes a partner fee from its own **Partner Dashboard, Products** page, so Veil can't set it. Set the same percent there for each environment (test and live are separate), then set `TRANSAK_PARTNER_FEE_PERCENT` so the app can say "Transak's total includes a 0.2% Veil fee". Transak pays partner fees in USDC or USDT once a month to the wallet you give them, and rolls over anything under $20. Transak allows up to 5%, but Veil only shows a value between 0.1 and 0.25.
+- **Checks.** A value outside 0.1 to 0.25, or not a number, switches that fee off and the owner panel says why. The owner panel shows both fees. Peer-to-peer sends and spending-rule payments never pay it.
+
 ### Buy USDC (Transak)
 
 **Add money → Buy → Card or bank** opens Transak's checkout inside the app (in a frame, so card details and ID checks never touch Veil) so you can buy USDC on BNB Smart Chain with a card, Apple Pay or a bank transfer, in the payment methods Transak offers for your country. Transak checks your identity and takes the payment. Veil never sees card details. The USDC lands in your **public balance**. Veil then watches for it, says "Your USDC arrived", and offers **Move it to private**. The free test money under **My wallet** is unchanged, and so are shield and withdraw.
@@ -420,6 +428,8 @@ The runner encrypts each amount with the Zama SDK, calls `pay` as the agent, and
 | `TRANSAK_API_KEY`, `TRANSAK_API_SECRET`, `TRANSAK_ENV`, `TRANSAK_REFERRER_DOMAIN` | Server | Optional. Turns on **Add money → Buy → Card or bank**. `TRANSAK_ENV` is `staging` (default) or `production`; the keys must match it. The referrer domain defaults to the site you are on |
 | `TRANSAK_SELL`, `TRANSAK_HIDE_COUNTRIES` | Server | Optional. `TRANSAK_SELL=off` hides **Withdraw → Sell**. `TRANSAK_HIDE_COUNTRIES` is a comma-separated list of country codes where Transak is hidden |
 | `DAYA_API_KEY`, `DAYA_ENV`, `DAYA_WEBHOOK_SECRET`, `DAYA_CUSTOMER_EMAIL_DOMAIN` | Server | Optional. Turns on **Withdraw → Naira bank** and **Add money → Buy → Naira transfer** (Nigeria). `DAYA_ENV` is `sandbox` (default) or `production`; with no setting the key decides. `DAYA_WEBHOOK_SECRET` is the signing secret of the webhook you add in Daya for that environment (optional, see Daya below). `DAYA_CUSTOMER_EMAIL_DOMAIN` is the domain of the placeholder email Daya asks for (default `customers.veil.app`) |
+| `VEIL_FEE_PERCENT` | Server | Optional. Veil's own fee on **Daya** cash outs and naira top-ups, a percent between `0.1` and `0.25`. Anything else leaves the fee off, with the reason in the owner panel. Empty or `0` means no fee |
+| `TRANSAK_PARTNER_FEE_PERCENT` | Server | Optional. The Veil fee you set in the Transak dashboard (Products, Partner fee), `0.1` to `0.25`. Veil can't set it for you. This only lets the app tell people the total includes it |
 | `ADMIN_ADDRESSES` | Server | Optional. Comma-separated owner wallets allowed to open `/admin`. `OWNER_ADDRESS` is also accepted |
 | `GAS_DRIP_AMOUNT`, `GAS_DAILY_CAP` | Server | Optional. Size of each top-up (default 0.01) and the daily cap across everyone (default 200). |
 | `NEXT_PUBLIC_NETWORK` | Public | Network name from `lib/chains.ts`. Empty means BNB Chain Testnet |

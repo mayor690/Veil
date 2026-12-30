@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import { flagOff } from "@/lib/server/admin";
 import { bookConfigured } from "@/lib/server/book-store";
 import { underLimit } from "@/lib/server/handle-store";
+import { transakFee } from "@/lib/server/platform-fee";
 import { fail, noStore } from "@/lib/server/handle-http";
 import { clientIpOf, countryOf } from "@/lib/server/ip";
 import { createWidgetUrl, TransakError, transakEnabled, transakHidden, transakSandbox, transakSellEnabled, transakSellsUsdc } from "@/lib/server/transak";
@@ -15,7 +16,7 @@ export const maxDuration = 30;
 export async function GET(req: Request) {
   const country = countryOf(req);
   const enabled = transakEnabled() && !(await flagOff("transak")) && !transakHidden(country);
-  return NextResponse.json({ enabled, sandbox: transakSandbox(), sell: enabled && transakSellEnabled(), sellUsdc: enabled && (await transakSellsUsdc()) }, { headers: noStore });
+  return NextResponse.json({ enabled, sandbox: transakSandbox(), sell: enabled && transakSellEnabled(), sellUsdc: enabled && (await transakSellsUsdc()), feePercent: transakFee().percent }, { headers: noStore });
 }
 
 /** A one-time Transak link for this wallet. The secret stays here. */

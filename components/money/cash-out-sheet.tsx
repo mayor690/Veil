@@ -162,7 +162,7 @@ export function CashOutSheet({ address, run, busy, onClose }: { address: Address
           <div className="rounded-3xl bg-muted p-5 text-center">
             <p className="text-xs text-muted-foreground">You cash out</p>
             <p className="mt-1 text-3xl font-medium tabular-nums">{units ? usdMoney(units) : ""}</p>
-            {estimate !== undefined && <p className="mt-1 text-sm text-muted-foreground">About {ngn(estimate)} after Daya’s fees</p>}
+            {estimate !== undefined && <p className="mt-1 text-sm text-muted-foreground">About {ngn(estimate)} after Daya’s fees{status?.feePercent ? ` and a ${status.feePercent}% Veil fee` : ""}</p>}
           </div>
           <dl className="divide-y divide-border rounded-2xl border border-border text-sm">
             <div className="flex justify-between gap-4 px-4 py-3"><dt className="text-muted-foreground">Bank</dt><dd className="text-right">{who?.bankName}</dd></div>
@@ -170,7 +170,7 @@ export function CashOutSheet({ address, run, busy, onClose }: { address: Address
             <div className="flex justify-between gap-4 px-4 py-3"><dt className="text-muted-foreground">Sent from</dt><dd className="text-right">{COPY.publicBalance}</dd></div>
             <div className="flex justify-between gap-4 px-4 py-3"><dt className="text-muted-foreground">Network</dt><dd className="text-right">{sandbox ? "Test (nothing is sent)" : asset?.network ?? "BNB Smart Chain"} · {asset?.symbol ?? "USDC"}</dd></div>
           </dl>
-          <p className="text-xs text-muted-foreground">The rate and Daya’s fees are in the amount above. The rate can move a little before the payout.</p>
+          <p className="text-xs text-muted-foreground">The rate, Daya’s fees and Veil’s fee are in the amount above. The rate can move a little before the payout.</p>
           <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-border p-3.5 text-sm">
             <input type="checkbox" className="mt-0.5 size-4 accent-[var(--color-primary)]" checked={ack} onChange={(e) => setAck(e.target.checked)} />
             <span>This is my account and the details are right.</span>

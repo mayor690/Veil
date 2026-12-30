@@ -5,6 +5,7 @@ import type { FlagId, Flags } from "@/lib/admin-shared";
 import { PAYROLL_ADDRESS } from "@/lib/veil/config";
 import { bookConfigured, cmd, macFor } from "@/lib/server/book-store";
 import { DAILY_TX_LIMIT, sponsorshipEnabled } from "@/lib/server/sponsor";
+import { dayaFee, transakFee } from "@/lib/server/platform-fee";
 import { lastTransakProblem, transakEnabled, transakSandbox } from "@/lib/server/transak";
 import { dayaEnabled, dayaHealth, dayaProblem, dayaSandbox, webhooksOn } from "@/lib/server/daya";
 
@@ -131,10 +132,10 @@ export async function gatherStatus() {
       topUpsToday: drips,
       relayer: relayer ?? null,
     },
-    transak: { configuredByEnv: transakEnabled(), sandbox: transakSandbox(), switchedOff: Boolean(flags.transak), lastProblem: await lastTransakProblem() },
+    transak: { configuredByEnv: transakEnabled(), sandbox: transakSandbox(), switchedOff: Boolean(flags.transak), lastProblem: await lastTransakProblem(), fee: transakFee() },
     handles: { switchedOff: Boolean(flags.handles) },
     keeper: { switchedOff: Boolean(flags.keeper), last: await lastKeeperRun() },
-    daya: { configuredByEnv: dayaEnabled(), sandbox: dayaSandbox(), switchedOff: Boolean(flags.daya), problem: dayaProblem() ?? null, webhooks: webhooksOn(), reachable: dayaEnabled() ? await dayaHealth() : false },
+    daya: { configuredByEnv: dayaEnabled(), sandbox: dayaSandbox(), switchedOff: Boolean(flags.daya), problem: dayaProblem() ?? null, webhooks: webhooksOn(), fee: dayaFee(), reachable: dayaEnabled() ? await dayaHealth() : false },
     agent: { configured: Boolean(process.env.AGENT_PRIVATE_KEY?.trim()), wallet: agent ?? null, cronSecretSet: Boolean(process.env.CRON_SECRET?.trim()) },
     flags,
   };

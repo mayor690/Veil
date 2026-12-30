@@ -17,6 +17,8 @@ export type DayaStatus = {
   offramp: { ready: boolean; asset?: DayaAsset; reason?: string };
   /** Top up: naira from a Nigerian bank to USDC in your wallet. */
   onramp: { ready: boolean; asset?: DayaAsset; reason?: string; minNgn?: number };
+  /** Veil's own fee in percent, already included in the amounts shown. 0 means none. */
+  feePercent?: number;
 };
 
 export const OFF_DAYA: DayaStatus = { enabled: false, sandbox: true, offramp: { ready: false }, onramp: { ready: false } };

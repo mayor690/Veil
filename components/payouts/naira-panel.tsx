@@ -6,7 +6,7 @@ import { AmountInput } from "@/components/ui/amount-input";
 import { button } from "@/components/ui/button";
 import { money } from "@/components/live/secret";
 import { dayaLabel, type BuyTarget, type DayaDeposit } from "@/lib/daya-shared";
-import { addTopUp, buyStatus, buyStatusQuiet, createBuy, rehearseBuy, updateTopUp, useTopUps, type TopUpRecord } from "@/lib/veil/daya";
+import { useDaya, addTopUp, buyStatus, buyStatusQuiet, createBuy, rehearseBuy, updateTopUp, useTopUps, type TopUpRecord } from "@/lib/veil/daya";
 import { notify } from "@/lib/toast";
 import { TOKENS } from "@/lib/veil/config";
 import { invalidateTokens, useTokenState } from "@/lib/veil/token-state";
@@ -45,6 +45,7 @@ export function NairaPanel({ address, sandbox, onMove }: { address: Address; san
   const [testing, setTesting] = useState(false);
   const baseline = useRef<bigint | undefined>(undefined);
   const [history] = useTopUps(address);
+  const fee = useDaya()?.feePercent ?? 0;
   const value = Number(amount);
   const valid = Number.isFinite(value) && value >= 100;
 
@@ -137,7 +138,7 @@ export function NairaPanel({ address, sandbox, onMove }: { address: Address; san
               <span className="mx-auto grid size-11 place-items-center rounded-full bg-primary/12 text-primary"><Landmark className="size-5" /></span>
               <p className="mt-3 text-sm text-muted-foreground">Transfer exactly</p>
               <p className="mt-1 text-3xl font-medium tabular-nums">{ngn(target.payNgn)}</p>
-              {target.usdcEstimate !== undefined && <p className="mt-1 text-sm text-muted-foreground">You get about {target.usdcEstimate.toLocaleString(undefined, { maximumFractionDigits: 2 })} USDC after Daya’s fees</p>}
+              {target.usdcEstimate !== undefined && <p className="mt-1 text-sm text-muted-foreground">You get about {target.usdcEstimate.toLocaleString(undefined, { maximumFractionDigits: 2 })} USDC after Daya’s fees{fee ? ` and a ${fee}% Veil fee` : ""}</p>}
             </div>
             <div className="divide-y divide-border rounded-2xl border border-border">
               <CopyRow label="Bank" value={target.bankName || "—"} />
@@ -174,6 +175,7 @@ export function NairaPanel({ address, sandbox, onMove }: { address: Address; san
       <button type="button" className={button("primary", "w-full py-3")} disabled={!valid || working} onClick={() => void start()}>
         {working && <Loader2 className="size-4 animate-spin" />}{working ? "Getting bank details" : "Get bank details"}
       </button>
+      {fee > 0 && <p className="px-1 text-xs text-muted-foreground">Includes a {fee}% Veil fee, taken out of what you receive.</p>}
       {sandbox && <p className="px-1 text-xs text-muted-foreground">Test mode. No token is sent and no real naira moves.</p>}
       {history.length > 0 && (
         <section aria-label="Recent top-ups" className="pt-2">
