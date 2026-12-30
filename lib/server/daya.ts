@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
+import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { getAddress, isAddress } from "viem";
 import { ACTIVE_NETWORK } from "@/lib/chains";
 import type { Bank, BuyQuote, BuyTarget, CashOutQuote, CashOutTarget, DayaAsset, DayaDeposit, DayaState } from "@/lib/daya-shared";
@@ -259,25 +259,70 @@ const stateOf = (s?: string): DayaState => {
 };
 
 type RawDeposit = {
-  id?: string; funding_account_id?: string; status?: string; amount?: string; currency?: string; settled_amount?: string; settled_currency?: string;
+  id?: string; type?: string; funding_account_id?: string; status?: string; amount?: string; currency?: string; settled_amount?: string; settled_currency?: string;
   asset?: string; tx_hash?: string; created_at?: string; customer_amount?: { amount?: string; currency?: string };
 };
 
-/** The deposits that reached one funding account. Daya can't filter by account, so recent ones are read and matched. */
+const toDeposit = (d: RawDeposit, kind: "offramp" | "onramp"): DayaDeposit => {
+  const toNgn = (d.customer_amount?.currency ?? d.settled_currency) === "NGN";
+  const out = num(d.customer_amount?.amount) ?? num(d.settled_amount);
+  return {
+    id: String(d.id ?? ""), state: stateOf(d.status), at: d.created_at, txHash: d.tx_hash || undefined,
+    usd: kind === "offramp" ? num(d.amount) : out,
+    ngn: kind === "offramp" ? (toNgn ? out : undefined) : num(d.amount),
+  };
+};
+
+// ---- webhooks: Daya tells us when a payment changes, so status doesn't have to wait for the next check
+export const webhookSecret = () => (process.env.DAYA_WEBHOOK_SECRET ?? "").trim();
+export const webhooksOn = () => Boolean(webhookSecret());
+
+/** Is this really from Daya? An HMAC-SHA256 of the raw body, compared in constant time. */
+export function webhookValid(raw: string, signature: string | null): boolean {
+  const secret = webhookSecret();
+  if (!secret || !signature || !/^[0-9a-f]{64}$/.test(signature)) return false;
+  const expected = createHmac("sha256", secret).update(raw, "utf8").digest("hex");
+  return timingSafeEqual(Buffer.from(signature), Buffer.from(expected));
+}
+
+const wKey = (fundingId: string) => `veil:daya:w:${envTag()}:${fundingId}`;
+type Heard = { d: DayaDeposit; kind: "offramp" | "onramp"; ts: number };
+
+/**
+ * Remember what a deposit event said. Events can repeat or arrive out of order, so a repeat is dropped by its id
+ * and an older event never replaces a newer one.
+ */
+export async function heardDeposit(eventId: string, timestamp: string | undefined, raw: RawDeposit): Promise<void> {
+  const kind = raw.type === "CRYPTO_DEPOSIT" ? "offramp" : raw.type === "NGN_DEPOSIT" ? "onramp" : undefined;
+  const fundingId = raw.funding_account_id;
+  if (!kind || !fundingId || !/^[A-Za-z0-9-]{8,64}$/.test(fundingId)) return;
+  if (eventId && !(await cmd<string | null>(["SET", `veil:daya:e:${envTag()}:${eventId}`, "1", "NX", "EX", 259_200]))) return;
+  const ts = Date.parse(timestamp ?? "") || Date.now();
+  const before = await cmd<string | null>(["GET", wKey(fundingId)]);
+  if (before) { try { if ((JSON.parse(before) as Heard).ts > ts) return; } catch { /* replace a damaged note */ } }
+  await cmd(["SET", wKey(fundingId), JSON.stringify({ d: toDeposit(raw, kind), kind, ts } satisfies Heard), "EX", 1_209_600]);
+}
+
+async function heard(fundingId: string, kind: "offramp" | "onramp"): Promise<DayaDeposit | undefined> {
+  try {
+    const raw = await cmd<string | null>(["GET", wKey(fundingId)]);
+    const h = raw ? (JSON.parse(raw) as Heard) : undefined;
+    return h && h.kind === kind ? h.d : undefined;
+  } catch { return undefined; }
+}
+
+/**
+ * The deposits that reached one funding account. A finished payment Daya already told us about answers straight away.
+ * Otherwise (still moving, or the webhook hasn't arrived) the recent deposits are read and matched, because Daya
+ * can't filter by account.
+ */
 export async function deposits(fundingId: string, kind: "offramp" | "onramp"): Promise<DayaDeposit[]> {
+  const told = await heard(fundingId, kind);
+  if (told && (told.state === "completed" || told.state === "failed")) return [told];
   const from = new Date(Date.now() - 3 * 86_400_000).toISOString();
   const body = await call<{ data?: RawDeposit[] }>("/v1/deposits", { query: { type: kind === "offramp" ? "CRYPTO_DEPOSIT" : "NGN_DEPOSIT", from, limit: 100 } });
-  return (body.data ?? [])
-    .filter((d) => d.funding_account_id === fundingId)
-    .map((d): DayaDeposit => {
-      const toNgn = (d.customer_amount?.currency ?? d.settled_currency) === "NGN";
-      const out = num(d.customer_amount?.amount) ?? num(d.settled_amount);
-      return {
-        id: String(d.id ?? ""), state: stateOf(d.status), at: d.created_at, txHash: d.tx_hash || undefined,
-        usd: kind === "offramp" ? num(d.amount) : out,
-        ngn: kind === "offramp" ? (toNgn ? out : undefined) : num(d.amount),
-      };
-    });
+  const list = (body.data ?? []).filter((d) => d.funding_account_id === fundingId).map((d) => toDeposit(d, kind));
+  return list.length || !told ? list : [told];
 }
 
 /** Test environment only: pretend the money arrived, so the whole flow can be tried with nothing real. */

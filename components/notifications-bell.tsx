@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowDownLeft, Bell, CalendarClock, Check, ChevronRight, Wallet } from "lucide-react";
+import { ArrowDownLeft, Bell, CalendarClock, Check, ChevronRight, ShieldCheck, Wallet } from "lucide-react";
 import type { Address } from "viem";
 import { Sheet } from "@/components/ui/sheet";
 import { button } from "@/components/ui/button";
@@ -88,7 +88,7 @@ function DueList({ notices, onClose }: { notices: Notice[]; onClose: () => void 
       {notices.map((n) => (
         <li key={n.id}>
           <Link href={n.href} onClick={onClose} className="flex min-h-16 items-center gap-3.5 px-4 py-3 text-sm transition hover:bg-muted/50">
-            <span className={`grid size-10 shrink-0 place-items-center rounded-full ${n.kind === "incoming" ? "bg-success/12 text-success" : n.kind === "short" ? "bg-warning/12 text-warning" : "bg-primary/10 text-primary"}`}>{n.kind === "incoming" ? <ArrowDownLeft className="size-[18px]" /> : n.kind === "short" ? <Wallet className="size-[18px]" /> : <CalendarClock className="size-[18px]" />}</span>
+            <span className={`grid size-10 shrink-0 place-items-center rounded-full ${n.kind === "incoming" ? "bg-success/12 text-success" : n.kind === "short" || n.kind === "proof" ? "bg-warning/12 text-warning" : "bg-primary/10 text-primary"}`}>{n.kind === "incoming" ? <ArrowDownLeft className="size-[18px]" /> : n.kind === "proof" ? <ShieldCheck className="size-[18px]" /> : n.kind === "short" ? <Wallet className="size-[18px]" /> : <CalendarClock className="size-[18px]" />}</span>
             <span className="min-w-0 flex-1">
               <span className="block truncate font-medium">{n.title}</span>
               <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">{n.body}</span>
@@ -113,7 +113,7 @@ export function NotificationsBell() {
   useEffect(() => { try { setOpenedAt(Number(localStorage.getItem("veil:bell-opened") ?? 0)); } catch { /* storage blocked */ } }, []);
 
   const livePending = live ? held : [];
-  const due = notices.filter((n) => n.kind === "due" || n.kind === "short");
+  const due = notices.filter((n) => n.kind === "due" || n.kind === "short" || n.kind === "proof");
   const incoming = notices.filter((n) => n.kind === "incoming");
   const demoPending =
     !live && state ? resolve(events, state.decisions).filter((e) => e.kind === "payment" && e.pending).length : 0;

@@ -6,7 +6,7 @@ import { AmountInput } from "@/components/ui/amount-input";
 import { button } from "@/components/ui/button";
 import { money } from "@/components/live/secret";
 import { dayaLabel, type BuyTarget, type DayaDeposit } from "@/lib/daya-shared";
-import { buyStatus, createBuy, rehearseBuy } from "@/lib/veil/daya";
+import { addTopUp, buyStatus, buyStatusQuiet, createBuy, rehearseBuy, updateTopUp, useTopUps, type TopUpRecord } from "@/lib/veil/daya";
 import { notify } from "@/lib/toast";
 import { TOKENS } from "@/lib/veil/config";
 import { invalidateTokens, useTokenState } from "@/lib/veil/token-state";
@@ -44,13 +44,18 @@ export function NairaPanel({ address, sandbox, onMove }: { address: Address; san
   const [deposit, setDeposit] = useState<DayaDeposit>();
   const [testing, setTesting] = useState(false);
   const baseline = useRef<bigint | undefined>(undefined);
+  const [history] = useTopUps(address);
   const value = Number(amount);
   const valid = Number.isFinite(value) && value >= 100;
 
   async function start() {
     setError(""); setWorking(true);
     baseline.current = t?.usdc ?? 0n;
-    try { setTarget(await createBuy(address, value)); }
+    try {
+      const made = await createBuy(address, value);
+      addTopUp(address, { id: made.fundingId, at: Date.now(), payNgn: made.payNgn, usdcEstimate: made.usdcEstimate, state: "waiting", sandbox: made.sandbox, bankName: made.bankName, accountNumber: made.accountNumber, accountName: made.accountName, expiresAt: made.expiresAt });
+      setTarget(made);
+    }
     catch (e) { setError(e instanceof Error ? e.message : "Couldn’t set up the top-up."); }
     finally { setWorking(false); }
   }
@@ -66,6 +71,7 @@ export function NairaPanel({ address, sandbox, onMove }: { address: Address; san
         const { deposits } = await buyStatus(address, target.fundingId);
         if (alive && deposits[0]) {
           setDeposit(deposits[0]);
+          updateTopUp(address, target.fundingId, deposits[0].state);
           if (["completed", "flagged", "failed"].includes(deposits[0].state)) { if (deposits[0].state === "completed") invalidateTokens(); return; }
         }
       } catch { /* try again on the next beat */ }
@@ -74,6 +80,29 @@ export function NairaPanel({ address, sandbox, onMove }: { address: Address; san
     void tick();
     return () => { alive = false; };
   }, [address, target]);
+
+  // Bring older top-ups up to date without asking for a signature.
+  useEffect(() => {
+    if (target) return;
+    let alive = true;
+    const open = history.filter((r) => ["waiting", "pending"].includes(r.state) && Date.now() - r.at < 3 * 86_400_000).slice(0, 4);
+    void (async () => {
+      for (const r of open) {
+        const d = await buyStatusQuiet(address, r.id);
+        if (!alive) return;
+        if (d) updateTopUp(address, r.id, d.state);
+      }
+    })();
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [address, target]);
+
+  /** Show the bank details of a top-up that is still waiting for the transfer. */
+  function reopen(r: TopUpRecord) {
+    baseline.current = t?.usdc ?? 0n;
+    setDeposit(undefined);
+    setTarget({ fundingId: r.id, sandbox: r.sandbox, asset: { symbol: "USDC", chain: "", network: "" } as BuyTarget["asset"], bankName: r.bankName, accountNumber: r.accountNumber, accountName: r.accountName, payNgn: r.payNgn, usdcEstimate: r.usdcEstimate, expiresAt: r.expiresAt });
+  }
 
   async function rehearse() {
     if (!target) return;
@@ -146,6 +175,28 @@ export function NairaPanel({ address, sandbox, onMove }: { address: Address; san
         {working && <Loader2 className="size-4 animate-spin" />}{working ? "Getting bank details" : "Get bank details"}
       </button>
       {sandbox && <p className="px-1 text-xs text-muted-foreground">Test mode. No token is sent and no real naira moves.</p>}
+      {history.length > 0 && (
+        <section aria-label="Recent top-ups" className="pt-2">
+          <h3 className="mb-1 px-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">Recent top-ups</h3>
+          <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border">
+            {history.slice(0, 5).map((r) => {
+              const expired = ["waiting", "pending"].includes(r.state) && !!r.expiresAt && Date.parse(r.expiresAt) < Date.now();
+              const word = expired ? { label: "Expired", tone: "neutral" as const } : r.state === "waiting" ? { label: "Waiting for transfer", tone: "neutral" as const } : dayaLabel(r.state);
+              const canOpen = !expired && ["waiting", "pending"].includes(r.state);
+              return (
+                <li key={r.id} className="flex min-h-14 items-center gap-3 px-4 py-2.5 text-sm">
+                  <div className="min-w-0 flex-1">
+                    <p className="font-medium tabular-nums">{ngn(r.payNgn)}</p>
+                    <p className="text-xs text-muted-foreground">{new Date(r.at).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}{r.sandbox ? " · test" : ""}</p>
+                  </div>
+                  <span className={cn("text-xs", word.tone === "success" ? "text-success" : word.tone === "warning" ? "text-warning" : "text-muted-foreground")}>{word.label}</span>
+                  {canOpen && <button type="button" className="min-h-9 rounded-full bg-muted px-3 text-xs font-medium" onClick={() => reopen(r)}>Details</button>}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

@@ -11,8 +11,9 @@ import { isUnset } from "./zama";
 import { dueLabel, isDueSoon, runTotal, useRuns } from "./runs";
 import { usePendingApprovals } from "./pending";
 import { useLive } from "./use-live";
+import { timeLeft, useExpiringShares } from "./proofs";
 
-export type Notice = { id: string; kind: "approval" | "due" | "short" | "incoming"; title: string; body: string; href: string; at?: number };
+export type Notice = { id: string; kind: "approval" | "due" | "short" | "incoming" | "proof"; title: string; body: string; href: string; at?: number };
 
 const usd = (n: number) => formatDisplay(n, { digits: 0 });
 
@@ -23,6 +24,7 @@ export function useNotices(): Notice[] {
   const { runs } = useRuns(address);
   const { recent } = useIncoming(address);
   const { nameOf } = usePayees(address);
+  const expiring = useExpiringShares(address);
   const { state: token } = useTokenState(address);
   const clear = useRevealed();
   const handle = token && !isUnset(token.cusdcHandle) ? token.cusdcHandle : undefined;
@@ -37,6 +39,15 @@ export function useNotices(): Notice[] {
         title: held.length === 1 ? "A payment needs your OK" : `${held.length} payments need your OK`,
         body: "Tap to review.",
         href: "/activity?filter=pending",
+      });
+    }
+    for (const x of expiring) {
+      out.push({
+        id: `proof:${x.auditor.toLowerCase()}:${x.soonest}`,
+        kind: "proof",
+        title: `${nameOf(x.auditor)} loses access to ${x.count === 1 ? "a proof" : `${x.count} proofs`} soon`,
+        body: `${timeLeft(x.soonest)}. Tap to extend it or let it end.`,
+        href: "/activity?open=shared-proofs",
       });
     }
     for (const i of recent.slice(0, 3)) {
@@ -69,5 +80,5 @@ export function useNotices(): Notice[] {
       });
     }
     return out;
-  }, [live, held, runs, recent, nameOf, balance]);
+  }, [live, held, runs, recent, nameOf, balance, expiring]);
 }

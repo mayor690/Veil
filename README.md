@@ -178,7 +178,9 @@ Veil uses [Daya](https://docs.daya.co) for Nigerian bank transfers, in both dire
 - **Test mode.** Daya's test environment only supports Ethereum, and Veil's test network is BNB Chain Testnet, so no test token can be sent. In test mode Veil asks Daya for an Ethereum address, simulates the deposit through Daya's sandbox, and never asks your wallet to send a token. You can walk through the whole flow with nothing real moving. Use the sandbox bank `044` and account `0690000031`.
 - **Safety checks.** The app turns bank transfers off, with a reason in the owner panel, if a live key is used with the test network, a test key with a real-money network, or the key and `DAYA_ENV` disagree. It also checks that Daya's address is on the expected network and token before your wallet sends anything.
 - **Fees.** Daya's fees come out of the amount shown. Veil adds no fee of its own on bank transfers.
-- **Not built yet.** Daya webhooks (status is checked every few seconds instead), and USD or EUR virtual accounts for other African countries.
+- **Live status (webhooks).** In the Daya dashboard add a webhook for each environment, pointing at `https://<your-site>/api/daya/webhook` (public HTTPS), subscribed to the `deposit.*` events, and copy its signing secret into `DAYA_WEBHOOK_SECRET`. Veil checks the signature on the raw body, ignores repeats, and never lets an older event replace a newer one. A finished payment then shows at once. Without a secret, or if a delivery is missed, status is still checked every few seconds, so nothing depends on the webhook. The owner panel shows whether it is set.
+- **Recent top-ups.** The naira panel lists your last few top-ups on this device with their status. A top-up still waiting for its transfer has a **Details** button that brings the bank details back until they expire.
+- **Not built yet.** USD or EUR virtual accounts for other African countries.
 
 ### Buy USDC (Transak)
 
@@ -211,11 +213,11 @@ Each card in Activity, Received and Quick sends has a small eye. It shows that o
 
 ### Collapsible Activity sections
 
-Every block on **Activity** has a tappable heading with a count: Cash outs, Proofs you shared, Quick sends, Needs your OK and each day. Quick sends and Proofs you shared start closed so the page opens on your payments, and your choice is remembered on this device. Today and yesterday start open, older days start closed, and a search or filter opens whatever it finds.
+Every block on **Activity** has a tappable heading with a count: Cash outs, Proofs you shared, Quick sends, Needs your OK and each day. **Collapse all** and **Expand all** sit above the sections. Quick sends and Proofs you shared start closed so the page opens on your payments, and your choice is remembered on this device. Today and yesterday start open, older days start closed, and a search or filter opens whatever it finds.
 
 ### Proofs you shared
 
-**Activity → Proofs you shared** lists who you have shared payment proofs with, how many payments, and a live countdown to the soonest expiry ("6 days left"). It turns amber under two days, and tapping a row shows each payment's own countdown. A share can't be taken back onchain, so the expiry is what ends it: Veil stops showing the amount after that time. Open a row to **+7 days**, **+30 days** or **End access now** for everything shared with that person. These work by sharing again with a new end time (one confirmation per 25 payments), and Veil honors the latest time. The list is built from shares made on this device, and the older contract can't carry an expiry, so there it just says "Shared".
+**Activity → Proofs you shared** lists who you have shared payment proofs with, how many payments, and a live countdown to the soonest expiry ("6 days left"). It turns amber under two days, and tapping a row shows each payment's own countdown. A share can't be taken back onchain, so the expiry is what ends it: Veil stops showing the amount after that time. When a share has under a day left, the bell shows "{name} loses access soon" (and a quiet notice while Veil is open), and tapping it opens this card. Open a row to **+7 days**, **+30 days** or **End access now** for everything shared with that person. These work by sharing again with a new end time (one confirmation per 25 payments), and Veil honors the latest time. The list is built from shares made on this device, and the older contract can't carry an expiry, so there it just says "Shared".
 
 ### Contract fee, skipped lines and the admin wallet
 
@@ -417,7 +419,7 @@ The runner encrypts each amount with the Zama SDK, calls `pay` as the agent, and
 | `SPONSORSHIP_ENABLED`, `SPONSORSHIP_DAILY_TX_LIMIT`, `SPONSORSHIP_DAILY_GAS_BUDGET` | Server | Optional. Kill switch (`false`), calls per wallet per day (12), and daily test BNB budget (0.5). |
 | `TRANSAK_API_KEY`, `TRANSAK_API_SECRET`, `TRANSAK_ENV`, `TRANSAK_REFERRER_DOMAIN` | Server | Optional. Turns on **Add money → Buy → Card or bank**. `TRANSAK_ENV` is `staging` (default) or `production`; the keys must match it. The referrer domain defaults to the site you are on |
 | `TRANSAK_SELL`, `TRANSAK_HIDE_COUNTRIES` | Server | Optional. `TRANSAK_SELL=off` hides **Withdraw → Sell**. `TRANSAK_HIDE_COUNTRIES` is a comma-separated list of country codes where Transak is hidden |
-| `DAYA_API_KEY`, `DAYA_ENV`, `DAYA_CUSTOMER_EMAIL_DOMAIN` | Server | Optional. Turns on **Withdraw → Naira bank** and **Add money → Buy → Naira transfer** (Nigeria). `DAYA_ENV` is `sandbox` (default) or `production`; with no setting the key decides. `DAYA_CUSTOMER_EMAIL_DOMAIN` is the domain of the placeholder email Daya asks for (default `customers.veil.app`) |
+| `DAYA_API_KEY`, `DAYA_ENV`, `DAYA_WEBHOOK_SECRET`, `DAYA_CUSTOMER_EMAIL_DOMAIN` | Server | Optional. Turns on **Withdraw → Naira bank** and **Add money → Buy → Naira transfer** (Nigeria). `DAYA_ENV` is `sandbox` (default) or `production`; with no setting the key decides. `DAYA_WEBHOOK_SECRET` is the signing secret of the webhook you add in Daya for that environment (optional, see Daya below). `DAYA_CUSTOMER_EMAIL_DOMAIN` is the domain of the placeholder email Daya asks for (default `customers.veil.app`) |
 | `ADMIN_ADDRESSES` | Server | Optional. Comma-separated owner wallets allowed to open `/admin`. `OWNER_ADDRESS` is also accepted |
 | `GAS_DRIP_AMOUNT`, `GAS_DAILY_CAP` | Server | Optional. Size of each top-up (default 0.01) and the daily cap across everyone (default 200). |
 | `NEXT_PUBLIC_NETWORK` | Public | Network name from `lib/chains.ts`. Empty means BNB Chain Testnet |

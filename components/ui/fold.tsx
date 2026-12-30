@@ -1,11 +1,22 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { createLocalStore } from "@/lib/local-store";
 import { cn } from "@/lib/utils";
 
 /** Which sections someone left open or closed, remembered on this device. */
 const saved = createLocalStore<boolean | undefined>("veil:fold", undefined);
+
+const mounted = new Set<string>();
+const hear = new Set<(open: boolean) => void>();
+/** Open or close every section on the page at once. */
+export function setAllFolds(open: boolean) {
+  mounted.forEach((id) => saved.set(id, open));
+  hear.forEach((fn) => fn(open));
+}
+
+/** Open a section from somewhere else, for example a link from a notification. */
+export const openFold = (id: string) => saved.set(id, true);
 
 /**
  * A section with a tappable heading that opens and closes it, so a long page can be folded down to the part you want.
@@ -37,6 +48,11 @@ export function Fold({
 }) {
   const [remembered, remember] = saved.useStoreValue(persist ? id : undefined);
   const [local, setLocal] = useState(defaultOpen);
+  useEffect(() => {
+    if (persist) { mounted.add(id); return () => { mounted.delete(id); }; }
+    hear.add(setLocal);
+    return () => { hear.delete(setLocal); };
+  }, [id, persist]);
   const open = forceOpen ?? (persist ? (remembered ?? defaultOpen) : local);
   const toggle = () => (persist ? remember(() => !open) : setLocal(!open));
 

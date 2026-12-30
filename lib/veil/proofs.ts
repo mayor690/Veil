@@ -4,6 +4,7 @@ import { getAddress, type Address } from "viem";
 import { payrollAbi } from "./abi";
 import { logsClient, publicClient } from "./clients";
 import { PAYROLL_ADDRESS } from "./config";
+import { usePayrollV2 } from "./version";
 import { createLocalStore } from "@/lib/local-store";
 import type { LivePayment } from "./reads";
 
@@ -157,4 +158,42 @@ export function expiryLabel(expiresAt: number | undefined): string {
   if (!expiresAt) return "";
   const day = new Date(expiresAt * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric" });
   return isExpired(expiresAt) ? `Expired ${day}` : `${timeLeft(expiresAt)} (${day})`;
+}
+
+export type ExpiringShare = { auditor: Address; soonest: number; count: number };
+
+/**
+ * Wallets you shared with whose access ends within `withinSec`. Read from the chain now and every ten minutes while
+ * the app is open. Empty on the older contract, which can't carry an expiry.
+ */
+export function useExpiringShares(me?: Address, withinSec = 86_400): ExpiringShare[] {
+  const [mine] = useSharedByMe(me);
+  const v2 = usePayrollV2();
+  const [list, setList] = useState<ExpiringShare[]>([]);
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    const id = window.setInterval(() => setTick((n) => n + 1), 600_000);
+    return () => window.clearInterval(id);
+  }, []);
+  const key = mine.map((r) => `${r.auditor}:${r.id}`).join(",");
+  useEffect(() => {
+    if (!me || !v2 || mine.length === 0) { setList([]); return; }
+    let alive = true;
+    const by = new Map<string, { auditor: Address; ids: number[] }>();
+    for (const r of mine) {
+      const k = r.auditor.toLowerCase();
+      const g = by.get(k) ?? { auditor: getAddress(r.auditor), ids: [] };
+      if (g.ids.length < 40 && !g.ids.includes(r.id)) g.ids.push(r.id);
+      by.set(k, g);
+    }
+    void Promise.all([...by.values()].slice(0, 6).map(async (g) => {
+      const map = await readProofExpiries(g.ids, g.auditor);
+      const now = Date.now() / 1000;
+      const soon = Object.values(map).filter((t) => t > now && t - now <= withinSec);
+      return soon.length ? { auditor: g.auditor, soonest: Math.min(...soon), count: soon.length } : undefined;
+    })).then((rows) => { if (alive) setList(rows.filter((r): r is ExpiringShare => !!r)); });
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [me, v2, key, tick, withinSec]);
+  return list;
 }

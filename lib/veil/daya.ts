@@ -82,3 +82,24 @@ const mine = createLocalStore<CashOutRecord[]>("veil:cashouts", []);
 export const useCashOuts = mine.useStoreValue;
 export function addCashOut(owner: Address, rec: CashOutRecord) { mine.set(owner, [rec, ...mine.get(owner)].slice(0, 100)); }
 export function updateCashOut(owner: Address, id: string, patch: Partial<CashOutRecord>) { mine.set(owner, mine.get(owner).map((r) => (r.id === id ? { ...r, ...patch } : r))); }
+
+/** Same as `cashOutStatusQuiet`, for a naira top-up. */
+export async function buyStatusQuiet(address: Address, fundingId: string): Promise<DayaDeposit | undefined> {
+  try {
+    const saved = JSON.parse(localStorage.getItem(tokenKey(address)) ?? "null") as { token: string; expires: number } | null;
+    if (!saved || saved.expires < Date.now()) return undefined;
+    const res = await fetch(`/api/daya/buy?id=${encodeURIComponent(fundingId)}`, { headers: { Authorization: `Bearer ${saved.token}` }, cache: "no-store" });
+    if (!res.ok) return undefined;
+    return ((await res.json()) as { deposits: DayaDeposit[] }).deposits[0];
+  } catch { return undefined; }
+}
+
+// ---- naira top-ups I started, kept on this device so the panel can show them again
+export type TopUpRecord = {
+  id: string; at: number; payNgn: number; usdcEstimate?: number; state: string; sandbox: boolean;
+  bankName: string; accountNumber: string; accountName: string; expiresAt?: string;
+};
+const topUps = createLocalStore<TopUpRecord[]>("veil:topups", []);
+export const useTopUps = topUps.useStoreValue;
+export function addTopUp(owner: Address, rec: TopUpRecord) { topUps.set(owner, [rec, ...topUps.get(owner).filter((r) => r.id !== rec.id)].slice(0, 30)); }
+export function updateTopUp(owner: Address, id: string, state: string) { topUps.set(owner, topUps.get(owner).map((r) => (r.id === id && r.state !== state ? { ...r, state } : r))); }

@@ -26,7 +26,7 @@ import { StatementSheet } from "./statement-sheet";
 import { formatDisplay } from "@/lib/currency-store";
 import { QuickSends } from "./quick-sends";
 import { PreviousActivity } from "./previous-activity";
-import { Fold } from "@/components/ui/fold";
+import { Fold, setAllFolds } from "@/components/ui/fold";
 import { SharedProofs } from "./shared-proofs";
 import { EXPIRIES, expiresAtFor, type ExpiryId } from "@/lib/veil/expiry";
 import { usePayrollV2 } from "@/lib/veil/version";
@@ -281,6 +281,10 @@ export function LiveActivity() {
       </PageHeader>
 
       <div className="max-w-3xl">
+        <div className="mb-1 flex justify-end gap-4 text-xs text-muted-foreground">
+          <button type="button" className="min-h-8 hover:text-foreground" onClick={() => setAllFolds(false)}>Collapse all</button>
+          <button type="button" className="min-h-8 hover:text-foreground" onClick={() => setAllFolds(true)}>Expand all</button>
+        </div>
         <CashOuts me={address} />
         <SharedProofs me={address} />
         <QuickSends me={address} />

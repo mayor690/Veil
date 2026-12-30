@@ -145,6 +145,7 @@ export function AdminView() {
             <Line title="Environment">{s.daya.sandbox ? "Test (sandbox)" : "Live"}</Line>
             <Line title="Status">{!s.daya.configuredByEnv ? "Off" : s.daya.switchedOff ? "Paused by an owner" : "Running"}</Line>
             {s.daya.configuredByEnv && <Line title="Daya reachable">{yes(s.daya.reachable)}</Line>}
+            {s.daya.configuredByEnv && <Line title="Live status updates" note="Add DAYA_WEBHOOK_SECRET and point Daya at /api/daya/webhook. Without it, status is checked every few seconds.">{yes(s.daya.webhooks)}</Line>}
             {s.daya.problem && <Line title="Setup problem" note={s.daya.problem} />}
           </Section>
 

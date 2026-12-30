@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ChevronDown, Loader2 } from "lucide-react";
 import { getAddress, type Address } from "viem";
 import { Avatar } from "@/components/ui/avatar";
-import { Fold } from "@/components/ui/fold";
+import { Fold, openFold } from "@/components/ui/fold";
 import { Badge } from "@/components/ui/badge";
 import { button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -27,6 +27,8 @@ export function SharedProofs({ me }: { me: Address }) {
   const now = useNow();
   const { run, busy } = usePayroll();
   const [again, setAgain] = useState(0);
+  // A link from "access ends soon" lands here with the section open.
+  useEffect(() => { if (new URLSearchParams(window.location.search).get("open") === "shared-proofs") openFold("shared-proofs"); }, []);
   const [sure, setSure] = useState<string>();
   const [open, setOpen] = useState<string>();
   const [expiry, setExpiry] = useState<Record<string, Record<number, number>>>({});
