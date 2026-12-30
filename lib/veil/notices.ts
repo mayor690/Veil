@@ -15,6 +15,13 @@ import { timeLeft, useExpiringShares } from "./proofs";
 
 export type Notice = { id: string; kind: "approval" | "due" | "short" | "incoming" | "proof"; title: string; body: string; href: string; at?: number };
 
+/** "Today 4:36 PM" or "29 Dec 4:36 PM". */
+function sentAt(at: number): string {
+  const d = new Date(at);
+  const time = d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  return d.toDateString() === new Date().toDateString() ? `Today ${time}` : `${d.toLocaleDateString(undefined, { day: "numeric", month: "short" })} ${time}`;
+}
+
 const usd = (n: number) => formatDisplay(n, { digits: 0 });
 
 /** Calm things worth a look: payments waiting for your OK, and auto-pay that is due soon. */
@@ -54,8 +61,8 @@ export function useNotices(): Notice[] {
       out.push({
         id: `in:${i.key}`,
         kind: "incoming",
-        title: "New private payment",
-        body: `Sent by ${nameOf(i.from)}. Tap to see the amount.`,
+        title: `${nameOf(i.from).split(" · ")[0]} paid you`,
+        body: `${sentAt(i.at)}. The amount is private. Tap to see it.`,
         href: "/activity?view=received",
         at: i.at,
       });
