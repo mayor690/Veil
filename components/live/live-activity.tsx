@@ -13,6 +13,8 @@ import * as act from "@/lib/veil/actions";
 import { usePayees } from "@/lib/veil/book";
 import { PAYROLL_ADDRESS, TOKENS } from "@/lib/veil/config";
 import { usePayslips } from "@/lib/veil/payslips";
+import { FeeChoice } from "@/components/ui/fee-choice";
+import { useFeeChoice } from "@/lib/veil/relay-actions";
 import { expiryLabel, useShareExpiries, useSharedByMe } from "@/lib/veil/proofs";
 import { proofLink } from "@/lib/share";
 import { notify } from "@/lib/toast";
@@ -66,6 +68,8 @@ function ShareProof({ p, me, name, run, busy, slips }: { p: LivePayment; me: Add
   const shares = mine.filter((r) => r.id === p.id);
   const toPayee = p.recipient.toLowerCase() !== me.toLowerCase() && !slips.has(p.id);
   const v2 = usePayrollV2();
+  // Only the auto-pay wallet is needed to submit a signed share, so this works without the relay.
+  const feeChoice = useFeeChoice(me, { relay: false, operator: false });
   const expiries = useShareExpiries(p.id, [p.recipient, ...shares.map((r) => r.auditor)], !!v2 && open);
   // Two short lines that wrap on a phone: who, then how long is left.
   const sharedChip = (who: string, shown: string) => {
@@ -74,7 +78,7 @@ function ShareProof({ p, me, name, run, busy, slips }: { p: LivePayment; me: Add
   };
   const [expiry, setExpiry] = useState<ExpiryId>("never");
   // The v2 contract records an expiry that Veil enforces. The older contract has no way to carry one.
-  const share = (who: string) => (v2 ? act.grantPaymentAudits(me, [p.id], who, undefined, expiresAtFor(expiry)) : act.grantPaymentAudit(me, p.id, who));
+  const share = (who: string) => (v2 ? (feeChoice.auto ? act.shareViaAgent(me, [p.id], who, expiresAtFor(expiry)) : act.grantPaymentAudits(me, [p.id], who, undefined, expiresAtFor(expiry))) : act.grantPaymentAudit(me, p.id, who));
   if (!open) {
     return <button className={button("ghost", "px-3 py-2")} onClick={() => setOpen(true)}><ShieldQuestion className="size-3.5" />{COPY.shareProof}</button>;
   }
@@ -98,6 +102,7 @@ function ShareProof({ p, me, name, run, busy, slips }: { p: LivePayment; me: Add
           </div>
         </div>
       )}
+      {v2 && <FeeChoice fee={feeChoice} address={me} detail="You sign once. The auto-pay wallet submits the share and pays the network fee." />}
       {toPayee && (
         <button className={button("secondary", "w-full justify-start px-3")} disabled={!!busy}
           onClick={async () => { if (await run(`slip-${p.id}`, () => share(p.recipient), `Proof shared with ${name}`)) { slips.mark(p.id); setOpen(false); } }}>

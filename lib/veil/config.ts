@@ -5,6 +5,14 @@ const raw = process.env.NEXT_PUBLIC_VEIL_PAYROLL_ADDRESS ?? "";
 /** The deployed VeilPayroll contract. Unset means the app runs in demo mode with sample data. */
 export const PAYROLL_ADDRESS = (/^0x[0-9a-fA-F]{40}$/.test(raw) ? raw : undefined) as `0x${string}` | undefined;
 
+const relayRaw = process.env.NEXT_PUBLIC_VEIL_RELAY_ADDRESS ?? "";
+
+/**
+ * The deployed VeilRelay: the small contract that lets the optional auto-pay wallet submit actions you signed
+ * (quick sends, shielding, unshielding) and pay the network fee. Unset means those paths stay off and you pay your own fees.
+ */
+export const RELAY_ADDRESS = (/^0x[0-9a-fA-F]{40}$/.test(relayRaw) ? relayRaw : undefined) as `0x${string}` | undefined;
+
 const V1_PAYROLL = "0xfF2AF9cece22cb658d1B626c9024588DF2E301C8";
 const V2_PAYROLL = "0x94B9548861De13e4781101Eb89Ec08015478b0b4";
 const prevRaw = process.env.NEXT_PUBLIC_VEIL_PREVIOUS_PAYROLL_ADDRESS ?? "";

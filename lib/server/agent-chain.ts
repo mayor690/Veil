@@ -12,6 +12,12 @@ export function payrollAddress(): Address | undefined {
   return a && isAddress(a) ? (a as Address) : undefined;
 }
 
+/** The VeilRelay contract, when it has been deployed. */
+export function relayAddress(): Address | undefined {
+  const a = env("VEIL_RELAY_ADDRESS") || env("NEXT_PUBLIC_VEIL_RELAY_ADDRESS");
+  return a && isAddress(a) ? (a as Address) : undefined;
+}
+
 export function agentChain() {
   const pk = env("AGENT_PRIVATE_KEY");
   const payroll = payrollAddress();
@@ -21,5 +27,5 @@ export function agentChain() {
   const account = privateKeyToAccount(pk as Hex);
   const publicClient = createPublicClient({ chain: bscTestnet, transport: http(rpc) });
   const walletClient = createWalletClient({ account, chain: bscTestnet, transport: http(rpc) });
-  return { account, agent: account.address, payroll, publicClient, walletClient };
+  return { account, agent: account.address, payroll, relay: relayAddress(), publicClient, walletClient };
 }

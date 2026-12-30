@@ -2,7 +2,8 @@
 import { BuyPanel, useTransak } from "@/components/payouts/buy-panel";
 import { NairaPanel } from "@/components/payouts/naira-panel";
 import { useDaya } from "@/lib/veil/daya";
-import { FeeNote } from "@/components/ui/fee-note";
+import { FeeChoice } from "@/components/ui/fee-choice";
+import { addMoneyViaRelay, relayUnshield, useFeeChoice } from "@/lib/veil/relay-actions";
 import { ACTIVE_NETWORK, isTestnet } from "@/lib/chains";
 import { notify } from "@/lib/toast";
 import { useEffect, useState } from "react";
@@ -171,11 +172,13 @@ export function AddMoneySheet({ address, run, busy, onClose }: { address: Addres
     return { label: s.label, state: (step === "done" || at > me ? "done" : at === me ? "active" : "todo") as "todo" | "active" | "done" };
   });
 
+  const feeChoice = useFeeChoice(address, { operator: false });
   const submit = async () => {
     if (!units || !valid) return;
     setStep(null);
     let hash: string | undefined;
-    const ok = await run("add", async () => { const tx = await act.addMoney(address, units, (s) => setStep(s), token); hash = tx.hash; return tx; }, "Money added to your private balance");
+    const viaAgent = feeChoice.auto && token.id === DEFAULT_TOKEN.id;
+    const ok = await run("add", async () => { const tx = viaAgent ? await addMoneyViaRelay(address, units, (s) => setStep(s)) : await act.addMoney(address, units, (s) => setStep(s), token); hash = tx.hash; return tx; }, "Money added to your private balance");
     if (ok) setAdded({ units, hash, at: new Date() });
     else setStep(null);
   };
@@ -245,7 +248,7 @@ export function AddMoneySheet({ address, run, busy, onClose }: { address: Addres
             autoFocus
           />
           <Progress items={items} />
-          <FeeNote address={address} className="mt-4" />
+          <FeeChoice fee={feeChoice} address={address} kind="rare" className="mt-4" detail={units ? `You sign once to move ${money(units)} to your private balance. The auto-pay wallet pays the network fee.` : undefined} />
         </>
           )}
         </>
@@ -272,10 +275,12 @@ export function WithdrawSheet({ address, run, busy, onClose, onSendOut, onCashOu
   const over = balance !== undefined && !!units && units > balance;
   const working = busy === "withdraw";
 
+  const feeChoice = useFeeChoice(address);
   const submit = async () => {
     if (!units) return;
     let hash: string | undefined;
-    const ok = await run("withdraw", async () => { const tx = await act.unshield(address, units, token); hash = tx.hash.length > 2 ? tx.hash : undefined; return tx; }, "Money moved to your public balance");
+    const viaAgent = feeChoice.auto && token.id === DEFAULT_TOKEN.id;
+    const ok = await run("withdraw", async () => { const tx = viaAgent ? await relayUnshield(address, units) : await act.unshield(address, units, token); hash = tx.hash.length > 2 ? tx.hash : undefined; return tx; }, "Money moved to your public balance");
     if (ok) setDone({ units, hash, at: new Date() });
   };
 
@@ -339,7 +344,7 @@ export function WithdrawSheet({ address, run, busy, onClose, onSendOut, onCashOu
               autoFocus
             />
           </div>
-          <FeeNote address={address} className="mt-4" />
+          <FeeChoice fee={feeChoice} address={address} className="mt-4" detail={units ? `You sign once to move ${money(units)} to your public balance, to you only. The auto-pay wallet pays the network fee.` : undefined} />
         </>
       )}
     </Sheet>

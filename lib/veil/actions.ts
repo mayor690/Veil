@@ -54,8 +54,8 @@ async function encryptUint64(values: bigint[], contract: Address, user: Address)
 }
 
 /** Long enough for a person to read and approve a wallet prompt, short enough that a stuck wallet is noticed. */
-const WALLET_MS = 120_000;
-const WALLET_MSG = "Your wallet didn’t respond. If a confirmation window is open, approve it, or close it and try again.";
+export const WALLET_MS = 120_000;
+export const WALLET_MSG = "Your wallet didn’t respond. If a confirmation window is open, approve it, or close it and try again.";
 
 /** Wait for a transaction to be mined, polling quickly. A slow network ends with a clear message instead of an endless spinner. */
 async function waitReceipt(hash: `0x${string}`) {
@@ -66,7 +66,7 @@ async function waitReceipt(hash: `0x${string}`) {
   );
 }
 
-async function send(account: Address, request: { address: Address; abi: Abi; functionName: string; args?: readonly unknown[] }): Promise<Tx> {
+export async function send(account: Address, request: { address: Address; abi: Abi; functionName: string; args?: readonly unknown[] }): Promise<Tx> {
   // Best effort: if Veil is covering network fees on testnet, top the wallet up first. Never blocks the payment.
   await sponsorFor(account, [{ to: request.address, abi: request.abi, fn: request.functionName }]);
   const wallet = getWalletClient(account);

@@ -34,3 +34,18 @@ export function runMessage(r: AgentRunRequest): string {
     "Signing costs no gas and moves no funds by itself.",
   ].join("\n");
 }
+
+/** The free message that lets the auto-pay wallet mint test USDC for you (test networks only). Moves nothing of yours. */
+export type MintRequest = { owner: Address; amount: string; nonce: string; expiresAt: number };
+export const MAX_MINT_USDC = 10_000;
+
+export function mintMessage(r: MintRequest): string {
+  return [
+    "Veil: let my auto-pay wallet get me test USDC",
+    `Owner: ${r.owner.toLowerCase()}`,
+    `Amount: ${r.amount} test USDC`,
+    `Nonce: ${r.nonce}`,
+    `Expires: ${new Date(r.expiresAt).toISOString()}`,
+    "Test money only. Signing costs no gas and moves none of your funds.",
+  ].join("\n");
+}

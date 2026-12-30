@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { CalendarClock, ChevronDown, Download, Pencil, Play, Plus, Repeat, Trash2, Zap } from "lucide-react";
 import type { Address } from "viem";
 import { AgentCard } from "@/components/payouts/agent-card";
+import { AutopaySetup } from "@/components/payouts/autopay-setup";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { button } from "@/components/ui/button";
@@ -214,6 +215,7 @@ export function RunsPanel({ embedded = false }: { embedded?: boolean }) {
         </summary>
         <div className="border-t border-border">
           <AgentCard address={address} paused={snap?.paused ?? false} run={run} busy={busy} bare />
+          <div className="px-5 pb-5"><AutopaySetup address={address} run={run} busy={busy} /></div>
         </div>
       </details>}
 

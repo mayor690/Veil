@@ -15,7 +15,7 @@ export async function GET() {
     const rpc = process.env.RPC_URL?.trim() || process.env.BNB_TESTNET_RPC?.trim() || "https://bsc-testnet.bnbchain.org";
     const client = createPublicClient({ chain: bscTestnet, transport: http(rpc) });
     const wei = await client.getBalance({ address: agent });
-    return NextResponse.json({ configured: true, agent, balance: Number(formatEther(wei)).toFixed(4), lowGas: wei < parseEther("0.002") }, { headers });
+    return NextResponse.json({ configured: true, relay: process.env.VEIL_RELAY_ADDRESS?.trim() || process.env.NEXT_PUBLIC_VEIL_RELAY_ADDRESS?.trim() || undefined, agent, balance: Number(formatEther(wei)).toFixed(4), lowGas: wei < parseEther("0.002") }, { headers });
   } catch {
     return NextResponse.json({ configured: false, error: "The agent key on this server is not valid." }, { headers });
   }

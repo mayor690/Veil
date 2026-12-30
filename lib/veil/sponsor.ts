@@ -15,7 +15,7 @@ export const intentOf = (c: Call): WireIntent => {
   return { to: c.to, selector: toFunctionSelector(item) };
 };
 
-type Status = { enabled: boolean; remaining?: number; limit?: number; at: number };
+type Status = { enabled: boolean; remaining?: number; limit?: number; setupDone?: boolean; at: number };
 const statuses = new Map<string, Status>();
 const tokenKey = (a: string) => `veil:sponsor-token:${a.toLowerCase()}`;
 
@@ -26,7 +26,7 @@ export async function sponsorStatus(address: Address, fresh = false): Promise<St
   try {
     const res = await fetch(`/api/sponsor?address=${address}`, { cache: "no-store" });
     const data = res.ok ? await res.json() : { enabled: false };
-    const next = { enabled: !!data.enabled, remaining: data.remaining as number | undefined, limit: data.limit as number | undefined, at: Date.now() };
+    const next = { enabled: !!data.enabled, remaining: data.remaining as number | undefined, limit: data.limit as number | undefined, setupDone: data.setupDone as boolean | undefined, at: Date.now() };
     statuses.set(k, next);
     return next;
   } catch { return { enabled: false, at: Date.now() }; }
@@ -55,9 +55,13 @@ export const lastSponsorOutcome = () => last;
  * wallet is topped up and the user signs as usual. If anything goes wrong we carry on and the user pays the fee, so
  * this can never block a payment.
  */
+/** The only actions Veil may cover fees for. Anything else is paid by the auto-pay wallet or by you, so we don't even ask. */
+const COVERED = ["mint", "approve", "wrap", "setOperator", "setAgent"];
+
 export async function sponsorFor(account: Address, calls: Call[]): Promise<SponsorOutcome> {
   try {
     if (!ACTIVE_NETWORK.testnet) return (last = "off");
+    if (!calls.every((c) => COVERED.includes(c.fn))) return (last = "off");
     const status = await sponsorStatus(account);
     if (!status.enabled) return (last = "off");
     const balance = Number((await publicClient.getBalance({ address: account })) / 10n ** 12n) / 1e6;
@@ -75,17 +79,22 @@ export async function sponsorFor(account: Address, calls: Call[]): Promise<Spons
   finally { setStage(null); }
 }
 
-/** For the small "Network fee: covered by Veil" note on confirm screens. */
-export function useSponsorNote(address?: string): { text: string; tone: "ok" | "warn" } | undefined {
+/**
+ * For the small "Network fee: covered by Veil" note. Only shown on screens where Veil really covers fees: first-time
+ * setup (`setup`) and getting money in or renewing permission (`rare`). Elsewhere it shows nothing, because the
+ * auto-pay wallet or you pay.
+ */
+export function useSponsorNote(address?: string, kind?: "setup" | "rare"): { text: string; tone: "ok" | "warn" } | undefined {
   const w = useWallet();
   const [s, setS] = useState<Status>();
   useEffect(() => {
-    if (!address || !ACTIVE_NETWORK.testnet) return;
+    if (!address || !kind || !ACTIVE_NETWORK.testnet) return;
     let live = true;
     void sponsorStatus(address as Address).then((r) => { if (live) setS(r); });
     return () => { live = false; };
-  }, [address, w.balance]);
-  if (!s?.enabled || w.balance === null || Number(w.balance) >= SPONSOR_COMFORT) return undefined;
+  }, [address, w.balance, kind]);
+  if (!kind || !s?.enabled || w.balance === null || Number(w.balance) >= SPONSOR_COMFORT) return undefined;
   if (s.remaining !== undefined && s.remaining <= 0) return { text: "You’ve used today’s free network fees. You pay the fee for this one.", tone: "warn" };
-  return { text: "Network fee: covered by Veil on testnet", tone: "ok" };
+  if (kind === "setup" && s.setupDone) return { text: "The first-time setup top-up was already used. You pay the fee for this one.", tone: "warn" };
+  return { text: kind === "setup" ? "First-time setup: network fees covered by Veil on testnet" : "Network fee: covered by Veil on testnet", tone: "ok" };
 }

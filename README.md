@@ -219,6 +219,18 @@ Each card in Activity, Received and Quick sends has a small eye. It shows that o
 - **Share proof** on one payment offers **No expiry, 7 days or 30 days** on the v2 contract, the same choices as sharing a whole spending rule. The older contract cannot carry an expiry, so the choice is hidden there.
 - **Activity → Previous contract** lists payments you made on the earlier contract, read-only, below the current ones. You can decrypt each amount with your wallet. Nothing there can send, approve or share. See `NEXT_PUBLIC_VEIL_PREVIOUS_PAYROLL_ADDRESS`.
 
+### Sign once, auto-pay pays the fee (optional)
+
+An optional second way to pay network fees. Everything is still your decision and your signature: the auto-pay wallet only carries what you signed to the chain and pays the fee.
+
+- **What it covers.** Quick send, sending to several people, **Share proof** (one payment or many, and extending or ending a share), **Add money** (shielding, and getting test money on the test network), and **Withdraw** (including finishing the withdrawal).
+- **How it works.** For sends, Shield and Withdraw you sign one typed request that fixes every detail: who, which encrypted amounts, the exact USDC amount for Shield, a one-time number and a deadline of 10 minutes. A small contract, `VeilRelay` (`contracts/src/VeilRelay.sol`), checks the signature and does exactly that, once. It has no owner, no pause and no upgrade, and it holds no funds. Amounts are encrypted on your device for the relay, so the auto-pay wallet and the server never see them. Withdraw can only pay yourself. A free message signature covers getting test USDC.
+- **Setup (once).** **Auto-pay, then Auto-pay wallet, then "Sign once, auto-pay pays the fee"** has one button that allows the auto-pay wallet, lets the relay send for 30 days at a time, and lets it pull up to 10,000 USDC for Shield (only the exact amount you sign each time). Each item can be turned off.
+- **Choosing per action.** Every screen that supports it shows **Auto-pay · sign once** or **I pay the fee**. Your choice is remembered on this device.
+- **Not covered, by design.** Spending rules and schedules, approving or declining payments waiting for your OK, changing the auto-pay wallet, bank cash outs, naira top-ups, and Transak. Renewing sending permission also stays with your own wallet, because the token only accepts it from you.
+- **Network fees.** Veil's relayer now gives one first-time setup top-up per wallet (sized for the whole setup), then covers only getting money in (test money, allowance, Shield) and renewing sending permission. All other ongoing fees are paid by the auto-pay wallet or by you.
+- **Safety checks on the server.** It only relays for wallets that allowed the auto-pay wallet onchain and have not paused it. It simulates each call first, so a wrong signature or a missing permission costs nothing, and rate limits apply.
+
 ### Collapsible Activity sections
 
 Every block on **Activity** has a tappable heading with a count: Cash outs, Proofs you shared, Quick sends, Needs your OK and each day. **Collapse all** and **Expand all** sit above the sections. Quick sends and Proofs you shared start closed so the page opens on your payments, and your choice is remembered on this device. Today and yesterday start open, older days start closed, and a search or filter opens whatever it finds.
@@ -420,6 +432,7 @@ The runner encrypts each amount with the Zama SDK, calls `pay` as the agent, and
 | Variable | Scope | Purpose |
 | --- | --- | --- |
 | `NEXT_PUBLIC_VEIL_PAYROLL_ADDRESS` | Public | Deployed `VeilPayroll`. Empty means demo mode |
+| `NEXT_PUBLIC_VEIL_RELAY_ADDRESS` | Public | Optional. The deployed `VeilRelay` contract. Turns on the optional "sign once, auto-pay wallet pays the fee" paths for sends, Shield, Withdraw and proof sharing. Empty keeps everything as "I pay the fee". The server reads the same value (or `VEIL_RELAY_ADDRESS`) |
 | `NEXT_PUBLIC_VEIL_PREVIOUS_PAYROLL_ADDRESS` | Public | Optional. An earlier `VeilPayroll` contract whose payments show read-only under **Activity → Previous contract**. Empty uses v1 when the address above is the published v2 contract. `none` hides it |
 | `NEXT_PUBLIC_SITE_URL` | Public | Canonical origin for absolute social-card URLs |
 | `NEXT_PUBLIC_PRIVY_APP_ID` | Public | [Privy](https://dashboard.privy.io) app ID that turns on "Continue with Google or email" (an embedded wallet). Empty hides the option |

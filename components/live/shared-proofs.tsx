@@ -8,6 +8,8 @@ import { Badge } from "@/components/ui/badge";
 import { button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import * as act from "@/lib/veil/actions";
+import { FeeChoice } from "@/components/ui/fee-choice";
+import { useFeeChoice } from "@/lib/veil/relay-actions";
 import { usePayees } from "@/lib/veil/book";
 import { isExpired, readProofExpiries, timeLeft, useNow, useSharedByMe } from "@/lib/veil/proofs";
 import { usePayroll } from "@/lib/veil/use-live";
@@ -30,6 +32,7 @@ export function SharedProofs({ me }: { me: Address }) {
   // A link from "access ends soon" lands here with the section open.
   useEffect(() => { if (new URLSearchParams(window.location.search).get("open") === "shared-proofs") openFold("shared-proofs"); }, []);
   const [sure, setSure] = useState<string>();
+  const feeChoice = useFeeChoice(me, { relay: false, operator: false });
   const [open, setOpen] = useState<string>();
   const [expiry, setExpiry] = useState<Record<string, Record<number, number>>>({});
 
@@ -59,7 +62,13 @@ export function SharedProofs({ me }: { me: Address }) {
   /** Change when this person's shares end. The contract keeps the latest time, and Veil stops showing amounts after it. */
   async function change(g: Group, ids: number[], expiresAt: number, label: string, success: string) {
     setSure(undefined);
-    const ok = await run(`share-${g.auditor}`, () => act.grantPaymentAudits(me, ids, g.auditor, undefined, expiresAt), success);
+    const ok = await run(`share-${g.auditor}`, async () => {
+      if (!feeChoice.auto) return act.grantPaymentAudits(me, ids, g.auditor, undefined, expiresAt);
+      // Auto-pay: one signature per group of up to 50 payments, and the auto-pay wallet pays the network fee.
+      let last: act.Tx | undefined;
+      for (let i = 0; i < ids.length; i += act.SHARE_CHUNK) last = await act.shareViaAgent(me, ids.slice(i, i + act.SHARE_CHUNK), g.auditor, expiresAt);
+      return last;
+    }, success);
     if (ok) setAgain((n) => n + 1);
     void label;
   }
@@ -113,7 +122,9 @@ export function SharedProofs({ me }: { me: Address }) {
                 const working = busy === `share-${g.auditor}`;
                 const at = (days: number) => Math.floor(Date.now() / 1000) + days * 86_400;
                 return (
-                  <div className="flex flex-wrap gap-2 px-4 pb-4 pl-[3.75rem]">
+                  <div className="space-y-3 px-4 pb-4 pl-[3.75rem]">
+                  <FeeChoice fee={feeChoice} address={me} detail="You sign once per group of 50 payments. The auto-pay wallet pays the network fee." />
+                  <div className="flex flex-wrap gap-2">
                     <button type="button" className={button("secondary", "min-h-9 px-3 text-xs")} disabled={!!busy || finiteIds.length === 0} onClick={() => void change(g, finiteIds, at(7), "extend", "Extended by 7 days")}>
                       {working && <Loader2 className="size-3.5 animate-spin" />}+7 days
                     </button>
@@ -122,6 +133,7 @@ export function SharedProofs({ me }: { me: Address }) {
                       onClick={() => (sure === k ? void change(g, liveIds, Math.floor(Date.now() / 1000) - 1, "end", "Access ended") : setSure(k))}>
                       {sure === k ? "Tap again to end access" : "End access now"}
                     </button>
+                  </div>
                   </div>
                 );
               })()}

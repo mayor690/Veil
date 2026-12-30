@@ -4,6 +4,7 @@ import { Loader2, LogOut, RefreshCw, ShieldCheck } from "lucide-react";
 import { getAddress, type Address } from "viem";
 import { Line, Section, Switch } from "@/components/settings/parts";
 import { ContractAdmin } from "./contract-admin";
+import { RelayAdmin } from "./relay-admin";
 import { button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { adminMessage, FLAGS, type FlagId } from "@/lib/admin-shared";
@@ -123,6 +124,7 @@ export function AdminView() {
           </Section>
 
           <ContractAdmin wallet={w.address} />
+          <RelayAdmin wallet={w.address} />
 
           <Section title="Network fee sponsorship">
             <Line title="Configured" note="Needs a relayer key and storage">{yes(s.sponsorship.configuredByEnv)}</Line>

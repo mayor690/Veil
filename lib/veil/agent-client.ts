@@ -9,7 +9,7 @@ import { readIsAgent } from "./reads";
 import { setStage } from "./stage";
 import { friendlyError } from "./actions";
 
-export type AgentStatus = { configured: boolean; agent?: Address; balance?: string; lowGas?: boolean };
+export type AgentStatus = { configured: boolean; agent?: Address; relay?: Address; balance?: string; lowGas?: boolean };
 export type AgentLineResult = { recipient: string; amount: string; status: "paid" | "skipped" | "failed" | "dry-run"; hash?: Hex; error?: string };
 export type AgentRunResponse = { ok: boolean; skipped: boolean; reason?: string; lines: AgentLineResult[] };
 

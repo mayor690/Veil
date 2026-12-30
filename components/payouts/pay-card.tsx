@@ -1,5 +1,7 @@
 "use client";
 import { FeeNote } from "@/components/ui/fee-note";
+import { FeeChoice } from "@/components/ui/fee-choice";
+import { relaySend, useFeeChoice } from "@/lib/veil/relay-actions";
 import { ContractFeeNote, useContractFee } from "@/components/ui/contract-fee";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Loader2, Lock, X } from "lucide-react";
@@ -246,6 +248,7 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
   const tooMuch = !!units && balance !== undefined && units + ruleFee > balance;
   // A quick send builds on your newest balance, so wait until that balance can be read. This also stops a payment
   // that is bigger than your balance, which would silently move nothing.
+  const feeChoice = useFeeChoice(address);
   const waitingBalance = !useRule && shielded && balance === undefined;
   const canSend = shielded && !waitingBalance;
 
@@ -256,7 +259,15 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
       let result: act.DirectResult | undefined;
       setPhase("Sending");
       const ok = await run("pay", async () => {
-        result = await act.sendDirect(address, to, units!, token);
+        if (feeChoice.auto && token.id === DEFAULT_TOKEN.id) {
+          // You sign once. The auto-pay wallet sends it and pays the network fee.
+          const out = await relaySend(address, [{ to, amount: units! }]);
+          const line = out.results[0];
+          if (line?.state !== "sent" || !line.hash) throw new Error(line?.error ?? "The auto-pay wallet couldn’t send this right now.");
+          result = { hash: line.hash, handle: line.handle };
+        } else {
+          result = await act.sendDirect(address, to, units!, token);
+        }
         addDirect({ hash: result.hash, to, units: units!.toString(), at: Date.now(), handle: result.handle, token: token.id });
         return result;
       }, "Payment sent");
@@ -399,7 +410,7 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
           {busy === "pay" ? <Loader2 className="size-4 animate-spin" /> : <Lock className="size-4" />}
           {busy === "pay" ? phase || "Sending" : valid ? `Send $${Number(amount).toLocaleString()} to ${nameOf(to)}` : "Choose who and how much"}
         </button>
-        <FeeNote address={address} className="mt-3 justify-center" />
+        {useRule ? <FeeNote address={address} className="mt-3 justify-center" /> : <FeeChoice fee={feeChoice} address={address} className="mt-3" detail={valid ? `You sign once to send $${Number(amount).toLocaleString()} to ${nameOf(to)}. The auto-pay wallet pays the network fee.` : undefined} />}
       </form>
       )}
     </Card>

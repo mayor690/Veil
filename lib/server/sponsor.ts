@@ -106,11 +106,34 @@ export type FundResult =
   | { ok: true; covered: boolean; funded: boolean; hash?: Hex; amount?: string }
   | { ok: false; status: number; error: string; reason: "limit" | "budget" | "funds" | "error" };
 
+/**
+ * Veil covers network fees in two narrow cases, and nothing else. Everything else is paid by the optional auto-pay
+ * wallet or by you.
+ *  1. One first-time setup top-up per wallet, sized for the whole setup (allow the auto-pay wallet, allow sends, allow
+ *     shielding, get test money and shield it). It happens once.
+ *  2. After that, a small top-up only for getting money into the private balance (get test money, allow, shield) and for
+ *     renewing sending permission, because only your own wallet can do those when auto-pay isn't paying.
+ */
+export const RARE_FUNCTIONS = ["mint", "approve", "wrap", "setOperator"];
+export const SETUP_FUNCTIONS = [...RARE_FUNCTIONS, "setAgent"];
+const SETUP_BUNDLE_CAP = 6n * LIGHT + HEAVY;
+const setupKey = (a: string) => `veil:sp:setup:${a.toLowerCase()}`;
+export async function setupDone(address: string): Promise<boolean> {
+  try { return (await cmd<string | null>(["GET", setupKey(address)])) !== null; } catch { return false; }
+}
+
 export async function fund(addressRaw: string, intents: Checked & { ok: true }): Promise<FundResult> {
   const address = getAddress(addressRaw) as Address;
   const client = pc();
   const gasPrice = await client.getGasPrice();
-  const need = (intents.cap * gasPrice * MARGIN_NUM) / MARGIN_DEN + appFee([]);
+  const first = !(await setupDone(address));
+  const allowed = first ? SETUP_FUNCTIONS : RARE_FUNCTIONS;
+  if (!intents.names.every((n) => allowed.includes(n))) {
+    return { ok: false, status: 403, reason: "limit", error: "Veil covers network fees for first-time setup, and for getting money into your private balance and renewing sending permission. You’ll pay the fee for this one." };
+  }
+  // The first time, size the top-up for the whole setup so one drip is enough. Later, just for what is being signed.
+  const cap = first ? (SETUP_BUNDLE_CAP > intents.cap ? SETUP_BUNDLE_CAP : intents.cap) : intents.cap;
+  const need = (cap * gasPrice * MARGIN_NUM) / MARGIN_DEN + appFee([]);
   const balance = await client.getBalance({ address });
   if (balance >= need) return { ok: true, covered: true, funded: false };
 
@@ -135,6 +158,7 @@ export async function fund(addressRaw: string, intents: Checked & { ok: true }):
     const wallet = createWalletClient({ account, transport: http(rpc()) });
     const hash = await wallet.sendTransaction({ to: address, value: amount, chain: null });
     await client.waitForTransactionReceipt({ hash, timeout: 30_000 });
+    if (first) await cmd(["SET", setupKey(address), String(Date.now())]).catch(() => undefined);
     console.info(JSON.stringify({ sponsor: "fund", addr: `${address.slice(0, 6)}…${address.slice(-4)}`, calls: intents.names, ok: true }));
     return { ok: true, covered: false, funded: true, hash, amount: formatEther(amount) };
   } catch {
