@@ -23,6 +23,7 @@ import { payrollAbi } from "@/lib/veil/abi";
 import { publicClient } from "@/lib/veil/clients";
 import { loadSnapshotCached } from "@/lib/veil/reads";
 import { isPayrollV2, usePayrollV2 } from "@/lib/veil/version";
+import { FeeNote } from "@/components/ui/fee-note";
 import { ContractFeeNote } from "@/components/ui/contract-fee";
 import { feeFor, useContractSettings } from "@/lib/veil/contract-state";
 
@@ -191,6 +192,7 @@ export function RunExecutor({ owner, run, policies, refresh, onClose, onComplete
               {running ? <><Loader2 className="size-4 animate-spin" />{via === "agent" ? "Auto-pay is sending" : `Sending ${doneCount + 1} of ${run.lines.length}`}</> : failedAt >= 0 || status.some((x) => x.state === "failed") ? "Retry the rest" : via === "agent" ? `Sign once and send · ${usd(total)}` : `Send · ${usd(total)}`}
             </button>
           )}
+          {!finished && via !== "agent" && <FeeNote address={owner} className="mt-2 justify-center" />}
           {!finished && <p className="mt-2 text-center text-xs text-muted-foreground">{via === "agent" ? "One free signature. Your auto-pay wallet sends the payments and pays the gas." : `You’ll confirm in your wallet (${confirmNote}).`}</p>}
         </div>
       }>

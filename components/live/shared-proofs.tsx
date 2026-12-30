@@ -1,13 +1,16 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Loader2 } from "lucide-react";
 import { getAddress, type Address } from "viem";
 import { Avatar } from "@/components/ui/avatar";
 import { Fold } from "@/components/ui/fold";
 import { Badge } from "@/components/ui/badge";
+import { button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import * as act from "@/lib/veil/actions";
 import { usePayees } from "@/lib/veil/book";
 import { isExpired, readProofExpiries, timeLeft, useNow, useSharedByMe } from "@/lib/veil/proofs";
+import { usePayroll } from "@/lib/veil/use-live";
 import { usePayrollV2 } from "@/lib/veil/version";
 
 type Group = { auditor: Address; ids: number[] };
@@ -22,6 +25,9 @@ export function SharedProofs({ me }: { me: Address }) {
   const v2 = usePayrollV2();
   const { nameOf } = usePayees(me);
   const now = useNow();
+  const { run, busy } = usePayroll();
+  const [again, setAgain] = useState(0);
+  const [sure, setSure] = useState<string>();
   const [open, setOpen] = useState<string>();
   const [expiry, setExpiry] = useState<Record<string, Record<number, number>>>({});
 
@@ -44,9 +50,17 @@ export function SharedProofs({ me }: { me: Address }) {
       .then((rows) => { if (alive) setExpiry(Object.fromEntries(rows)); });
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [v2, key]);
+  }, [v2, key, again]);
 
   if (groups.length === 0) return null;
+
+  /** Change when this person's shares end. The contract keeps the latest time, and Veil stops showing amounts after it. */
+  async function change(g: Group, ids: number[], expiresAt: number, label: string, success: string) {
+    setSure(undefined);
+    const ok = await run(`share-${g.auditor}`, () => act.grantPaymentAudits(me, ids, g.auditor, undefined, expiresAt), success);
+    if (ok) setAgain((n) => n + 1);
+    void label;
+  }
 
   /** The state of one auditor's shares: nothing read yet, all ended, open with no end, or open until the soonest end. */
   const summary = (g: Group) => {
@@ -91,6 +105,24 @@ export function SharedProofs({ me }: { me: Address }) {
                   {!v2 && <li>This contract can't set an expiry.</li>}
                 </ul>
               )}
+              {isOpen && v2 && map && (() => {
+                const liveIds = g.ids.filter((id) => (map[id] ?? 0) === 0 || !isExpired(map[id]));
+                const finiteIds = liveIds.filter((id) => (map[id] ?? 0) > 0);
+                const working = busy === `share-${g.auditor}`;
+                const at = (days: number) => Math.floor(Date.now() / 1000) + days * 86_400;
+                return (
+                  <div className="flex flex-wrap gap-2 px-4 pb-4 pl-[3.75rem]">
+                    <button type="button" className={button("secondary", "min-h-9 px-3 text-xs")} disabled={!!busy || finiteIds.length === 0} onClick={() => void change(g, finiteIds, at(7), "extend", "Extended by 7 days")}>
+                      {working && <Loader2 className="size-3.5 animate-spin" />}+7 days
+                    </button>
+                    <button type="button" className={button("secondary", "min-h-9 px-3 text-xs")} disabled={!!busy || finiteIds.length === 0} onClick={() => void change(g, finiteIds, at(30), "extend", "Extended by 30 days")}>+30 days</button>
+                    <button type="button" className={button("secondary", "min-h-9 px-3 text-xs text-warning")} disabled={!!busy || liveIds.length === 0}
+                      onClick={() => (sure === k ? void change(g, liveIds, Math.floor(Date.now() / 1000) - 1, "end", "Access ended") : setSure(k))}>
+                      {sure === k ? "Tap again to end access" : "End access now"}
+                    </button>
+                  </div>
+                );
+              })()}
             </li>
           );
         })}

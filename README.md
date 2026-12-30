@@ -215,7 +215,7 @@ Every block on **Activity** has a tappable heading with a count: Cash outs, Proo
 
 ### Proofs you shared
 
-**Activity → Proofs you shared** lists who you have shared payment proofs with, how many payments, and a live countdown to the soonest expiry ("6 days left"). It turns amber under two days, and tapping a row shows each payment's own countdown. A share can't be taken back onchain, so the expiry is what ends it: Veil stops showing the amount after that time. The list is built from shares made on this device, and the older contract can't carry an expiry, so there it just says "Shared".
+**Activity → Proofs you shared** lists who you have shared payment proofs with, how many payments, and a live countdown to the soonest expiry ("6 days left"). It turns amber under two days, and tapping a row shows each payment's own countdown. A share can't be taken back onchain, so the expiry is what ends it: Veil stops showing the amount after that time. Open a row to **+7 days**, **+30 days** or **End access now** for everything shared with that person. These work by sharing again with a new end time (one confirmation per 25 payments), and Veil honors the latest time. The list is built from shares made on this device, and the older contract can't carry an expiry, so there it just says "Shared".
 
 ### Contract fee, skipped lines and the admin wallet
 

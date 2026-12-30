@@ -15,6 +15,7 @@ import { MAX_AMOUNT, TOKENS } from "@/lib/veil/config";
 import type { LivePolicy } from "@/lib/veil/reads";
 import { toISODate, useRuns, type PayRun } from "@/lib/veil/runs";
 import { cn } from "@/lib/utils";
+import { FeeNote } from "@/components/ui/fee-note";
 import { ContractFeeNote } from "@/components/ui/contract-fee";
 import { feeFor, useContractSettings } from "@/lib/veil/contract-state";
 import { DirectBatchSheet } from "./direct-batch-sheet";
@@ -162,6 +163,7 @@ export function MultiPayout({ owner, policy, ready, onAddFunds, refresh }: {
           {valid ? `Review and send to ${lines.length} ${lines.length === 1 ? "person" : "people"} · ${usd(total)}` : sel.length ? "Enter an amount for everyone" : "Choose who to pay"}
         </button>
         {valid && policy && <button type="button" className={button("ghost", "mt-2 w-full")} onClick={() => setSaving(true)}><Save className="size-4" />Save as a schedule to repeat it</button>}
+        <FeeNote address={owner} className="mt-3 justify-center" />
         <p className="mt-3 text-center text-xs text-muted-foreground">Each payment is private. Others can see who was paid and when, never the amounts.{!policy && " No spending rule is needed."}</p>
       </div>
 

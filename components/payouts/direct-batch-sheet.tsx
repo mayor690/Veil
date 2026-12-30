@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { Check, CircleDashed, ExternalLink, Loader2, X } from "lucide-react";
 import { parseUnits, type Address } from "viem";
 import { Avatar } from "@/components/ui/avatar";
+import { FeeNote } from "@/components/ui/fee-note";
 import { button } from "@/components/ui/button";
 import { Receipt } from "@/components/ui/receipt";
 import { Sheet } from "@/components/ui/sheet";
@@ -70,6 +71,7 @@ export function DirectBatchSheet({ owner, lines, refresh, onClose }: { owner: Ad
               {running ? <><Loader2 className="size-4 animate-spin" />{stage?.label ?? "Sending"}</> : failed ? "Retry the rest" : `Send · ${usd(total)}`}
             </button>
           )}
+          {!finished && <FeeNote address={owner} className="mt-2 justify-center" />}
           {!finished && <p className="mt-2 text-center text-xs text-muted-foreground">Sent from your private balance. If your wallet can approve them together, you confirm once. Otherwise you confirm each payment.</p>}
         </div>
       }>

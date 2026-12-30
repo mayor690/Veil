@@ -25,7 +25,7 @@ export const DAILY_TX_LIMIT = Math.max(1, Number(process.env.SPONSORSHIP_DAILY_T
 const DAILY_BUDGET_WEI = parseEther(process.env.SPONSORSHIP_DAILY_GAS_BUDGET?.trim() || "0.5");
 const MARGIN_NUM = 3n, MARGIN_DEN = 2n; // 1.5x
 const MIN_TOPUP = parseEther("0.0005");
-const MAX_INTENTS = 6;
+const MAX_INTENTS = 25; // a full batch of direct sends (the app caps those at 25)
 const rpc = () => process.env.RPC_URL?.trim() || ACTIVE_NETWORK.rpc[0];
 const pc = () => createPublicClient({ transport: http(rpc()) });
 
