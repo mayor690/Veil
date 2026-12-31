@@ -15,12 +15,12 @@ export const maxDuration = 60;
 
 /**
  * POST /api/agent/mint
- * Test networks only. The owner signs a free message, then the auto-pay wallet mints that much test USDC to the owner's
+ * Test networks only. The owner signs a free message, then the Auto Pay Agent mints that much test USDC to the owner's
  * own address and pays the network fee. It can only mint to the signer, a capped amount, once per signed message.
  */
 export async function POST(req: Request) {
   if (!ACTIVE_NETWORK.testnet) return fail("Test USDC is only available on the test network.", 400);
-  if (await flagOff("sponsorship")) return fail("The auto-pay wallet is paused for now.", 503);
+  if (await flagOff("sponsorship")) return fail("The Auto Pay Agent is paused for now.", 503);
   if (handlesConfigured()) { const limited = await guard(req, "agent-mint", 10); if (limited) return limited; }
 
   let body: Partial<MintRequest> & { signature?: Hex };
@@ -46,7 +46,7 @@ export async function POST(req: Request) {
       publicClient.readContract({ address: payroll, abi: payrollAbi, functionName: "isAgent", args: [owner as Address, account.address] }),
       publicClient.readContract({ address: payroll, abi: payrollAbi, functionName: "paused", args: [owner as Address] }),
     ]);
-    if (!allowed || paused) return fail("Allow your auto-pay wallet first, in Auto-pay.", 403);
+    if (!allowed || paused) return fail("Allow your Auto Pay Agent first, in Auto-pay.", 403);
   } catch { return fail("Couldn’t reach the network. Try again.", 502); }
 
   if (handlesConfigured()) {
@@ -59,11 +59,11 @@ export async function POST(req: Request) {
 
   try {
     const balance = await publicClient.getBalance({ address: account.address });
-    if (balance < 2_000_000_000_000_000n) return fail("The auto-pay wallet needs test BNB for network fees.", 503);
+    if (balance < 2_000_000_000_000_000n) return fail("The Auto Pay Agent needs test BNB for network fees.", 503);
     const { request: tx } = await publicClient.simulateContract({ address: TOKENS.usdc, abi: usdcAbi, functionName: "mint", args: [owner as Address, units], account });
     const hash = await walletClient.writeContract(tx);
     const receipt = await publicClient.waitForTransactionReceipt({ hash, timeout: 55_000, pollingInterval: 1_000 });
     if (receipt.status !== "success") return fail("It didn’t go through onchain.", 502);
     return NextResponse.json({ hash }, { headers: noStore });
-  } catch { return fail("The auto-pay wallet couldn’t get test USDC right now.", 502); }
+  } catch { return fail("The Auto Pay Agent couldn’t get test USDC right now.", 502); }
 }

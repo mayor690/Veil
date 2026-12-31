@@ -44,8 +44,8 @@ export function useAgentStatus(owner?: Address) {
   const ready = !!status?.configured && registered === true && !status.lowGas;
   const reason = loading ? "Checking auto-pay…"
     : !status?.configured ? "Auto-pay isn’t set up on this server yet."
-      : registered === false ? "Allow your auto-pay wallet in Auto-pay, under Auto-pay wallet."
-        : status.lowGas ? "The auto-pay wallet needs test BNB for network fees." : "";
+      : registered === false ? "Allow your Auto Pay Agent in Auto-pay, under Auto Pay Agent."
+        : status.lowGas ? "The Auto Pay Agent needs test BNB for network fees." : "";
   return { loading, status, registered, ready, reason };
 }
 

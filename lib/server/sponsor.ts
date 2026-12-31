@@ -109,7 +109,7 @@ export type FundResult =
 /**
  * Veil covers network fees in two narrow cases, and nothing else. Everything else is paid by the optional auto-pay
  * wallet or by you.
- *  1. One first-time setup top-up per wallet, sized for the whole setup (allow the auto-pay wallet, allow sends, allow
+ *  1. One first-time setup top-up per wallet, sized for the whole setup (allow the Auto Pay Agent, allow sends, allow
  *     shielding, get test money and shield it). It happens once.
  *  2. After that, a small top-up only for getting money into the private balance (get test money, allow, shield) and for
  *     renewing sending permission, because only your own wallet can do those when auto-pay isn't paying.

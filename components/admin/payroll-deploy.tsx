@@ -75,7 +75,7 @@ export function PayrollDeploy({ wallet }: { wallet?: string }) {
           <Line title="New contract" note={deployed}>
             <a className="text-primary underline underline-offset-2" href={explorerAddress(deployed)} target="_blank" rel="noreferrer">BscScan</a>
           </Line>
-          <Line title="Next steps" note={`1. Set NEXT_PUBLIC_VEIL_PAYROLL_ADDRESS to this address${PAYROLL_ADDRESS ? ` and NEXT_PUBLIC_VEIL_PREVIOUS_PAYROLL_ADDRESS to ${shortAddress(PAYROLL_ADDRESS)} so the old history stays visible` : ""}. 2. Redeploy the app. 3. Everyone allows the auto-pay wallet again on the new contract.`}>
+          <Line title="Next steps" note={`1. Set NEXT_PUBLIC_VEIL_PAYROLL_ADDRESS to this address${PAYROLL_ADDRESS ? ` and NEXT_PUBLIC_VEIL_PREVIOUS_PAYROLL_ADDRESS to ${shortAddress(PAYROLL_ADDRESS)} so the old history stays visible` : ""}. 2. Redeploy the app. 3. Everyone allows the Auto Pay Agent again on the new contract.`}>
             <button type="button" className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-muted px-3 text-xs font-medium" onClick={() => void copy(deployed)}>
               {copied ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5" />}Copy address
             </button>

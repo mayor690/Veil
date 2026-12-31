@@ -15,10 +15,10 @@ export const maxDuration = 60;
  * POST /api/agent/finalize
  * Finishing an unshield needs no permission: the token checks the decryption proof itself and pays the wallet that was
  * recorded when the unshield was requested, never the sender. So this only pays the network fee. It still refuses
- * requests for wallets that haven't allowed the auto-pay wallet, and anything the token wouldn't accept anyway.
+ * requests for wallets that haven't allowed the Auto Pay Agent, and anything the token wouldn't accept anyway.
  */
 export async function POST(req: Request) {
-  if (await flagOff("sponsorship")) return fail("Finishing through the auto-pay wallet is paused for now.", 503);
+  if (await flagOff("sponsorship")) return fail("Finishing through the Auto Pay Agent is paused for now.", 503);
   if (handlesConfigured()) { const limited = await guard(req, "agent-finalize", 20); if (limited) return limited; }
 
   let body: { requestId?: unknown; cleartext?: unknown; proof?: unknown };
@@ -41,7 +41,7 @@ export async function POST(req: Request) {
     ]);
     if (!allowed || paused) return fail("Auto-pay isn’t switched on for that wallet.", 403);
     const balance = await publicClient.getBalance({ address: account.address });
-    if (balance < 2_000_000_000_000_000n) return fail("The auto-pay wallet needs test BNB for network fees.", 503);
+    if (balance < 2_000_000_000_000_000n) return fail("The Auto Pay Agent needs test BNB for network fees.", 503);
     const { request } = await publicClient.simulateContract({ address: TOKENS.cusdc, abi: wrapperAbi, functionName: "finalizeUnwrap", args: [requestId as Hex, BigInt(cleartext), proof as Hex], account });
     const hash = await walletClient.writeContract(request);
     const receipt = await publicClient.waitForTransactionReceipt({ hash, timeout: 55_000, pollingInterval: 1_000 });
@@ -50,6 +50,6 @@ export async function POST(req: Request) {
   } catch (e) {
     const text = e instanceof Error ? e.message : String(e);
     if (/InvalidUnwrapRequest/.test(text)) return fail("That withdrawal is already finished.", 409);
-    return fail("The auto-pay wallet couldn’t finish this right now.", 502);
+    return fail("The Auto Pay Agent couldn’t finish this right now.", 502);
   }
 }

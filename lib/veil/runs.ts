@@ -16,7 +16,7 @@ export type PayRun = {
   lines: RunLine[];
   lastRun?: string;
   done?: boolean;
-  /** Set when this run was made automatic onchain (v2). The auto-pay wallet then runs it on each due date. */
+  /** Set when this run was made automatic onchain (v2). The Auto Pay Agent then runs it on each due date. */
   scheduleId?: number;
   /** When this run last changed on this device (ms). Lets a backup keep the newest copy. */
   updatedAt?: number;

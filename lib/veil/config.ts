@@ -8,7 +8,7 @@ export const PAYROLL_ADDRESS = (/^0x[0-9a-fA-F]{40}$/.test(raw) ? raw : undefine
 const relayRaw = process.env.NEXT_PUBLIC_VEIL_RELAY_ADDRESS ?? "";
 
 /**
- * The deployed VeilRelay: the small contract that lets the optional auto-pay wallet submit actions you signed
+ * The deployed VeilRelay: the small contract that lets the optional Auto Pay Agent submit actions you signed
  * (quick sends, shielding, unshielding) and pay the network fee. Unset means those paths stay off and you pay your own fees.
  */
 export const RELAY_ADDRESS = (/^0x[0-9a-fA-F]{40}$/.test(relayRaw) ? relayRaw : undefined) as `0x${string}` | undefined;

@@ -14,10 +14,10 @@ type Body = { owner?: string; ids?: unknown; auditor?: string; expiresAt?: numbe
 /**
  * POST /api/agent/share
  * The owner signs a typed share request in the browser. This route only submits it and pays the network fee with the
- * auto-pay wallet. The contract checks the signature, so this route cannot share anything the owner did not sign.
+ * Auto Pay Agent. The contract checks the signature, so this route cannot share anything the owner did not sign.
  */
 export async function POST(req: Request) {
-  if (await flagOff("sponsorship")) return fail("Sharing through the auto-pay wallet is paused for now.", 503);
+  if (await flagOff("sponsorship")) return fail("Sharing through the Auto Pay Agent is paused for now.", 503);
   if (handlesConfigured()) { const limited = await guard(req, "agent-share", 12); if (limited) return limited; }
 
   let body: Body;
@@ -41,7 +41,7 @@ export async function POST(req: Request) {
   const args = [owner as Address, ids.map(BigInt), auditor as Address, BigInt(expiresAt), BigInt(deadline), signature as Hex] as const;
   try {
     const balance = await publicClient.getBalance({ address: account.address });
-    if (balance < 2_000_000_000_000_000n) return fail("The auto-pay wallet needs test BNB for network fees.", 503);
+    if (balance < 2_000_000_000_000_000n) return fail("The Auto Pay Agent needs test BNB for network fees.", 503);
     // Dry run first: a bad signature fails here, before any gas is spent.
     const { request } = await publicClient.simulateContract({ address: payroll, abi: payrollAbi, functionName: "grantPaymentAuditsBySig", args, account });
     const hash = await walletClient.writeContract(request);
@@ -53,6 +53,6 @@ export async function POST(req: Request) {
     if (/InvalidShareSignature/.test(text)) return fail("The share request couldn’t be verified. Try again.", 400);
     if (/ShareDeadlineExpired/.test(text)) return fail("That request expired. Try again.", 400);
     if (/UnknownPayment|NotAuthorized/.test(text)) return fail("One of those payments isn’t yours to share.", 400);
-    return fail("The auto-pay wallet couldn’t share this right now.", 502);
+    return fail("The Auto Pay Agent couldn’t share this right now.", 502);
   }
 }

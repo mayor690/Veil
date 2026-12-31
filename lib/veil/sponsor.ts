@@ -55,7 +55,7 @@ export const lastSponsorOutcome = () => last;
  * wallet is topped up and the user signs as usual. If anything goes wrong we carry on and the user pays the fee, so
  * this can never block a payment.
  */
-/** The only actions Veil may cover fees for. Anything else is paid by the auto-pay wallet or by you, so we don't even ask. */
+/** The only actions Veil may cover fees for. Anything else is paid by the Auto Pay Agent or by you, so we don't even ask. */
 const COVERED = ["mint", "approve", "wrap", "setOperator", "setAgent"];
 
 export async function sponsorFor(account: Address, calls: Call[]): Promise<SponsorOutcome> {
@@ -82,7 +82,7 @@ export async function sponsorFor(account: Address, calls: Call[]): Promise<Spons
 /**
  * For the small "Network fee: covered by Veil" note. Only shown on screens where Veil really covers fees: first-time
  * setup (`setup`) and getting money in or renewing permission (`rare`). Elsewhere it shows nothing, because the
- * auto-pay wallet or you pay.
+ * Auto Pay Agent or you pay.
  */
 export function useSponsorNote(address?: string, kind?: "setup" | "rare"): { text: string; tone: "ok" | "warn" } | undefined {
   const w = useWallet();

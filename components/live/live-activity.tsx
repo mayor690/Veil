@@ -68,7 +68,7 @@ function ShareProof({ p, me, name, run, busy, slips }: { p: LivePayment; me: Add
   const shares = mine.filter((r) => r.id === p.id);
   const toPayee = p.recipient.toLowerCase() !== me.toLowerCase() && !slips.has(p.id);
   const v2 = usePayrollV2();
-  // Only the auto-pay wallet is needed to submit a signed share, so this works without the relay.
+  // Only the Auto Pay Agent is needed to submit a signed share, so this works without the relay.
   const feeChoice = useFeeChoice(me, { relay: false, operator: false });
   const expiries = useShareExpiries(p.id, [p.recipient, ...shares.map((r) => r.auditor)], !!v2 && open);
   // Two short lines that wrap on a phone: who, then how long is left.
@@ -102,7 +102,7 @@ function ShareProof({ p, me, name, run, busy, slips }: { p: LivePayment; me: Add
           </div>
         </div>
       )}
-      {v2 && <FeeChoice fee={feeChoice} address={me} detail="You sign once. The auto-pay wallet submits the share and pays the network fee." />}
+      {v2 && <FeeChoice fee={feeChoice} address={me} detail="You sign once. The Auto Pay Agent submits the share and pays the network fee." />}
       {toPayee && (
         <button className={button("secondary", "w-full justify-start px-3")} disabled={!!busy}
           onClick={async () => { if (await run(`slip-${p.id}`, () => share(p.recipient), `Proof shared with ${name}`)) { slips.mark(p.id); setOpen(false); } }}>

@@ -193,7 +193,7 @@ export function RunExecutor({ owner, run, policies, refresh, onClose, onComplete
             </button>
           )}
           {!finished && via !== "agent" && <FeeNote address={owner} className="mt-2 justify-center" />}
-          {!finished && <p className="mt-2 text-center text-xs text-muted-foreground">{via === "agent" ? "One free signature. Your auto-pay wallet sends the payments and pays the gas." : `You’ll confirm in your wallet (${confirmNote}).`}</p>}
+          {!finished && <p className="mt-2 text-center text-xs text-muted-foreground">{via === "agent" ? "One free signature. Your Auto Pay Agent sends the payments and pays the gas." : `You’ll confirm in your wallet (${confirmNote}).`}</p>}
         </div>
       }>
       {finished && (

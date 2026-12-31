@@ -4,7 +4,7 @@ A running list of every change to the Veil contracts that came up while building
 The deployed `VeilPayroll` on BNB testnet stays as it is. The app works around each item today, and the workaround is
 noted so the cost of waiting is clear.
 
-Last updated 28 Dec 2026 (added: auto-pay wallet can share proofs).
+Last updated 28 Dec 2026 (added: Auto Pay Agent can share proofs).
 
 ## Status (28 Dec 2026)
 
@@ -38,8 +38,8 @@ gas limit.
 
 **Optional later:** a version that takes a spending-rule number and a range of payment numbers.
 
-**Let the auto-pay wallet share proofs too (raised 28 Dec).** `grantPaymentAudit` and `grantPolicyAudit` only accept the
-payment's owner, so the auto-pay wallet cannot grant a proof for you, and the one-signature path that sends payments
+**Let the Auto Pay Agent share proofs too (raised 28 Dec).** `grantPaymentAudit` and `grantPolicyAudit` only accept the
+payment's owner, so the Auto Pay Agent cannot grant a proof for you, and the one-signature path that sends payments
 cannot be reused for sharing. The change is small: let an approved agent call the grant functions on the owner's behalf,
 the same way `pay` already accepts `isAgent[owner][msg.sender]`. The owner would sign one message, as with a payment run,
 and the server wallet would grant every payment. Do this together with the batch function above, and keep the agent
@@ -114,7 +114,7 @@ size.
 
 ## 6. Scheduled one-off sends
 
-**Today:** not built. Auto-pay schedules run from the app or from the optional auto-pay wallet. Nothing runs by itself on
+**Today:** not built. Auto-pay schedules run from the app or from the optional Auto Pay Agent. Nothing runs by itself on
 a date.
 
 **Option:** store an encrypted amount, a recipient and a due time, and let an approved agent (the existing `setAgent`

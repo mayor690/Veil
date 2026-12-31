@@ -25,7 +25,7 @@ import { PAYROLL_ADDRESS } from "@/lib/veil/config";
 type Runner = ReturnType<typeof usePayroll>["run"];
 const when = (sec: number) => new Date(sec * 1000).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 
-/** Turn a saved schedule into an automatic payment: the auto-pay wallet runs it on every due date with no signature. */
+/** Turn a saved schedule into an automatic payment: the Auto Pay Agent runs it on every due date with no signature. */
 export function AutomaticSheet({ owner, run, policies, runner, busy, onClose, onCreated }: {
   owner: Address; run: PayRun; policies: LivePolicy[]; runner: Runner; busy: string; onClose: () => void; onCreated: (id: number) => void;
 }) {
@@ -48,7 +48,7 @@ export function AutomaticSheet({ owner, run, policies, runner, busy, onClose, on
 
   async function allowAgent() {
     if (!agent.status?.agent) return;
-    await runner("auto-allow", () => act.setAgent(owner, agent.status!.agent!, true), "Auto-pay wallet allowed");
+    await runner("auto-allow", () => act.setAgent(owner, agent.status!.agent!, true), "Auto Pay Agent allowed");
     window.location.reload();
   }
 
@@ -93,7 +93,7 @@ export function AutomaticSheet({ owner, run, policies, runner, busy, onClose, on
         </dl>
         <div className="flex items-center gap-3 rounded-2xl bg-muted px-4 py-3 text-sm">
           <Bot className="size-4 shrink-0 text-muted-foreground" />
-          <span className="min-w-0 flex-1">{agent.loading ? "Checking auto-pay…" : agent.ready ? "Auto-pay wallet is ready" : agent.reason}</span>
+          <span className="min-w-0 flex-1">{agent.loading ? "Checking auto-pay…" : agent.ready ? "Auto Pay Agent is ready" : agent.reason}</span>
           {agent.ready && <Check className="size-4 text-success" />}
           {needsAllow && <button type="button" className={button("secondary", "shrink-0 px-3 py-1.5 text-xs")} disabled={!!busy} onClick={() => void allowAgent()}>Allow</button>}
         </div>

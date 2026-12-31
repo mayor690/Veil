@@ -52,7 +52,7 @@ function RunCard({
       notify({
         tone: "success",
         title: "Auto-pay pack downloaded",
-        body: "You run this with your auto-pay wallet. Veil does not hold your keys.",
+        body: "You run this with your Auto Pay Agent. Veil does not hold your keys.",
       });
     } catch (e) {
       notify({
@@ -114,7 +114,7 @@ function RunCard({
         </button>
       </div>
       <p className="mt-3 text-xs text-muted-foreground">
-        Export a pack to run this on your own schedule. It uses your auto-pay wallet. Veil does not hold your keys.
+        Export a pack to run this on your own schedule. It uses your Auto Pay Agent. Veil does not hold your keys.
       </p>
       {run.lastRun && (
         <p className="mt-1 text-xs text-muted-foreground">

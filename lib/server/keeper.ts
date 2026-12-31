@@ -6,7 +6,7 @@ import { agentChain } from "@/lib/server/agent-chain";
 import { bookConfigured, cmd } from "@/lib/server/book-store";
 
 /**
- * Runs automatic payments. For every schedule that is due and whose owner approved the auto-pay wallet, it sends
+ * Runs automatic payments. For every schedule that is due and whose owner approved the Auto Pay Agent, it sends
  * executeSchedule in small chunks until the run is finished. The contract decides whether anything is due, which
  * limits apply and who may call, so this loop only supplies the gas and the timing. It reads no private data.
  */
@@ -78,7 +78,7 @@ export async function runKeeper(): Promise<KeeperSummary> {
   };
 
   const balance = await publicClient.getBalance({ address: agent });
-  if (balance < 2_000_000_000_000_000n) { summary.ok = false; summary.reason = "The auto-pay wallet needs test BNB for network fees."; return finish(); }
+  if (balance < 2_000_000_000_000_000n) { summary.ok = false; summary.reason = "The Auto Pay Agent needs test BNB for network fees."; return finish(); }
 
   const members = (await discover(payroll, deadline)).slice(0, MAX_SCHEDULES_PER_TICK * 4);
   summary.scanned = members.length;
@@ -98,7 +98,7 @@ export async function runKeeper(): Promise<KeeperSummary> {
       handled++;
       summary.due++;
       if (!agentOk.has(ownerRaw)) agentOk.set(ownerRaw, await publicClient.readContract({ address: payroll, abi: payrollAbi, functionName: "isAgent", args: [owner, agent] }));
-      if (!agentOk.get(ownerRaw)) { summary.skipped++; summary.runs.push({ owner: ownerRaw, id: Number(id), status: "skipped", calls: 0, reason: "The owner hasn’t allowed the auto-pay wallet." }); continue; }
+      if (!agentOk.get(ownerRaw)) { summary.skipped++; summary.runs.push({ owner: ownerRaw, id: Number(id), status: "skipped", calls: 0, reason: "The owner hasn’t allowed the Auto Pay Agent." }); continue; }
 
       let calls = 0;
       let failure: string | undefined;

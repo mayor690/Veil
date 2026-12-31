@@ -16,12 +16,12 @@ const handle = (v: unknown): v is Hex => typeof v === "string" && /^0x[0-9a-fA-F
 /**
  * POST /api/agent/relay
  * The owner signed one typed request in the browser: a send, a shield or an unshield, with every parameter in it.
- * This route only carries it to the relay contract and pays the network fee with the auto-pay wallet. The contract
+ * This route only carries it to the relay contract and pays the network fee with the Auto Pay Agent. The contract
  * checks the signature and the exact parameters, so this route cannot do anything the owner didn't sign. It also refuses
- * any wallet that has not allowed the auto-pay wallet, or that has paused auto-pay.
+ * any wallet that has not allowed the Auto Pay Agent, or that has paused auto-pay.
  */
 export async function POST(req: Request) {
-  if (await flagOff("sponsorship")) return fail("Sending through the auto-pay wallet is paused for now.", 503);
+  if (await flagOff("sponsorship")) return fail("Sending through the Auto Pay Agent is paused for now.", 503);
   if (handlesConfigured()) { const limited = await guard(req, "agent-relay", 20); if (limited) return limited; }
 
   let body: Partial<RelayRequest> & { amount?: unknown };
@@ -39,15 +39,15 @@ export async function POST(req: Request) {
   let chain: ReturnType<typeof agentChain>;
   try { chain = agentChain(); } catch (e) { return fail(e instanceof Error ? e.message : "Auto-pay isn’t available.", 503); }
   const { publicClient, walletClient, account, payroll, relay } = chain;
-  if (!relay) return fail("Sending through the auto-pay wallet isn’t set up on this server yet.", 503);
+  if (!relay) return fail("Sending through the Auto Pay Agent isn’t set up on this server yet.", 503);
 
-  // The owner has to have switched this on: the auto-pay wallet is allowed onchain, and auto-pay isn't paused.
+  // The owner has to have switched this on: the Auto Pay Agent is allowed onchain, and auto-pay isn't paused.
   try {
     const [allowed, paused] = await Promise.all([
       publicClient.readContract({ address: payroll, abi: payrollAbi, functionName: "isAgent", args: [owner as Address, account.address] }),
       publicClient.readContract({ address: payroll, abi: payrollAbi, functionName: "paused", args: [owner as Address] }),
     ]);
-    if (!allowed) return fail("Allow your auto-pay wallet first, in Auto-pay.", 403);
+    if (!allowed) return fail("Allow your Auto Pay Agent first, in Auto-pay.", 403);
     if (paused) return fail("Auto-pay is paused for your wallet.", 403);
   } catch { return fail("Couldn’t reach the network. Try again.", 502); }
 
@@ -71,7 +71,7 @@ export async function POST(req: Request) {
 
   try {
     const balance = await publicClient.getBalance({ address: account.address });
-    if (balance < 2_000_000_000_000_000n) return fail("The auto-pay wallet needs test BNB for network fees.", 503);
+    if (balance < 2_000_000_000_000_000n) return fail("The Auto Pay Agent needs test BNB for network fees.", 503);
     // Dry run first: a bad signature, a missing permission or a used number fails here, before any gas is spent.
     const { request } = await publicClient.simulateContract({ address: relay, abi: relayAbi, account, ...call } as never);
     const hash = await walletClient.writeContract(request);
@@ -87,6 +87,6 @@ export async function POST(req: Request) {
     if (/ERC7984UnauthorizedSpender|UnauthorizedSpender|0x79f2cb38/.test(text)) return fail("Turn on sending permission for auto-pay sends first.", 400);
     if (/ERC20InsufficientBalance|exceeds balance/i.test(text)) return fail("Your public balance is lower than that amount.", 400);
     console.error("relay failed:", text.slice(0, 400));
-    return fail("The auto-pay wallet couldn’t send this right now.", 502);
+    return fail("The Auto Pay Agent couldn’t send this right now.", 502);
   }
 }

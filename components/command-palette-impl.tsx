@@ -77,7 +77,7 @@ export function CommandPaletteImpl() {
     { id: "pay", label: "Send a payment", hint: "Send", icon: Send, run: go("/payouts") },
     { id: "run", label: "Run auto-pay", hint: "Auto-pay", icon: CalendarClock, run: go("/runs") },
     { id: "new-policy", label: "New spending rule", hint: "Spending rules", icon: Plus, run: go("/policies?new=1") },
-    { id: "agent", label: "Auto-pay wallet", hint: "Settings", icon: Bot, run: go("/agent") },
+    { id: "agent", label: "Auto Pay Agent", hint: "Settings", icon: Bot, run: go("/agent") },
     { id: "new-run", label: "New schedule", hint: "Auto-pay", icon: Plus, run: go("/runs?new=1") },
     { id: "new-payee", label: "Add payee", hint: "Payees", icon: Plus, run: go("/payees?new=1") },
     { id: "dash", label: "Dashboard", icon: LayoutGrid, run: go("/dashboard") },

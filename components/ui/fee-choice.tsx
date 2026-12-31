@@ -7,7 +7,7 @@ import type { useFeeChoice } from "@/lib/veil/relay-actions";
 type Choice = ReturnType<typeof useFeeChoice>;
 
 /**
- * Who pays the network fee for this action: the optional auto-pay wallet (you sign once and it sends) or you.
+ * Who pays the network fee for this action: the optional Auto Pay Agent (you sign once and it sends) or you.
  * It only appears when auto-pay is switched on for this wallet. Otherwise it shows the usual fee note.
  */
 export function FeeChoice({ fee, address, detail, className, kind }: { fee: Choice; address?: string; kind?: "setup" | "rare"; /** One line shown under the toggle when auto-pay is on, for example what you are about to sign. */ detail?: string; className?: string }) {
@@ -30,7 +30,7 @@ export function FeeChoice({ fee, address, detail, className, kind }: { fee: Choi
         })}
       </div>
       <p className="px-1 text-center text-xs text-muted-foreground">
-        {fee.mode === "agent" ? (detail ?? "You sign once. The auto-pay wallet sends it and pays the network fee.") : "Your wallet sends it and you pay the network fee."}
+        {fee.mode === "agent" ? (detail ?? "You sign once. The Auto Pay Agent sends it and pays the network fee.") : "Your wallet sends it and you pay the network fee."}
       </p>
     </div>
   );

@@ -35,13 +35,13 @@ export function runMessage(r: AgentRunRequest): string {
   ].join("\n");
 }
 
-/** The free message that lets the auto-pay wallet mint test USDC for you (test networks only). Moves nothing of yours. */
+/** The free message that lets the Auto Pay Agent mint test USDC for you (test networks only). Moves nothing of yours. */
 export type MintRequest = { owner: Address; amount: string; nonce: string; expiresAt: number };
 export const MAX_MINT_USDC = 10_000;
 
 export function mintMessage(r: MintRequest): string {
   return [
-    "Veil: let my auto-pay wallet get me test USDC",
+    "Veil: let my Auto Pay Agent get me test USDC",
     `Owner: ${r.owner.toLowerCase()}`,
     `Amount: ${r.amount} test USDC`,
     `Nonce: ${r.nonce}`,

@@ -4,9 +4,9 @@ Status: Draft for review. Target: BNB Smart Chain Testnet (chain 97). Language: 
 
 ## 1. Why this exists
 
-The auto-pay wallet can already pay for rule-based payments (VeilPayroll `pay`/`payMany`, bounded onchain by the owner's encrypted limits) and for signed proof shares (`grantPaymentAuditsBySig`). It cannot pay for anything that has to come from the owner's own balance, because the confidential token only accepts those calls from the holder or an operator, and the token has no signed-send option.
+The Auto Pay Agent can already pay for rule-based payments (VeilPayroll `pay`/`payMany`, bounded onchain by the owner's encrypted limits) and for signed proof shares (`grantPaymentAuditsBySig`). It cannot pay for anything that has to come from the owner's own balance, because the confidential token only accepts those calls from the holder or an operator, and the token has no signed-send option.
 
-VeilRelay is that missing piece: a tiny, stateless, ownerless contract. The owner signs one typed message that fixes the exact action. Anyone (in practice the auto-pay wallet) can submit it and pay the network fee. The contract checks the signature and performs only what was signed.
+VeilRelay is that missing piece: a tiny, stateless, ownerless contract. The owner signs one typed message that fixes the exact action. Anyone (in practice the Auto Pay Agent) can submit it and pay the network fee. The contract checks the signature and performs only what was signed.
 
 ## 2. Goals / Non-goals
 
@@ -44,7 +44,7 @@ Security (each is a testable assertion)
 ## 4. Terminology and actors
 
 - Owner: holds cUSDC and USDC. Signs. Trusted for their own funds only.
-- Relayer: any address that submits a signed request and pays gas. Normally the auto-pay wallet. Untrusted: it can delay or skip a request, never alter it.
+- Relayer: any address that submits a signed request and pays gas. Normally the Auto Pay Agent. Untrusted: it can delay or skip a request, never alter it.
 - Token: the cUSDC wrapper at a fixed address (ERC-7984 wrapper, upgradeable by its own admin). Trusted dependency.
 - Underlying: the token's public USDC, read from the token at construction.
 - Operator permission: the owner's `token.setOperator(relay, until)`. Without it, `send` and `unshield` revert at the token.
@@ -52,7 +52,7 @@ Security (each is a testable assertion)
 | Actor | Onchain/offchain | Trust | Can do |
 | --- | --- | --- | --- |
 | Owner | Onchain | Trusted for self | Sign requests, set/revoke operator and USDC allowance, `cancel` a nonce |
-| Relayer / auto-pay wallet | Onchain | Untrusted | Submit a valid signed request, pay gas |
+| Relayer / Auto Pay Agent | Onchain | Untrusted | Submit a valid signed request, pay gas |
 | Anyone else | Onchain | Untrusted | Submit a valid signed request (same result) |
 | Token admin | Onchain | Trusted dependency | Token-level pause/upgrade (outside this contract) |
 
@@ -81,7 +81,7 @@ Encrypted-input binding. The owner encrypts each amount in the browser for `(tok
 ```mermaid
 sequenceDiagram
   participant O as Owner (browser)
-  participant R as Relayer (auto-pay wallet)
+  participant R as Relayer (Auto Pay Agent)
   participant X as VeilRelay
   participant T as cUSDC token
   participant U as USDC
@@ -247,11 +247,11 @@ Foundry (`forge test`), with the existing mock confidential token extended with 
 
 ## 21. Monitoring
 
-`Sent`, `Shielded`, `Unshielded`, `Cancelled` events. Alert on: a burst of reverts from one relayer, any `Cancelled` followed by a successful use of the same nonce (must be impossible), and the auto-pay wallet's BNB balance.
+`Sent`, `Shielded`, `Unshielded`, `Cancelled` events. Alert on: a burst of reverts from one relayer, any `Cancelled` followed by a successful use of the same nonce (must be impossible), and the Auto Pay Agent's BNB balance.
 
 ## 22. Off-chain parts (context, not part of the contract)
 
-- The relay route submits requests only for owners who have already approved the auto-pay wallet in VeilPayroll (`isAgent`) and have not paused it. It simulates before sending and rate-limits.
+- The relay route submits requests only for owners who have already approved the Auto Pay Agent in VeilPayroll (`isAgent`) and have not paused it. It simulates before sending and rate-limits.
 - A finalize route submits `finalizeUnwrap` for an unshield. It is permissionless and pays the owner recorded at unwrap time.
 - The setup top-up changes to a single sized drip per wallet, plus a small allowance for Shield and Sending-permission renewals that cannot be paid any other way.
 
@@ -260,7 +260,7 @@ Foundry (`forge test`), with the existing mock confidential token extended with 
 1. Owner has turned on auto-pay and given the relay sending permission (`setOperator(relay, until)`).
 2. App encrypts 25 for `(token, relay)`, getting handle `h` and proof `p`.
 3. Owner signs `Send(owner, [Ada], [h], p, nonce, deadline)`. No gas, no funds move.
-4. The auto-pay wallet calls `send(owner, [Ada], [h], p, nonce, deadline, sig)` and pays gas.
+4. The Auto Pay Agent calls `send(owner, [Ada], [h], p, nonce, deadline, sig)` and pays gas.
 5. The relay checks deadline and nonce, verifies the signature, and calls `token.confidentialTransferFrom(owner, Ada, h, p)`. `Sent` is emitted. The app reads the transferred handle and shows "Sent".
 
 ## Action items

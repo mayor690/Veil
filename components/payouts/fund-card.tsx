@@ -248,7 +248,7 @@ export function AddMoneySheet({ address, run, busy, onClose }: { address: Addres
             autoFocus
           />
           <Progress items={items} />
-          <FeeChoice fee={feeChoice} address={address} kind="rare" className="mt-4" detail={units ? `You sign once to move ${money(units)} to your private balance. The auto-pay wallet pays the network fee.` : undefined} />
+          <FeeChoice fee={feeChoice} address={address} kind="rare" className="mt-4" detail={units ? `You sign once to move ${money(units)} to your private balance. The Auto Pay Agent pays the network fee.` : undefined} />
         </>
           )}
         </>
@@ -344,7 +344,7 @@ export function WithdrawSheet({ address, run, busy, onClose, onSendOut, onCashOu
               autoFocus
             />
           </div>
-          <FeeChoice fee={feeChoice} address={address} className="mt-4" detail={units ? `You sign once to move ${money(units)} to your public balance, to you only. The auto-pay wallet pays the network fee.` : undefined} />
+          <FeeChoice fee={feeChoice} address={address} className="mt-4" detail={units ? `You sign once to move ${money(units)} to your public balance, to you only. The Auto Pay Agent pays the network fee.` : undefined} />
         </>
       )}
     </Sheet>

@@ -260,10 +260,10 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
       setPhase("Sending");
       const ok = await run("pay", async () => {
         if (feeChoice.auto && token.id === DEFAULT_TOKEN.id) {
-          // You sign once. The auto-pay wallet sends it and pays the network fee.
+          // You sign once. The Auto Pay Agent sends it and pays the network fee.
           const out = await relaySend(address, [{ to, amount: units! }]);
           const line = out.results[0];
-          if (line?.state !== "sent" || !line.hash) throw new Error(line?.error ?? "The auto-pay wallet couldn’t send this right now.");
+          if (line?.state !== "sent" || !line.hash) throw new Error(line?.error ?? "The Auto Pay Agent couldn’t send this right now.");
           result = { hash: line.hash, handle: line.handle };
         } else {
           result = await act.sendDirect(address, to, units!, token);
@@ -410,7 +410,7 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
           {busy === "pay" ? <Loader2 className="size-4 animate-spin" /> : <Lock className="size-4" />}
           {busy === "pay" ? phase || "Sending" : valid ? `Send $${Number(amount).toLocaleString()} to ${nameOf(to)}` : "Choose who and how much"}
         </button>
-        {useRule ? <FeeNote address={address} className="mt-3 justify-center" /> : <FeeChoice fee={feeChoice} address={address} className="mt-3" detail={valid ? `You sign once to send $${Number(amount).toLocaleString()} to ${nameOf(to)}. The auto-pay wallet pays the network fee.` : undefined} />}
+        {useRule ? <FeeNote address={address} className="mt-3 justify-center" /> : <FeeChoice fee={feeChoice} address={address} className="mt-3" detail={valid ? `You sign once to send $${Number(amount).toLocaleString()} to ${nameOf(to)}. The Auto Pay Agent pays the network fee.` : undefined} />}
       </form>
       )}
     </Card>

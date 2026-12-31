@@ -64,7 +64,7 @@ export function SharedProofs({ me }: { me: Address }) {
     setSure(undefined);
     const ok = await run(`share-${g.auditor}`, async () => {
       if (!feeChoice.auto) return act.grantPaymentAudits(me, ids, g.auditor, undefined, expiresAt);
-      // Auto-pay: one signature per group of up to 50 payments, and the auto-pay wallet pays the network fee.
+      // Auto-pay: one signature per group of up to 50 payments, and the Auto Pay Agent pays the network fee.
       let last: act.Tx | undefined;
       for (let i = 0; i < ids.length; i += act.SHARE_CHUNK) last = await act.shareViaAgent(me, ids.slice(i, i + act.SHARE_CHUNK), g.auditor, expiresAt);
       return last;
@@ -123,7 +123,7 @@ export function SharedProofs({ me }: { me: Address }) {
                 const at = (days: number) => Math.floor(Date.now() / 1000) + days * 86_400;
                 return (
                   <div className="space-y-3 px-4 pb-4 pl-[3.75rem]">
-                  <FeeChoice fee={feeChoice} address={me} detail="You sign once per group of 50 payments. The auto-pay wallet pays the network fee." />
+                  <FeeChoice fee={feeChoice} address={me} detail="You sign once per group of 50 payments. The Auto Pay Agent pays the network fee." />
                   <div className="flex flex-wrap gap-2">
                     <button type="button" className={button("secondary", "min-h-9 px-3 text-xs")} disabled={!!busy || finiteIds.length === 0} onClick={() => void change(g, finiteIds, at(7), "extend", "Extended by 7 days")}>
                       {working && <Loader2 className="size-3.5 animate-spin" />}+7 days

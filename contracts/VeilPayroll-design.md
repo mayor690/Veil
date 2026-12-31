@@ -18,8 +18,8 @@
 ## 3. Goals and non-goals
 
 **Goals**
-1. **Schedules that run themselves.** An owner creates a schedule once. The auto-pay wallet runs it on each due date with no signature. The contract, not the server, decides when and how much.
-2. **Share proofs in one confirmation,** including by the auto-pay wallet, with an expiry the app honors.
+1. **Schedules that run themselves.** An owner creates a schedule once. The Auto Pay Agent runs it on each due date with no signature. The contract, not the server, decides when and how much.
+2. **Share proofs in one confirmation,** including by the Auto Pay Agent, with an expiry the app honors.
 3. **Pay several people in one confirmation** without a schedule.
 4. **A fee that is built in and set to 0%,** capped and changeable later by a separate admin.
 5. Everything from v1 keeps working with the same behavior: encrypted limits, encrypted amounts, held-for-approval, no revert on a refused payment.
@@ -37,7 +37,7 @@
 - F1. Create, pause, resume and delete schedules. Delete is permanent (see `deleteSchedule`); pause is the reversible option. Cadence: once, daily, weekly, every two weeks, monthly (a fixed day of the month, 1 to 28).
 - F2. A due schedule can be run by its owner or by an agent the owner approved. It pays every line using the same limit, approval-threshold and fee rules as `pay`.
 - F3. A schedule too big for one transaction runs in chunks. It cannot pay a line twice or an occurrence twice.
-- F4. Share many payments with one wallet in one transaction, signed once by the owner and submitted by anyone (including the auto-pay wallet).
+- F4. Share many payments with one wallet in one transaction, signed once by the owner and submitted by anyone (including the Auto Pay Agent).
 - F5. A share can carry an expiry time. The contract records it publicly. The app enforces it.
 - F6. Pay up to 10 recipients in one transaction, signed by the owner or an approved agent.
 - F7. Fee: one fee policy for every paid run. `feeBps` (0 at launch, never above 100), a recipient, a delay before a change takes effect. It applies the same way to `pay`, `payMany` and every schedule line, whether the owner or an agent submits. It is always charged to the owner, in the confidential USDC token, on top of the amount. The agent never pays it. Fees on cash out are a separate, later feature and are not part of this contract.
@@ -235,7 +235,7 @@ All v1 events stay with the same fields.
 
 - Constructor: `(confidentialToken, admin, feeDelay)`. The token is cUSDCMock on testnet. The admin is the wallet you give me. `feeDelay` is 0 on testnet so changes can be tried, and 2 days on mainnet.
 - Genesis: `feeBps = 0`, `schedulesPaused = false`. The deploy wallet holds no role.
-- After deploy: the app is pointed at the new address, each owner approves the contract as operator on the token once (the existing "Allow Veil" step), and the auto-pay wallet is approved again with `setAgent`.
+- After deploy: the app is pointed at the new address, each owner approves the contract as operator on the token once (the existing "Allow Veil" step), and the Auto Pay Agent is approved again with `setAgent`.
 
 ## 13. Upgradeability and migration
 
@@ -326,7 +326,7 @@ Share requests use EIP-712 with `owner`, `ids` hash, `auditor`, `expiresAt`, `no
 4. If an amount is above the policy's approval threshold, the schedule run holds it for approval exactly like `pay` does.
 5. Catch-up is on by default.
 6. v1 history is not migrated.
-7. The agent that runs schedules is the same auto-pay wallet already in the app, but it must be approved again on the new contract.
+7. The agent that runs schedules is the same Auto Pay Agent already in the app, but it must be approved again on the new contract.
 
 ## 20. Testing strategy
 
@@ -359,9 +359,9 @@ Share requests use EIP-712 with `owner`, `ids` hash, `auditor`, `expiresAt`, `no
 ## 23. Worked example: weekly team payroll
 
 1. You create "Friday payroll": policy 1, weekly, first due Friday 09:00, 6 lines. One transaction. Amounts are encrypted.
-2. Friday 09:01 the auto-pay wallet calls `executeSchedule(you, 1, 6)`. Six payments are recorded, `nextDue` moves a week, `ScheduleRun` fires. You sign nothing.
+2. Friday 09:01 the Auto Pay Agent calls `executeSchedule(you, 1, 6)`. Six payments are recorded, `nextDue` moves a week, `ScheduleRun` fires. You sign nothing.
 3. The next week it repeats. If a line goes over the approval threshold it is held and you approve it from Activity.
-4. Your accountant needs proof: you sign one share request for the last 30 payments with an expiry. The auto-pay wallet submits it. They open one receipt. After the expiry the app stops showing it to them.
+4. Your accountant needs proof: you sign one share request for the last 30 payments with an expiry. The Auto Pay Agent submits it. They open one receipt. After the expiry the app stops showing it to them.
 
 ## N/A sections
 

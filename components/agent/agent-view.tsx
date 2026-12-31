@@ -47,7 +47,7 @@ function AgentPanel() {
   if (!address) return null;
   return (
     <>
-      <PageHeader title="Auto-pay wallet" note="One optional wallet that submits what you have signed and pays the network fee. You stay in control of every decision." />
+      <PageHeader title="Auto Pay Agent" note="One optional wallet that submits what you have signed and pays the network fee. You stay in control of every decision." />
 
       <Card className="relative overflow-hidden p-5 md:p-6">
         <div aria-hidden className="pointer-events-none absolute -right-16 -top-16 size-56 rounded-full bg-primary/10 blur-3xl" />
@@ -63,7 +63,7 @@ function AgentPanel() {
         </div>
 
         <div className="relative mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-          <button type="button" onClick={() => void copy()} disabled={!agent} className="rounded-2xl bg-muted p-3.5 text-left transition hover:bg-muted/70 disabled:cursor-default" aria-label="Copy the auto-pay wallet address">
+          <button type="button" onClick={() => void copy()} disabled={!agent} className="rounded-2xl bg-muted p-3.5 text-left transition hover:bg-muted/70 disabled:cursor-default" aria-label="Copy the Auto Pay Agent address">
             <p className="flex items-center justify-between text-xs text-muted-foreground"><span className="flex items-center gap-1.5"><KeyRound className="size-3.5" strokeWidth={1.8} />Wallet</span>{agent && (copied ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5" />)}</p>
             <p className="mt-1.5 font-mono text-sm font-medium">{agent ? shortAddress(agent) : "Not set"}</p>
             <p className="mt-0.5 truncate text-xs text-muted-foreground">{agent ? "Held by this app’s server" : "This app has none yet"}</p>
@@ -92,7 +92,7 @@ function AgentPanel() {
           <ul className="mt-3 space-y-2.5 text-sm text-muted-foreground">{CANNOT.map((c) => <li key={c} className="flex gap-2.5"><span className="mt-2 size-1 shrink-0 rounded-full bg-danger" />{c}</li>)}</ul>
         </Card>
       </div>
-      <p className="mt-3 px-1 text-xs text-muted-foreground">Amounts are encrypted on your device, so the auto-pay wallet and the server never see them. Choose “I pay the fee” on any screen to skip it for that action.</p>
+      <p className="mt-3 px-1 text-xs text-muted-foreground">Amounts are encrypted on your device, so the Auto Pay Agent and the server never see them. Choose “I pay the fee” on any screen to skip it for that action.</p>
 
       <Card className="mt-6 p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -109,7 +109,7 @@ function AgentPanel() {
 
       <details className="group mt-6 rounded-3xl border border-border bg-card">
         <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-5 marker:hidden">
-          <span className="text-sm font-medium">Advanced: use your own auto-pay wallet</span>
+          <span className="text-sm font-medium">Advanced: use your own Auto Pay Agent</span>
           <ChevronDown className="size-4 text-muted-foreground transition group-open:rotate-180" />
         </summary>
         <div className="border-t border-border"><AgentCard address={address} paused={paused} run={run} busy={busy} bare compact /></div>
@@ -125,8 +125,8 @@ export function AgentView() {
     <Page>
       {live ? <AgentPanel /> : (
         <>
-          <PageHeader title="Auto-pay wallet" />
-          <EmptyState icon={Bot} title="Connect to set up auto-pay" note="Connect a wallet to allow an auto-pay wallet." />
+          <PageHeader title="Auto Pay Agent" />
+          <EmptyState icon={Bot} title="Connect to set up auto-pay" note="Connect a wallet to allow an Auto Pay Agent." />
         </>
       )}
     </Page>

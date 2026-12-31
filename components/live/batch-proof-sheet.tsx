@@ -53,7 +53,7 @@ export function BatchProofSheet({ me, policy, payments, run, busy, onClose }: { 
     const expiresAt = v2 ? expiresAtFor(expiry) : 0;
     const ids = todo.map((p) => p.id);
     const who = getAddress(auditor);
-    // One signature, and the auto-pay wallet covers the network fee, when it is available. Otherwise one confirmation from you.
+    // One signature, and the Auto Pay Agent covers the network fee, when it is available. Otherwise one confirmation from you.
     const viaAgent = v2 === true && !!agent.status?.configured && !agent.status.lowGas;
     const job = async (): Promise<act.Tx | void> => {
       if (viaAgent) {

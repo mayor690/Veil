@@ -155,7 +155,7 @@ export function AdminView() {
             {s.daya.problem && <Line title="Setup problem" note={s.daya.problem} />}
           </Section>
 
-          <Section title="Auto-pay wallet">
+          <Section title="Auto Pay Agent">
             <Line title="Configured">{yes(s.agent.configured)}</Line>
             <Line title="Wallet" note={s.agent.wallet?.address ?? "No key set"}>{s.agent.wallet ? `${s.agent.wallet.balance} ${ACTIVE_NETWORK.currency.symbol}` : "—"}</Line>
             <Line title="Scheduled runs secret set">{yes(s.agent.cronSecretSet)}</Line>

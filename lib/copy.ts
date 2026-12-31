@@ -35,7 +35,7 @@ export const NAV = {
   rules: COPY.rules,
   payees: "Payees",
   autoPay: COPY.autoPay,
-  agent: "Auto-pay wallet",
+  agent: "Auto Pay Agent",
   insights: "Insights",
   earn: "Save & earn",
   settings: "Settings",

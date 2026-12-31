@@ -97,7 +97,7 @@ export const usdcAbi = parseAbi([
 
 /** Plain-English messages for the contract's custom errors. */
 export const ERROR_COPY: Record<string, string> = {
-  NotAuthorized: "Only you or an approved auto-pay wallet can do that.",
+  NotAuthorized: "Only you or an approved Auto Pay Agent can do that.",
   OwnerPaused: "Payments are paused. Resume them first.",
   UnknownPolicy: "That spending rule doesn't exist.",
   UnknownPayment: "That payment doesn't exist.",

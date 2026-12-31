@@ -20,12 +20,12 @@ export const CAN = [
 export const CANNOT = [
   "Create, edit or pause spending rules and schedules",
   "Approve or decline payments waiting for your OK",
-  "Change which auto-pay wallet is allowed",
+  "Change which Auto Pay Agent is allowed",
   "Touch bank cash outs, naira top-ups, or Transak",
 ];
 
 /**
- * One place to switch on the optional "sign once, auto-pay wallet pays the fee" paths. Everything stays optional and
+ * One place to switch on the optional "sign once, Auto Pay Agent pays the fee" paths. Everything stays optional and
  * every action still needs your signature. Each step is one normal transaction from your wallet, and Veil covers the
  * network fee for this first setup if you're low on test BNB.
  */
@@ -37,7 +37,7 @@ export function AutopaySetup({ address, run, busy }: { address: Address; run: Ru
   const allowed = server.registered === true;
   const allowanceOk = relay.allowance > 0n;
   const steps = [
-    { id: "agent", done: allowed, title: "Allow the auto-pay wallet", note: "It can only submit payments inside your rules and things you sign.", on: () => act.setAgent(address, agent!, true), off: () => act.setAgent(address, agent!, false), disabled: !agent },
+    { id: "agent", done: allowed, title: "Allow the Auto Pay Agent", note: "It can only submit payments inside your rules and things you sign.", on: () => act.setAgent(address, agent!, true), off: () => act.setAgent(address, agent!, false), disabled: !agent },
     { id: "send", done: relay.operator, title: "Allow sends you sign", note: "For 30 days at a time. The contract moves only what a signature says.", on: () => enableRelaySending(address, 30), off: () => disableRelaySending(address) },
     { id: "allow", done: allowanceOk, title: "Allow shielding", note: `Up to ${Number(RELAY_ALLOWANCE_USDC).toLocaleString()} USDC, and only the exact amount you sign each time.`, on: () => setRelayAllowance(address), off: () => setRelayAllowance(address, "0") },
   ];
@@ -89,7 +89,7 @@ export function AutopaySetup({ address, run, busy }: { address: Address; run: Ru
             {working && <Loader2 className="size-4 animate-spin" />}
             {working ? "Setting up" : todo.length === steps.length ? "Turn it all on" : `Finish setup (${todo.length} left)`}
           </button>
-          {!agent && <p className="mt-2 text-center text-xs text-muted-foreground">This app has no auto-pay wallet set up yet.</p>}
+          {!agent && <p className="mt-2 text-center text-xs text-muted-foreground">This app has no Auto Pay Agent set up yet.</p>}
           <FeeNote address={address} kind="setup" className="mt-2 justify-center" />
         </>
       )}

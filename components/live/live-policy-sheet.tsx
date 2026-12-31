@@ -164,7 +164,7 @@ export function LivePolicySheet({ policy, busy, me, onClose, onSave }: Props) {
         <div className="space-y-3 pb-1">
           {valid && d && w && (
             <p className="rounded-xl bg-muted/60 p-3 text-xs leading-relaxed text-muted-foreground">
-              You and your auto-pay wallet can send up to <b className="font-medium text-foreground">{usd(daily)}</b> a day and <b className="font-medium text-foreground">{usd(weekly)}</b> a week
+              You and your Auto Pay Agent can send up to <b className="font-medium text-foreground">{usd(daily)}</b> a day and <b className="font-medium text-foreground">{usd(weekly)}</b> a week
               {approval && threshold ? <>. Anything above <b className="font-medium text-foreground">{usd(threshold)}</b> waits for your OK.</> : ", with no extra OK needed."}
             </p>
           )}

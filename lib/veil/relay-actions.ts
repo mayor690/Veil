@@ -32,9 +32,9 @@ const REFRESH = "veil:relay-refresh";
 export const refreshRelay = () => { try { window.dispatchEvent(new Event(REFRESH)); } catch { /* no window */ } };
 
 export type RelayState = {
-  /** The relay is deployed and this server's auto-pay wallet knows it. */
+  /** The relay is deployed and this server's Auto Pay Agent knows it. */
   deployed: boolean;
-  /** The auto-pay wallet is allowed for this wallet and has gas. */
+  /** The Auto Pay Agent is allowed for this wallet and has gas. */
   agentReady: boolean;
   /** The relay may send from the private balance. */
   operator: boolean;
@@ -73,7 +73,7 @@ export function useRelayState(owner?: Address): RelayState {
 }
 
 /**
- * Whether a send, share or shield can go through the auto-pay wallet right now, and which way you chose.
+ * Whether a send, share or shield can go through the Auto Pay Agent right now, and which way you chose.
  * `auto` is true only when everything is switched on AND you haven't chosen to pay yourself.
  */
 export function useFeeChoice(owner?: Address, need: { operator?: boolean; allowance?: bigint; relay?: boolean } = {}) {
@@ -91,13 +91,13 @@ export function useFeeChoice(owner?: Address, need: { operator?: boolean; allowa
 async function postRelay(req: RelayRequest): Promise<Hex> {
   const res = await fetch("/api/agent/relay", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(req), cache: "no-store" });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok || typeof data.hash !== "string") throw new Error(typeof data.error === "string" ? data.error : "The auto-pay wallet couldn’t send this right now.");
+  if (!res.ok || typeof data.hash !== "string") throw new Error(typeof data.error === "string" ? data.error : "The Auto Pay Agent couldn’t send this right now.");
   return data.hash as Hex;
 }
 
-/** Ask the wallet to sign one request, then hand it to the auto-pay wallet. The signature is the only permission it gets. */
+/** Ask the wallet to sign one request, then hand it to the Auto Pay Agent. The signature is the only permission it gets. */
 async function signAndRelay(owner: Address, action: RelayAction): Promise<Hex> {
-  if (!RELAY_ADDRESS) throw new Error("Sending through the auto-pay wallet isn’t set up yet.");
+  if (!RELAY_ADDRESS) throw new Error("Sending through the Auto Pay Agent isn’t set up yet.");
   const wallet = getWalletClient(owner);
   const chainId = wallet.chain?.id ?? (await publicClient.getChainId());
   const nonce = randomNonce();
@@ -117,10 +117,10 @@ async function signAndRelay(owner: Address, action: RelayAction): Promise<Hex> {
 
 /**
  * Send private money to up to 10 people per signature. The amounts are encrypted here for the relay, so the server never
- * sees them. One signature covers a whole group of up to 10, and the auto-pay wallet pays the network fee.
+ * sees them. One signature covers a whole group of up to 10, and the Auto Pay Agent pays the network fee.
  */
 export async function relaySend(owner: Address, lines: { to: Address; amount: bigint }[], onUpdate?: (r: BatchLineResult[]) => void): Promise<{ results: BatchLineResult[] }> {
-  if (!RELAY_ADDRESS) throw new Error("Sending through the auto-pay wallet isn’t set up yet.");
+  if (!RELAY_ADDRESS) throw new Error("Sending through the Auto Pay Agent isn’t set up yet.");
   for (const l of lines) { if (!isAddress(l.to)) throw new Error("Enter a valid wallet address."); if (isSelf(l.to, owner)) throw new Error(SELF_MESSAGE); if (l.amount <= 0n) throw new Error("Enter an amount above $0."); }
   const results: BatchLineResult[] = lines.map((l) => ({ to: l.to, state: "queued" }));
   const publish = () => onUpdate?.(results.map((r) => ({ ...r })));
@@ -146,7 +146,7 @@ export async function relaySend(owner: Address, lines: { to: Address; amount: bi
   return { results };
 }
 
-/** Move public USDC into the private balance. You sign the exact amount, the auto-pay wallet pays the network fee. */
+/** Move public USDC into the private balance. You sign the exact amount, the Auto Pay Agent pays the network fee. */
 export async function relayShield(owner: Address, amount: bigint): Promise<Tx> {
   if (amount <= 0n) throw new Error("Enter an amount above $0.");
   const hash = await signAndRelay(owner, { kind: "shield", amount: amount.toString() });
@@ -168,11 +168,11 @@ async function publicProof(owner: Address, requestId: Hex): Promise<{ cleartext:
 }
 
 /**
- * Move private money to your public balance. You sign the exact amount, the auto-pay wallet requests it and pays for it,
+ * Move private money to your public balance. You sign the exact amount, the Auto Pay Agent requests it and pays for it,
  * then pays to finish it too. The money goes to you and only you: that is built into the contract.
  */
 export async function relayUnshield(owner: Address, amount: bigint): Promise<Tx> {
-  if (!RELAY_ADDRESS) throw new Error("Sending through the auto-pay wallet isn’t set up yet.");
+  if (!RELAY_ADDRESS) throw new Error("Sending through the Auto Pay Agent isn’t set up yet.");
   if (amount <= 0n) throw new Error("Enter an amount above $0.");
   const enc = await encryptUint64([amount], DEFAULT_TOKEN.confidential, RELAY_ADDRESS);
   const requested = await signAndRelay(owner, { kind: "unshield", amount: enc.handles[0], inputProof: enc.proof });
@@ -195,7 +195,7 @@ export async function relayUnshield(owner: Address, amount: bigint): Promise<Tx>
 
 /** Let the relay send from your private balance, but only what you sign for. `days` is how long the permission lasts. */
 export async function enableRelaySending(owner: Address, days = 30): Promise<Tx> {
-  if (!RELAY_ADDRESS) throw new Error("Sending through the auto-pay wallet isn’t set up yet.");
+  if (!RELAY_ADDRESS) throw new Error("Sending through the Auto Pay Agent isn’t set up yet.");
   const until = Math.floor(Date.now() / 1000) + days * 86_400;
   const tx = await send(owner, { address: TOKENS.cusdc, abi: cusdcAbi, functionName: "setOperator", args: [RELAY_ADDRESS, until] });
   logSecurity("permission-on", `Auto-pay sends allowed for ${days} days · ${deviceName()}`);
@@ -204,7 +204,7 @@ export async function enableRelaySending(owner: Address, days = 30): Promise<Tx>
 }
 
 export async function disableRelaySending(owner: Address): Promise<Tx> {
-  if (!RELAY_ADDRESS) throw new Error("Sending through the auto-pay wallet isn’t set up yet.");
+  if (!RELAY_ADDRESS) throw new Error("Sending through the Auto Pay Agent isn’t set up yet.");
   const tx = await send(owner, { address: TOKENS.cusdc, abi: cusdcAbi, functionName: "setOperator", args: [RELAY_ADDRESS, 0] });
   logSecurity("permission-off", `Auto-pay sends turned off · ${deviceName()}`);
   refreshRelay();
@@ -213,13 +213,13 @@ export async function disableRelaySending(owner: Address): Promise<Tx> {
 
 /** Let the relay pull public USDC for Shield, up to `amount` (default a safe cap). Remove it any time with `amount` 0. */
 export async function setRelayAllowance(owner: Address, amount = RELAY_ALLOWANCE_USDC): Promise<Tx> {
-  if (!RELAY_ADDRESS) throw new Error("Sending through the auto-pay wallet isn’t set up yet.");
+  if (!RELAY_ADDRESS) throw new Error("Sending through the Auto Pay Agent isn’t set up yet.");
   const tx = await send(owner, { address: TOKENS.usdc, abi: usdcAbi, functionName: "approve", args: [RELAY_ADDRESS, parseUnits(amount, TOKENS.decimals)] });
   refreshRelay();
   return tx;
 }
 
-/** Test networks: have the auto-pay wallet mint test USDC to you. One free signature, and the auto-pay wallet pays the fee. */
+/** Test networks: have the Auto Pay Agent mint test USDC to you. One free signature, and the Auto Pay Agent pays the fee. */
 export async function mintViaAgent(owner: Address, amount: bigint): Promise<Tx> {
   const whole = formatUnits(amount, TOKENS.decimals);
   if (Number(whole) > MAX_MINT_USDC) throw new Error(`You can get up to ${MAX_MINT_USDC.toLocaleString()} test USDC at a time.`);
@@ -236,13 +236,13 @@ export async function mintViaAgent(owner: Address, amount: bigint): Promise<Tx> 
   try {
     const res = await fetch("/api/agent/mint", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...request, signature }), cache: "no-store" });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok || typeof data.hash !== "string") throw new Error(typeof data.error === "string" ? data.error : "The auto-pay wallet couldn’t get test USDC right now.");
+    if (!res.ok || typeof data.hash !== "string") throw new Error(typeof data.error === "string" ? data.error : "The Auto Pay Agent couldn’t get test USDC right now.");
     return { hash: data.hash as Hex };
   } finally { setStage(null); }
 }
 
 /**
- * Put money in the private balance with the auto-pay wallet paying the network fees: get test USDC if short (one free
+ * Put money in the private balance with the Auto Pay Agent paying the network fees: get test USDC if short (one free
  * signature), then shield it (one signature for the exact amount). If the relay's USDC allowance is too low, it is raised
  * first with a normal transaction from your wallet.
  */

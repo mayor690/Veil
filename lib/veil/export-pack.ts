@@ -172,7 +172,7 @@ Schedule note from the app: **${scheduleNote}** (documentation only; your cron d
 
 1. **Create an agent wallet** (fresh key). Fund it with test BNB for gas on BNB Chain Testnet.
 2. **Approve the agent in Veil**  
-   Open [Auto-pay](https://agentic-veil.vercel.app/runs), paste the agent address under "Auto-pay wallet", and allow it (\`setAgent\`). The owner wallet signs this once.
+   Open [Auto-pay](https://agentic-veil.vercel.app/runs), paste the agent address under "Auto Pay Agent", and allow it (\`setAgent\`). The owner wallet signs this once.
 3. **Copy env**  
    Copy \`.env.example\` to \`.env\` (or Vercel project env). Set:
    - \`AGENT_PRIVATE_KEY\` — the agent key only (never the owner key)

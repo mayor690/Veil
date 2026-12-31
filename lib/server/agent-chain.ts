@@ -2,7 +2,7 @@ import { createPublicClient, createWalletClient, http, isAddress, type Address, 
 import { privateKeyToAccount } from "viem/accounts";
 import { bscTestnet } from "viem/chains";
 
-/** Server-side chain access for the auto-pay wallet. The key never leaves this file's process. */
+/** Server-side chain access for the Auto Pay Agent. The key never leaves this file's process. */
 export type AgentChain = ReturnType<typeof agentChain>;
 
 const env = (name: string) => process.env[name]?.trim() || undefined;

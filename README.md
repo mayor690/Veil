@@ -43,7 +43,7 @@ Connect a browser wallet (MetaMask, Rabby, Coinbase Wallet) or, on a phone, use 
 | | |
 | --- | --- |
 | The encrypted logic | [`contracts/src/VeilPayroll.sol`](contracts/src/VeilPayroll.sol) and its [design doc](contracts/VeilPayroll-design.md) |
-| The optional sign-once contract | [`contracts/src/VeilRelay.sol`](contracts/src/VeilRelay.sol) and its [design doc](contracts/VeilRelay-design.md): you sign one typed request, the chain checks it, an auto-pay wallet pays the fee. No owner, no pause, no upgrade, holds no funds |
+| The optional sign-once contract | [`contracts/src/VeilRelay.sol`](contracts/src/VeilRelay.sol) and its [design doc](contracts/VeilRelay-design.md): you sign one typed request, the chain checks it, an Auto Pay Agent pays the fee. No owner, no pause, no upgrade, holds no funds |
 | Tests | **334 passing across 15 suites**, including fuzz and invariant tests (funds conserved, nothing held at rest, replay and tamper checks). Run `forge test` |
 | Privacy model and limits | [docs/PRIVACY_MODEL.md](docs/PRIVACY_MODEL.md), [Status and limits](#status-and-limits) |
 | Live contracts | [Live contracts](#live-contracts-bnb-chain-testnet), all verifiable on BscScan |
@@ -54,7 +54,7 @@ Connect a browser wallet (MetaMask, Rabby, Coinbase Wallet) or, on a phone, use 
 2. **More → Spending rules**: make a rule. Daily and weekly limits are encrypted in your browser before they leave it.
 3. **Send** to one person, or **Several people** (no rule needed). Open **Activity** and tap the eye: amounts are hidden until you choose to reveal them.
 4. **Share proof** of one payment with an expiry. **Activity → Proofs you shared** shows the countdown and lets you extend or end it.
-5. **More → Auto-pay wallet**: switch on the optional wallet that sends what you signed and pays the network fee, without ever seeing an amount.
+5. **More → Auto Pay Agent**: switch on the optional wallet that sends what you signed and pays the network fee, without ever seeing an amount.
 6. Sign in on a second device: your contacts and saved pay runs come back from an encrypted backup the server cannot read.
 
 This is a testnet prototype with an internal review and static analysis, not an independent audit.
@@ -126,8 +126,8 @@ Veil is built to feel like a simple banking app. The app uses plain words: your 
 | **Activity** | Payments grouped by day with **Paid**, **Needs your OK** and **Not sent** status. Approve or decline held payments, **Share proof** of one payment, print a monthly statement, export CSV. A **Received** tab shows payments to you, with two small actions: **Request money** (make a link to get paid) and **Pay a request** (paste one you were sent) |
 | **More → Spending rules** | Daily and weekly limits and the amount above which a payment needs your OK. Pause a rule, add or remove people. When you make a rule or a schedule, search your saved payees by name or `@username`, not only by wallet address |
 | **More → Payees** | An address book with names, roles and optional `@handles`, with encrypted backup, file export and import (see below) |
-| **More → Auto-pay** | Save a payment schedule (weekly, monthly or one-time) and run it in a tap, or let an auto-pay wallet send it. Preflight checks and retry included. Your saved runs are in the encrypted backup, so they come with you to a new device |
-| **More → Auto-pay wallet** | One page for the optional auto-pay wallet: its status and gas, a short setup (allow the wallet, allow sends, allow shielding), what it can and can't do, a pause switch, and an advanced box for your own wallet. Auto-pay shows a small notice so you always see it is on |
+| **More → Auto-pay** | Save a payment schedule (weekly, monthly or one-time) and run it in a tap, or let an Auto Pay Agent send it. Preflight checks and retry included. Your saved runs are in the encrypted backup, so they come with you to a new device |
+| **More → Auto Pay Agent** | One page for the optional Auto Pay Agent: its status and gas, a short setup (allow the wallet, allow sends, allow shielding), what it can and can't do, a pause switch, and an advanced box for your own wallet. Auto-pay shows a small notice so you always see it is on |
 | **More → Insights** | Spending by day, how long your money lasts, and how close each rule is to its limits |
 | **More → Settings** | Four tabs. **Account** (wallet details, profile, contacts backup, sign out). **Security** (security activity, sending permission, privacy). **Preferences** (display currency, appearance, notifications, auto-pay). **About** (what is private and public, network and contract addresses, help, reset) |
 | **More → Help** | Plain answers to common questions, a button that copies support details (no balances or amounts), and a link to report an issue |
@@ -155,7 +155,7 @@ Sign-in is one sheet. A wallet comes first: one list shows every wallet installe
 
 - **One person (quick send).** Sends straight from your private balance with a confidential token transfer. No spending rule is involved. Turn on "Use a spending rule" to send under a rule instead, which adds limits and asks for your OK on big payments. If you have no rule yet, an "Everyday spending" rule is created (up to $10,000 a day, $25,000 a week, your OK above $5,000). Quick sends are labelled **Sent** (payments under a rule or Auto-pay are **Paid**) and are listed in Activity and on Home, and show up under "Quick sends to you" for the person paid.
 - **Several people.** Optional, like quick send: no spending rule is needed. Pick people from your saved payees (or search a name, `@username` or address), then give everyone the same amount, split a total equally, or set custom amounts. Import rows from a spreadsheet (`@handle, amount` or `0x…, amount`). Everyone is paid straight from your private balance. A wallet that can approve several calls together (batched calls) asks you once for everyone, and any other wallet asks once per person. Turn on **Spending rule** to pay under a rule's limits instead, and to save the list as a schedule.
-- **How it is sent.** Every payment is its own private transfer. Without a rule, one tap sends them all and your wallet confirms once if it supports batched calls, otherwise once per person. Under a rule on the v2 contract, up to 5 people go in one confirmation, and anyone not yet on the rule takes one extra confirmation each. **Sign once** (rule payments only): you sign one free message and the auto-pay wallet sends them all and pays the network fee.
+- **How it is sent.** Every payment is its own private transfer. Without a rule, one tap sends them all and your wallet confirms once if it supports batched calls, otherwise once per person. Under a rule on the v2 contract, up to 5 people go in one confirmation, and anyone not yet on the rule takes one extra confirmation each. **Sign once** (rule payments only): you sign one free message and the Auto Pay Agent sends them all and pays the network fee.
 - **Needs your OK.** Payments above your limit wait for you in Activity.
 - **Display currency.** Pick a currency with a flag (for example EUR, BRL, CNY, NGN, GHS). Balances and amounts are shown converted. Money and typed amounts stay USDC. Rates come from Chainlink FX price feeds (Ethereum mainnet), ECB reference rates via Frankfurter, and CoinGecko for currencies the other two do not cover, and are approximate.
 
@@ -163,8 +163,8 @@ Sign-in is one sheet. A wallet comes first: one list shows every wallet installe
 
 On the test network Veil can top up a wallet with test BNB so a brand-new wallet (a Google or email wallet starts with none) can get going. It is deliberately narrow now:
 
-- **One setup top-up.** The first time a wallet needs it, Veil sends enough test BNB for the whole first-time setup (allow the auto-pay wallet, allow sends, allow shielding, get test money, shield). It happens once per wallet.
-- **After that, only two things.** Getting money in (test money, the allowance, Shield) and renewing sending permission, which only your own wallet can do. Everything else is paid by the auto-pay wallet (see below) or by you.
+- **One setup top-up.** The first time a wallet needs it, Veil sends enough test BNB for the whole first-time setup (allow the Auto Pay Agent, allow sends, allow shielding, get test money, shield). It happens once per wallet.
+- **After that, only two things.** Getting money in (test money, the allowance, Shield) and renewing sending permission, which only your own wallet can do. Everything else is paid by the Auto Pay Agent (see below) or by you.
 - **You still sign every transaction.** The top-up only sends test BNB to the wallet that asked, from a separate key that can do nothing else. Wallets with 0.02 test BNB or more are never topped up. Past a limit, or if anything fails, the app carries on and you pay the fee.
 - **Kill switch.** `SPONSORSHIP_ENABLED=false` turns it off. `SPONSOR_PRIVATE_KEY` (a dedicated test wallet), `SPONSORSHIP_DAILY_TX_LIMIT` (default 12) and `SPONSORSHIP_DAILY_GAS_BUDGET` (default 0.5) control it. It needs the same storage keys as contact backups.
 
@@ -188,7 +188,7 @@ Each card in Activity, Received and Quick sends has a small eye. It shows that o
 
 ### Owner panel
 
-`/admin` is a read-first panel for you, the owner. It shows what is configured, today's network-fee budget, the relayer and auto-pay wallet balances, and a log of what owners did, with kill switches for **network fee sponsorship**, **buying USDC** and **new @username claims**. A switch can only turn a feature off on top of its normal settings, and it takes effect within seconds. It never shows keys, user balances or amounts, and it cannot move money.
+`/admin` is a read-first panel for you, the owner. It shows what is configured, today's network-fee budget, the relayer and Auto Pay Agent balances, and a log of what owners did, with kill switches for **network fee sponsorship**, **buying USDC** and **new @username claims**. A switch can only turn a feature off on top of its normal settings, and it takes effect within seconds. It never shows keys, user balances or amounts, and it cannot move money.
 
 - **Who can open it.** Only the wallet addresses in `ADMIN_ADDRESSES` (comma separated). `OWNER_ADDRESS` counts too. One signature from an owner wallet opens it for an hour. It is not linked from the app, and it needs the storage keys.
 - **Limits and keys** (fee limits, budgets, provider keys) are still changed in your environment settings. Editing them from the panel would mean storing secrets in the app, and I'd rather keep them out.
@@ -200,15 +200,15 @@ Each card in Activity, Received and Quick sends has a small eye. It shows that o
 
 ### Sign once, auto-pay pays the fee (optional)
 
-An optional second way to pay network fees. Everything is still your decision and your signature: the auto-pay wallet only carries what you signed to the chain and pays the fee.
+An optional second way to pay network fees. Everything is still your decision and your signature: the Auto Pay Agent only carries what you signed to the chain and pays the fee.
 
 - **What it covers.** Quick send, sending to several people, **Share proof** (one payment or many, and extending or ending a share), **Add money** (shielding, and getting test money on the test network), and **Withdraw** (including finishing the withdrawal).
-- **How it works.** For sends, Shield and Withdraw you sign one typed request that fixes every detail: who, which encrypted amounts, the exact USDC amount for Shield, a one-time number and a deadline of 10 minutes. A small contract, `VeilRelay` (`contracts/src/VeilRelay.sol`), checks the signature and does exactly that, once. It has no owner, no pause and no upgrade, and it holds no funds. Amounts are encrypted on your device for the relay, so the auto-pay wallet and the server never see them. Withdraw can only pay yourself. A free message signature covers getting test USDC.
-- **Setup (once).** **Auto-pay, then Auto-pay wallet, then "Sign once, auto-pay pays the fee"** has one button that allows the auto-pay wallet, lets the relay send for 30 days at a time, and lets it pull up to 10,000 USDC for Shield (only the exact amount you sign each time). Each item can be turned off.
+- **How it works.** For sends, Shield and Withdraw you sign one typed request that fixes every detail: who, which encrypted amounts, the exact USDC amount for Shield, a one-time number and a deadline of 10 minutes. A small contract, `VeilRelay` (`contracts/src/VeilRelay.sol`), checks the signature and does exactly that, once. It has no owner, no pause and no upgrade, and it holds no funds. Amounts are encrypted on your device for the relay, so the Auto Pay Agent and the server never see them. Withdraw can only pay yourself. A free message signature covers getting test USDC.
+- **Setup (once).** **Auto-pay, then Auto Pay Agent, then "Sign once, auto-pay pays the fee"** has one button that allows the Auto Pay Agent, lets the relay send for 30 days at a time, and lets it pull up to 10,000 USDC for Shield (only the exact amount you sign each time). Each item can be turned off.
 - **Choosing per action.** Every screen that supports it shows **Auto-pay · sign once** or **I pay the fee**. Your choice is remembered on this device.
-- **Not covered, by design.** Spending rules and schedules, approving or declining payments waiting for your OK, changing the auto-pay wallet, bank cash outs, naira top-ups, and Transak. Renewing sending permission also stays with your own wallet, because the token only accepts it from you.
-- **Network fees.** Veil's relayer now gives one first-time setup top-up per wallet (sized for the whole setup), then covers only getting money in (test money, allowance, Shield) and renewing sending permission. All other ongoing fees are paid by the auto-pay wallet or by you.
-- **Safety checks on the server.** It only relays for wallets that allowed the auto-pay wallet onchain and have not paused it. It simulates each call first, so a wrong signature or a missing permission costs nothing, and rate limits apply.
+- **Not covered, by design.** Spending rules and schedules, approving or declining payments waiting for your OK, changing the Auto Pay Agent, bank cash outs, naira top-ups, and Transak. Renewing sending permission also stays with your own wallet, because the token only accepts it from you.
+- **Network fees.** Veil's relayer now gives one first-time setup top-up per wallet (sized for the whole setup), then covers only getting money in (test money, allowance, Shield) and renewing sending permission. All other ongoing fees are paid by the Auto Pay Agent or by you.
+- **Safety checks on the server.** It only relays for wallets that allowed the Auto Pay Agent onchain and have not paused it. It simulates each call first, so a wrong signature or a missing permission costs nothing, and rate limits apply.
 
 ### Collapsible Activity sections
 
@@ -399,7 +399,7 @@ curl -X POST "https://use-veil-privacy.vercel.app/api/agent/run" \
 
 The runner encrypts each amount with the Zama SDK, calls `pay` as the agent, and reports a result per line. It skips with a reason if payouts are paused, the wallet is not an approved agent, or a recipient is not allowed, and it flags an agent wallet that is out of gas. An idempotency key (`owner:policyId:UTC-date`) stops the same day being paid twice when the host can keep state.
 
-- **Automatic payments (v2 contract):** on a spending-rule schedule, tap **Automatic**. The contract keeps the schedule, and your auto-pay wallet runs it on each due date with no signature. [`vercel.json`](vercel.json) calls `/api/agent/tick` daily at 09:30 UTC. Vercel's free plan allows daily jobs; for faster runs point any scheduler at `/api/agent/tick` with the same `CRON_SECRET`.
+- **Automatic payments (v2 contract):** on a spending-rule schedule, tap **Automatic**. The contract keeps the schedule, and your Auto Pay Agent runs it on each due date with no signature. [`vercel.json`](vercel.json) calls `/api/agent/tick` daily at 09:30 UTC. Vercel's free plan allows daily jobs; for faster runs point any scheduler at `/api/agent/tick` with the same `CRON_SECRET`.
 - **Vercel Cron:** [`vercel.json`](vercel.json) also calls `/api/agent/run` on Mondays at 09:00 UTC. Vercel sends the `CRON_SECRET` as a Bearer token. Change the schedule there.
 - **Any other scheduler** that can send the Bearer token works the same way.
 
@@ -432,7 +432,7 @@ Only a testnet is configured. Moving to a real-money network needs its own revie
 | Variable | Scope | Purpose |
 | --- | --- | --- |
 | `NEXT_PUBLIC_VEIL_PAYROLL_ADDRESS` | Public | Deployed `VeilPayroll`. Empty means demo mode |
-| `NEXT_PUBLIC_VEIL_RELAY_ADDRESS` | Public | Optional. The deployed `VeilRelay` contract. Turns on the optional "sign once, auto-pay wallet pays the fee" paths for sends, Shield, Withdraw and proof sharing. Empty keeps everything as "I pay the fee". The server reads the same value (or `VEIL_RELAY_ADDRESS`) |
+| `NEXT_PUBLIC_VEIL_RELAY_ADDRESS` | Public | Optional. The deployed `VeilRelay` contract. Turns on the optional "sign once, Auto Pay Agent pays the fee" paths for sends, Shield, Withdraw and proof sharing. Empty keeps everything as "I pay the fee". The server reads the same value (or `VEIL_RELAY_ADDRESS`) |
 | `NEXT_PUBLIC_VEIL_PREVIOUS_PAYROLL_ADDRESS` | Public | Optional. An earlier `VeilPayroll` contract whose payments show read-only under **Activity → Previous contract**. Empty uses v1 when the address above is the published v2 contract. `none` hides it |
 | `NEXT_PUBLIC_SITE_URL` | Public | Canonical origin for absolute social-card URLs |
 | `NEXT_PUBLIC_PRIVY_APP_ID` | Public | [Privy](https://dashboard.privy.io) app ID that turns on "Continue with Google or email" (an embedded wallet). Empty hides the option |
@@ -504,7 +504,7 @@ app/api/rates/           Display-currency rates (Chainlink, ECB, CoinGecko)
 components/live/         Contract-backed UI: dashboard, policies, activity, spend chart
 components/payouts/      Pay, multi-person pay, CSV import, fund and agent cards
 components/runs/         Pay-run editor and executor
-components/agent/        The Auto-pay wallet page
+components/agent/        The Auto Pay Agent page
 components/admin/        Owner panel, including contract deploy and admin hand-over
 components/payees/       Address book and contacts backup card
 components/settings/     Settings building blocks (grouped sections, switches)
@@ -544,11 +544,11 @@ docs/                    Privacy model, submission checklist, screenshots
 - [x] Shield and unshield via Zama confidential wrappers
 - [x] Agent role with no read access, pause switch, selective disclosure
 - [x] Multi-person payouts (with or without a spending rule), CSV import, saved pay runs, payees and `@handles`
-- [x] Onchain automatic schedules, run by the auto-pay wallet
+- [x] Onchain automatic schedules, run by the Auto Pay Agent
 - [x] One-signature runs and scheduled agent pay runs (owner approves over-threshold)
 - [x] Expiring Share proof, with a live countdown, expiring-soon alerts, and extend or end access
-- [x] Sign once, auto-pay wallet pays the fee: a small ownerless relay contract for sends, Shield, Withdraw and proof sharing
-- [x] A dedicated Auto-pay wallet page with setup, status and a pause switch
+- [x] Sign once, Auto Pay Agent pays the fee: a small ownerless relay contract for sends, Shield, Withdraw and proof sharing
+- [x] A dedicated Auto Pay Agent page with setup, status and a pause switch
 - [x] Encrypted backup of contacts **and saved pay runs**, so a new device picks up where you left off
 - [x] Optional contract fee support, with fee-aware screens and an admin hand-over in two steps
 - [x] Owner panel with kill switches, plus wallet-based deploy of the payroll and relay contracts (no private key)

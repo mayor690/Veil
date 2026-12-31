@@ -290,7 +290,7 @@ export type ScheduleInput = {
   lines: { to: Address; amount: bigint }[];
 };
 
-/** Create an automatic payment. Amounts are encrypted in the browser; the auto-pay wallet runs it on each due date. */
+/** Create an automatic payment. Amounts are encrypted in the browser; the Auto Pay Agent runs it on each due date. */
 export async function createSchedule(account: Address, s: ScheduleInput): Promise<Tx> {
   if (s.lines.length === 0 || s.lines.length > 25) throw new Error("Add between 1 and 25 people.");
   for (const l of s.lines) if (isSelf(l.to, account)) throw new Error(SELF_MESSAGE);
@@ -397,7 +397,7 @@ export async function grantPaymentAudits(
   return last;
 }
 
-/** What the owner signs so anyone (here, the auto-pay wallet) can submit a share and pay the network fee. */
+/** What the owner signs so anyone (here, the Auto Pay Agent) can submit a share and pay the network fee. */
 export type ShareRequest = { owner: Address; ids: number[]; auditor: Address; expiresAt: number; deadline: number; signature: `0x${string}` };
 
 export async function signShareRequest(account: Address, ids: number[], auditor: Address, expiresAt: number): Promise<ShareRequest> {
@@ -426,7 +426,7 @@ export async function signShareRequest(account: Address, ids: number[], auditor:
   }
 }
 
-/** Sign once, then the auto-pay wallet submits the share and pays the network fee. Falls back to the caller on failure. */
+/** Sign once, then the Auto Pay Agent submits the share and pays the network fee. Falls back to the caller on failure. */
 export async function shareViaAgent(account: Address, ids: number[], auditor: string, expiresAt: number): Promise<Tx> {
   if (!isAddress(auditor)) throw new Error("Enter a valid wallet address to share with.");
   if (ids.length === 0 || ids.length > SHARE_CHUNK) throw new Error(`Share up to ${SHARE_CHUNK} payments at a time.`);
@@ -435,7 +435,7 @@ export async function shareViaAgent(account: Address, ids: number[], auditor: st
   try {
     const res = await fetch("/api/agent/share", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(request) });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok || typeof data.hash !== "string") throw new Error(typeof data.error === "string" ? data.error : "The auto-pay wallet couldn’t share this right now.");
+    if (!res.ok || typeof data.hash !== "string") throw new Error(typeof data.error === "string" ? data.error : "The Auto Pay Agent couldn’t share this right now.");
     void recordShare(data.hash);
     for (const id of ids) rememberShare(account, id, auditor);
     logSecurity("proof-shared", `${ids.length} payments shared with ${auditor.slice(0, 6)}…${auditor.slice(-4)}`);
