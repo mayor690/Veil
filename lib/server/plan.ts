@@ -14,6 +14,8 @@ const SETTINGS_KEY = "veil:plan:settings";
 const PRO_SET = "veil:plan:pros";
 const planKey = (a: string) => `veil:plan:of:${a.toLowerCase()}`;
 const txKey = (h: string) => `veil:plan:tx:${h.toLowerCase()}`;
+/** Set while a wallet has a Pro-payment fee top-up it has not yet used for a verified payment. See the sponsor. */
+export const planDripKey = (a: string) => `veil:plan:drip:${a.toLowerCase()}`;
 
 type Stored = { validUntil: number };
 
@@ -141,6 +143,8 @@ export async function creditPayment(hash: `0x${string}`): Promise<Credit> {
   }
   try {
     const validUntil = await extend(payer, PERIOD_DAYS[period]);
+    // A verified payment settles the fee top-up, so the wallet can get another for its next renewal.
+    await cmd(["DEL", planDripKey(payer)]).catch(() => undefined);
     return { ok: true, wallet: payer, days: PERIOD_DAYS[period], period, validUntil };
   } catch {
     await cmd(["DEL", txKey(hash)]).catch(() => {});

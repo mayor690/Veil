@@ -1,6 +1,6 @@
 "use client";
 import { FeeNote } from "@/components/ui/fee-note";
-import { asPlanPayment } from "@/lib/veil/sponsor";
+import { asPlanPayment, prefundPlanPayment } from "@/lib/veil/sponsor";
 import { useState } from "react";
 import { formatUnits, type Address } from "viem";
 import { Check, Crown, Download, Loader2 } from "lucide-react";
@@ -42,6 +42,8 @@ export function UpgradeSheet({ address, onClose }: { address: Address; onClose: 
     setBusy(true);
     try {
       // On a test network there is free test money, so top up first if the public balance is short.
+      // One small top-up for the whole payment, if the wallet is low on test BNB.
+      await prefundPlanPayment(address, short && info.testnet);
       if (short && info.testnet) await asPlanPayment(() => act.mintTestUsdc(address, units - have + 1_000_000n));
       else if (short) throw new Error("Your public balance is too low. Add USDC to your wallet first.");
       const out = await payForPlan(address, period, info);

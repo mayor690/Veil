@@ -1,4 +1,6 @@
 "use client";
+import { usdcAbi } from "@/lib/veil/abi";
+import { DEFAULT_TOKEN } from "@/lib/veil/tokens";
 import { usePlan } from "@/lib/veil/plan";
 import { useEffect, useState } from "react";
 import { toFunctionSelector, getAbiItem, type Abi, type AbiFunction, type Address } from "viem";
@@ -61,6 +63,16 @@ const COVERED = ["mint", "approve", "wrap", "setOperator", "setAgent"];
 /** Buying Pro: anyone can have the fee covered for getting test money and the one public transfer. */
 const PLAN_COVERED = ["mint", "transfer"];
 let purpose: "plan" | undefined;
+
+/**
+ * Ask once for the network fee of a whole Pro payment (getting test money, if needed, plus the one transfer), so a wallet
+ * only ever needs a single small top-up for it.
+ */
+export function prefundPlanPayment(account: Address, withMint: boolean): Promise<SponsorOutcome> {
+  const underlying = DEFAULT_TOKEN.underlying;
+  const calls: Call[] = [...(withMint ? [{ to: underlying, abi: usdcAbi as Abi, fn: "mint" }] : []), { to: underlying, abi: usdcAbi as Abi, fn: "transfer" }];
+  return asPlanPayment(() => sponsorFor(account, calls));
+}
 export async function asPlanPayment<T>(fn: () => Promise<T>): Promise<T> {
   purpose = "plan";
   try { return await fn(); } finally { purpose = undefined; }

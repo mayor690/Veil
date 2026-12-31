@@ -3,6 +3,7 @@ import { flagOff } from "@/lib/server/admin";
 import { isAddress } from "viem";
 import { checkIntents, fund, proOnlyGas, quota, readSponsorToken, setupDone, sponsorshipEnabled, DAILY_TX_LIMIT } from "@/lib/server/sponsor";
 import { clientIp, fail, guard, noStore } from "@/lib/server/handle-http";
+import { clientIpOf } from "@/lib/server/ip";
 
 export const runtime = "nodejs";
 export const maxDuration = 45;
@@ -28,7 +29,7 @@ export async function POST(req: Request) {
   const checked = checkIntents(body?.intents);
   if (!checked.ok) return fail(checked.error, 400);
   try {
-    const res = await fund(owner, checked, body?.purpose === "plan" ? "plan" : undefined);
+    const res = await fund(owner, checked, body?.purpose === "plan" ? "plan" : undefined, clientIpOf(req));
     if (!res.ok) return NextResponse.json({ error: res.error, reason: res.reason }, { status: res.status, headers: noStore });
     return NextResponse.json({ covered: res.covered, funded: res.funded, hash: res.hash, amount: res.amount }, { headers: noStore });
   } catch {

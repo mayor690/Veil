@@ -7,7 +7,8 @@ import { TOKEN_LIST } from "@/lib/veil/tokens";
 import type { WireIntent } from "@/lib/sponsor-shared";
 import { bookConfigured, cmd, macFor } from "@/lib/server/book-store";
 import { appFee } from "@/lib/server/fee";
-import { needsPro, plansOn } from "@/lib/server/plan";
+import { needsPro, planDripKey, plansOn } from "@/lib/server/plan";
+import { underLimit } from "@/lib/server/handle-store";
 
 /**
  * Network-fee sponsorship, testnet only.
@@ -124,12 +125,20 @@ export async function setupDone(address: string): Promise<boolean> {
 }
 
 /**
- * Anyone buying (or renewing) Pro gets their network fee covered for that payment, whenever they ask, even on Free and
- * even after the first-time setup. It only covers getting test money and the one public transfer, a few times a day.
+ * Anyone buying (or renewing) Pro gets the network fee for that payment covered, whenever they ask, even on Free and
+ * even after the first-time setup. A server only sees which contract and function a top-up is for, never where the
+ * money goes next, so this is built to be worth nothing to a spammer:
+ *  - the top-up is exactly what a mint and one transfer cost, a few hundredths of a cent;
+ *  - a wallet gets one at a time, and the next only after the first was used for a payment the server verified on the
+ *    chain (or after 24 hours);
+ *  - each network address gets a handful a day;
+ *  - it draws on its own small daily pool, so it can never use up the normal fee budget.
  */
 export const PLAN_FUNCTIONS = ["mint", "transfer"];
-const PLAN_TOPUPS_PER_DAY = 3;
-const planKey = (a: string) => `veil:sp:plan:${a.toLowerCase()}:${day()}`;
+const PLAN_MIN_TOPUP = parseEther("0.0001");
+const PLAN_IP_PER_DAY = 6;
+const PLAN_DAILY_BUDGET_WEI = parseEther(process.env.PLAN_GAS_BUDGET?.trim() || "0.05");
+const planBudgetKey = () => `veil:sp:planbudget:${day()}`;
 
 /**
  * Whether ongoing top-ups are kept for Pro. Off for now, so Free keeps the ongoing fee support. Set
@@ -137,7 +146,7 @@ const planKey = (a: string) => `veil:sp:plan:${a.toLowerCase()}:${day()}`;
  */
 export const proOnlyGas = () => process.env.PLAN_PRO_ONLY_GAS?.trim().toLowerCase() === "true";
 
-export async function fund(addressRaw: string, intents: Checked & { ok: true }, purpose?: "plan"): Promise<FundResult> {
+export async function fund(addressRaw: string, intents: Checked & { ok: true }, purpose?: "plan", ip?: string): Promise<FundResult> {
   const address = getAddress(addressRaw) as Address;
   const client = pc();
   const gasPrice = await client.getGasPrice();
@@ -163,13 +172,13 @@ export async function fund(addressRaw: string, intents: Checked & { ok: true }, 
   const balance = await client.getBalance({ address });
   if (balance >= need) return { ok: true, covered: true, funded: false };
 
-  // A Pro payment has its own small daily allowance, so it never eats into the normal one.
-  const n = forPlan ? 1 : intents.names.length;
-  const k = forPlan ? planKey(address) : addrKey(address);
-  const dailyLimit = forPlan ? PLAN_TOPUPS_PER_DAY : DAILY_TX_LIMIT;
+  if (forPlan) return fundForPlan(address, need, balance, intents.names, ip);
+
+  const n = intents.names.length;
+  const k = addrKey(address);
   const used = await cmd<number>(["INCRBY", k, n]);
   if (used === n) await cmd(["EXPIRE", k, 172_800]);
-  if (used > dailyLimit) { await cmd(["DECRBY", k, n]); return { ok: false, status: 429, reason: "limit", error: "You’ve used today’s free network fees. You’ll pay the fee for this one." }; }
+  if (used > DAILY_TX_LIMIT) { await cmd(["DECRBY", k, n]); return { ok: false, status: 429, reason: "limit", error: "You’ve used today’s free network fees. You’ll pay the fee for this one." }; }
 
   let amount = need - balance;
   if (amount < MIN_TOPUP) amount = MIN_TOPUP;
@@ -186,12 +195,47 @@ export async function fund(addressRaw: string, intents: Checked & { ok: true }, 
     const wallet = createWalletClient({ account, transport: http(rpc()) });
     const hash = await wallet.sendTransaction({ to: address, value: amount, chain: null });
     await client.waitForTransactionReceipt({ hash, timeout: 30_000 });
-    if (first && !forPlan) await cmd(["SET", setupKey(address), String(Date.now())]).catch(() => undefined);
+    if (first) await cmd(["SET", setupKey(address), String(Date.now())]).catch(() => undefined);
     console.info(JSON.stringify({ sponsor: "fund", addr: `${address.slice(0, 6)}…${address.slice(-4)}`, calls: intents.names, ok: true }));
     return { ok: true, covered: false, funded: true, hash, amount: formatEther(amount) };
   } catch {
     await rollback();
     console.info(JSON.stringify({ sponsor: "fund", addr: `${address.slice(0, 6)}…${address.slice(-4)}`, calls: intents.names, ok: false }));
+    return { ok: false, status: 502, reason: "error", error: "Couldn’t cover the network fee this time. You’ll pay the fee for this one." };
+  }
+}
+
+/** The tiny, tightly limited top-up for paying for Pro. See the note above `PLAN_FUNCTIONS`. */
+async function fundForPlan(address: Address, need: bigint, balance: bigint, names: string[], ip?: string): Promise<FundResult> {
+  const client = pc();
+  const deny = (error: string, status = 429): FundResult => ({ ok: false, status, reason: "limit", error });
+  const drip = planDripKey(address);
+  // One top-up at a time per wallet: the next comes only after a verified Pro payment, or after a day.
+  const claimed = await cmd<string | null>(["SET", drip, String(Date.now()), "NX", "EX", 86_400]);
+  if (claimed !== "OK") return deny("You already have a network fee waiting for your Pro payment. Finish that payment, or you’ll pay the fee for this one.");
+  const release = () => cmd(["DEL", drip]).catch(() => undefined);
+
+  if (ip && !(await underLimit("plan-drip-ip", ip, PLAN_IP_PER_DAY, 86_400))) { await release(); return deny("Too many fee top-ups from this network today. You’ll pay the fee for this one."); }
+
+  let amount = need - balance;
+  if (amount < PLAN_MIN_TOPUP) amount = PLAN_MIN_TOPUP;
+  const units = Number((amount + UNIT - 1n) / UNIT);
+  const spent = await cmd<number>(["INCRBY", planBudgetKey(), units]);
+  if (spent === units) await cmd(["EXPIRE", planBudgetKey(), 172_800]);
+  const rollback = async () => { await release(); await cmd(["DECRBY", planBudgetKey(), units]).catch(() => undefined); };
+  if (BigInt(spent) * UNIT > PLAN_DAILY_BUDGET_WEI) { await rollback(); return { ok: false, status: 503, reason: "budget", error: "Fee top-ups for Pro payments are used up for today. You’ll pay the fee for this one." }; }
+
+  try {
+    const account = privateKeyToAccount(sponsorKey() as Hex);
+    const have = await client.getBalance({ address: account.address });
+    if (have < amount + parseEther("0.002")) { await rollback(); return { ok: false, status: 503, reason: "funds", error: "Free network fees are paused right now. You’ll pay the fee for this one." }; }
+    const wallet = createWalletClient({ account, transport: http(rpc()) });
+    const hash = await wallet.sendTransaction({ to: address, value: amount, chain: null });
+    await client.waitForTransactionReceipt({ hash, timeout: 30_000 });
+    console.info(JSON.stringify({ sponsor: "plan-fund", addr: `${address.slice(0, 6)}…${address.slice(-4)}`, calls: names, ok: true }));
+    return { ok: true, covered: false, funded: true, hash, amount: formatEther(amount) };
+  } catch {
+    await rollback();
     return { ok: false, status: 502, reason: "error", error: "Couldn’t cover the network fee this time. You’ll pay the fee for this one." };
   }
 }
