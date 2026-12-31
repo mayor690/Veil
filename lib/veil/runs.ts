@@ -77,3 +77,22 @@ export function dueLabel(run: PayRun): { text: string; tone: "warning" | "primar
 
 export const isDueSoon = (run: PayRun) => !run.done && daysUntil(run.nextDue) <= 3;
 export const runTotal = (run: PayRun) => run.lines.reduce((n, l) => n + (Number(l.amount) || 0), 0);
+
+export type Occurrence = { run: PayRun; date: string; days: number };
+
+/** Every time a recurring run falls due within the next `windowDays` days (overdue ones count as today). */
+export function upcoming(runs: PayRun[], windowDays: number): Occurrence[] {
+  const out: Occurrence[] = [];
+  for (const run of runs) {
+    if (run.done || run.cadence === "once") continue;
+    let date = run.nextDue;
+    for (let i = 0; i < 40 && daysUntil(date) <= windowDays; i++) {
+      out.push({ run, date, days: Math.max(0, daysUntil(date)) });
+      date = advance(date, run.cadence);
+    }
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** What a recurring run costs in a typical month. Weekly runs count 52 times a year. */
+export const monthlyCost = (run: PayRun) => (run.cadence === "weekly" ? (runTotal(run) * 52) / 12 : run.cadence === "monthly" ? runTotal(run) : 0);

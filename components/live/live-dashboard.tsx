@@ -28,6 +28,8 @@ import { usePayroll } from "@/lib/veil/use-live";
 import { useDirectSends } from "@/lib/veil/direct-sends";
 import { Veiled } from "@/components/privacy";
 import { PortfolioCard } from "./portfolio-card";
+import { GoalsGlance, UpcomingStrip } from "./home-extras";
+import { RowsSkeleton } from "@/components/ui/skeleton";
 import { TransactionSheet, type Detail } from "./transaction-sheet";
 import { Secret, money } from "./secret";
 
@@ -111,7 +113,7 @@ function GetStarted({ hasMoney, hasHandle, hasSent, hasPayees, onAdd, onClaim }:
 }
 
 export function LiveDashboard() {
-  const { address, snap, busy, run } = usePayroll();
+  const { address, snap, loading, busy, run } = usePayroll();
   const { state: t, shielded } = useTokenState(address);
   const [sheet, setSheet] = useState<"add" | "withdraw" | "sendout" | "cashout" | "sell">();
   const daya = useDaya();
@@ -165,12 +167,16 @@ export function LiveDashboard() {
       <NeedsOk count={held.length} />
       {(!ready || !profile.handle || payments.length + sends.length === 0 || payees.length === 0) && t && payments.length + sends.length < 3 && <GetStarted hasMoney={ready} hasHandle={!!profile.handle} hasSent={payments.length + sends.length > 0} hasPayees={payees.length > 0} onAdd={() => setSheet("add")} onClaim={() => setClaimOpen(true)} />}
 
+      <div className="mt-4 grid gap-4 empty:hidden md:grid-cols-2"><UpcomingStrip owner={address} /><GoalsGlance owner={address} /></div>
+
       <Card className="mt-6 min-w-0 overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4 md:px-6 md:py-5">
           <h2 className="font-medium">Recent activity</h2>
           <Link href="/activity" className={button("ghost", "px-3 py-1.5")}>See all</Link>
         </div>
-        {recent.length ? (
+        {loading && !snap ? (
+          <RowsSkeleton rows={4} />
+        ) : recent.length ? (
           <ul>
             {recent.map((r) => (
               <li key={r.key}>

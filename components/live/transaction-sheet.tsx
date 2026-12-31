@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { RotateCw } from "lucide-react";
 import { formatUnits, type Address } from "viem";
 import { Receipt } from "@/components/ui/receipt";
 import { Sheet } from "@/components/ui/sheet";
@@ -80,13 +81,14 @@ export function TransactionSheet({ owner, detail, policies, onClose }: { owner: 
           ]}
           note={units === undefined ? "Only you can see the amount. Show amounts to see it here." : undefined}
           hash={hash}
+          imageRows={[["To", name], ["From", COPY.privateBalance], [isDirect ? "Type" : COPY.rule, kind], ["Date", when(at)], ["Reference", reference]]}
           peekKey={peekKey}
           shareText={`Payment to ${name} on ${when(at)}${amountText ? `: ${amountText}` : ""}. Sent privately with Veil. Reference ${reference}.`}
           actions={
             <div className="space-y-3">
             <PeekButton label="Show this amount" peekKey={peekKey} user={owner} contract={peekContract} handles={peekHandles} className="w-full justify-center py-2.5" />
             <div className="grid grid-cols-2 gap-2">
-              {isDirect ? <Link href="/activity" onClick={onClose} className={button("secondary")}>All activity</Link> : <Link href="/activity" onClick={onClose} className={button("secondary")}>Open in Activity</Link>}
+              {usdValue !== undefined && usdValue > 0 && !failed ? <Link href={`/payouts?prefill=${to}&repeat=${usdValue}`} onClick={onClose} className={button("secondary")}><RotateCw className="size-4" />Send again</Link> : <Link href="/activity" onClick={onClose} className={button("secondary")}>Open in Activity</Link>}
               <button type="button" className={button("primary")} onClick={onClose}>Done</button>
             </div>
             </div>

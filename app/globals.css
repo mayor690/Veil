@@ -153,3 +153,8 @@ p { text-wrap: pretty; }
 html[data-locked] #app-root { visibility: hidden; }
 @keyframes veil-shake { 0%, 100% { transform: translateX(0) } 20% { transform: translateX(-8px) } 40% { transform: translateX(8px) } 60% { transform: translateX(-5px) } 80% { transform: translateX(5px) } }
 @media (prefers-reduced-motion: reduce) { [class*="veil-shake"] { animation: none !important; } }
+
+/* Loading placeholders: a slow sweep of light. Still when motion is reduced. */
+.veil-skeleton { background-image: linear-gradient(90deg, transparent, color-mix(in oklab, var(--color-foreground) 7%, transparent), transparent); background-size: 200% 100%; animation: veil-sweep 1.6s ease-in-out infinite; }
+@keyframes veil-sweep { from { background-position: 150% 0; } to { background-position: -50% 0; } }
+@media (prefers-reduced-motion: reduce) { .veil-skeleton { animation: none; } }

@@ -1,4 +1,5 @@
 import type { LucideIcon } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export const Page = ({ children }: { children: React.ReactNode }) => (
   <main className="mx-auto max-w-6xl overflow-x-clip px-4 pb-40 pt-6 sm:px-6 md:p-10 md:pb-12">{children}</main>
@@ -26,8 +27,8 @@ export function EmptyState({ icon: Icon, title, note, children }: { icon: Lucide
   );
 }
 export const PageSkeleton = () => (
-  <Page><div className="animate-pulse" role="status" aria-label="Loading">
-    <div className="h-8 w-40 rounded-lg bg-card" /><div className="mt-3 h-4 w-64 max-w-full rounded bg-card" />
-    <div className="mt-8 h-48 rounded-2xl bg-card" /><div className="mt-6 h-72 rounded-2xl bg-card" />
+  <Page><div role="status" aria-label="Loading">
+    <Skeleton className="h-8 w-40" /><Skeleton className="mt-3 h-4 w-64 max-w-full" />
+    <Skeleton className="mt-8 h-48 rounded-3xl" /><Skeleton className="mt-6 h-72 rounded-3xl" />
   </div></Page>
 );

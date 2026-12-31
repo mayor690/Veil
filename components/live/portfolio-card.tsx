@@ -78,7 +78,7 @@ export function PortfolioCard({
           ) : (
             known || last === undefined || !revealed ? (
               <span className="[&_.veil-bar]:from-white/40 [&_.veil-bar]:via-white/15 [&_.veil-bar]:to-white/40">
-                <Secret handle={t.cusdcHandle} width="9ch" />
+                <Secret handle={t.cusdcHandle} width="9ch" roll />
               </span>
             ) : (
               // The newest balance is still being unlocked: show the last one this device saw, softened.

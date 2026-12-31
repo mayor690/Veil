@@ -13,7 +13,17 @@ export function dismiss(id: number) {
   emit();
 }
 
+/** A light tick on phones that support it: one for good news, a double for a problem. Never blocks anything. */
+export function haptic(kind: "tap" | "success" | "error" = "tap") {
+  try {
+    if (typeof navigator === "undefined" || typeof navigator.vibrate !== "function") return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    navigator.vibrate(kind === "error" ? [18, 40, 18] : kind === "success" ? 12 : 6);
+  } catch { /* not supported */ }
+}
+
 export function notify(t: Omit<Toast, "id">) {
+  if (t.tone !== "info") haptic(t.tone);
   const id = next++;
   items = [...items.slice(-2), { ...t, id }];
   emit();

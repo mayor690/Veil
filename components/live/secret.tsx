@@ -9,6 +9,7 @@ import { TOKENS } from "@/lib/veil/config";
 import { hideAll, revealNow, useRevealed } from "@/lib/veil/revealed";
 import { formatDisplay, useCurrency } from "@/lib/currency-store";
 import { cn } from "@/lib/utils";
+import { CountUp } from "@/components/ui/count-up";
 
 /** The same amount in plain USD. Use next to inputs, where the person typed dollars. */
 export const usdMoney = (v: bigint) =>
@@ -21,13 +22,14 @@ export const money = (v: bigint) => formatDisplay(Number(formatUnits(v, TOKENS.d
  * Shows an amount only when it has been unlocked this session and the eye is on.
  * Otherwise shows a soft placeholder bar.
  */
-export function Secret({ handle, width = "6ch", maxIsOff, peekKey }: { handle: string; width?: string; maxIsOff?: boolean; peekKey?: string }) {
+export function Secret({ handle, width = "6ch", maxIsOff, peekKey, roll }: { handle: string; width?: string; maxIsOff?: boolean; peekKey?: string; /** Roll the number to its new value when it changes. */ roll?: boolean }) {
   const clear = useRevealed();
   const { revealed, peeked } = usePrivacy();
   useCurrency(); // re-render when the display currency or rates change
   const value = clear[handle];
   if (value === undefined || !(revealed || (!!peekKey && peeked.has(peekKey)))) return <Veiled show={false} width={width}>{null}</Veiled>;
   if (maxIsOff && value === 2n ** 64n - 1n) return <span className="veil-in">Off</span>;
+  if (roll) return <CountUp value={Number(formatUnits(value, TOKENS.decimals))} format={(n) => formatDisplay(n)} />;
   return <span className="veil-in tabular-nums">{money(value)}</span>;
 }
 

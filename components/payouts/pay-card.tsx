@@ -169,6 +169,9 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
     const q = new URLSearchParams(window.location.search);
     const p = q.get("prefill");
     if (p) apply(p, q.get("h") ?? undefined);
+    // "Send again" from a past payment: same person, same amount, ready to review.
+    const again = q.get("repeat");
+    if (p && again && /^\d{1,12}(\.\d{1,6})?$/.test(again)) setAmount(again);
     const on = (e: Event) => { const d = (e as CustomEvent<{ to: string; handle?: string }>).detail; if (d?.to) apply(d.to, d.handle); };
     window.addEventListener(PREFILL_RECIPIENT, on);
     return () => window.removeEventListener(PREFILL_RECIPIENT, on);

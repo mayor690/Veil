@@ -38,6 +38,8 @@ export const NAV = {
   agent: "Auto Pay Agent",
   insights: "Insights",
   earn: "Save & earn",
+  goals: "Goals",
+  subscriptions: "Subscriptions",
   settings: "Settings",
   help: "Help",
   received: "Received",

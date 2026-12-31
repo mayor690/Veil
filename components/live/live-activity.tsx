@@ -1,4 +1,5 @@
 "use client";
+import { RowsSkeleton } from "@/components/ui/skeleton";
 import { useEffect, useMemo, useState } from "react";
 import { Check, ChevronDown, Download, Link2, Loader2, ReceiptText, Search, ShieldQuestion, X } from "lucide-react";
 import { formatUnits, isAddress, type Address } from "viem";
@@ -294,7 +295,7 @@ export function LiveActivity() {
         <SharedProofs me={address} />
         <QuickSends me={address} />
         {loading && !snap ? (
-          <div className="h-40 animate-pulse rounded-3xl bg-card" role="status" aria-label="Loading activity" />
+          <div className="overflow-hidden rounded-3xl border border-border bg-card"><RowsSkeleton rows={5} /></div>
         ) : payments.length === 0 ? (
           quick.length > 0 ? null : <EmptyState icon={ReceiptText} title="No payments yet" note="Send your first payment from the Send tab. Its amount stays private." />
         ) : (
