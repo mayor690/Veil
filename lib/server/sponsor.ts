@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { createPublicClient, createWalletClient, formatEther, getAbiItem, getAddress, http, isAddress, parseAbi, parseEther, toFunctionSelector, type Abi, type AbiFunction, type Address, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { ACTIVE_NETWORK } from "@/lib/chains";
@@ -125,6 +126,8 @@ export const SETUP_FUNCTIONS = [...RARE_FUNCTIONS, "setAgent"];
 const SETUP_BUNDLE_GAS = 1_800_000n;
 const SETUP_MIN_TOPUP = parseEther("0.0002");
 const SETUP_IP_PER_DAY = 5;
+/** Strict mode: only Google or email sign-ins get the free setup top-up, one per account. Off by default. */
+const setupNeedsSignin = () => process.env.SETUP_REQUIRE_SIGNIN?.trim().toLowerCase() === "true";
 const SETUP_DAILY_BUDGET_WEI = parseEther(process.env.SETUP_GAS_BUDGET?.trim() || "0.1");
 const setupBudgetKey = () => `veil:sp:setupbudget:${day()}`;
 const setupKey = (a: string) => `veil:sp:setup:${a.toLowerCase()}`;
@@ -154,7 +157,7 @@ const planBudgetKey = () => `veil:sp:planbudget:${day()}`;
  */
 export const proOnlyGas = () => process.env.PLAN_PRO_ONLY_GAS?.trim().toLowerCase() === "true";
 
-export async function fund(addressRaw: string, intents: Checked & { ok: true }, purpose?: "plan", ip?: string, human?: () => Promise<boolean>): Promise<FundResult> {
+export async function fund(addressRaw: string, intents: Checked & { ok: true }, purpose?: "plan", ip?: string, human?: () => Promise<boolean>, identity?: () => Promise<string | undefined>): Promise<FundResult> {
   const address = getAddress(addressRaw) as Address;
   const client = pc();
   const gasPrice = await client.getGasPrice();
@@ -187,6 +190,7 @@ export async function fund(addressRaw: string, intents: Checked & { ok: true }, 
   if (first) {
     return fundSmall({ address, need, balance, names: intents.names, ip, human, label: "setup-fund", oneAtATime: `veil:sp:setupclaim:${address.toLowerCase()}`, claimTtl: 600, ipBucket: "setup-drip-ip", ipLimit: SETUP_IP_PER_DAY, budgetKey: setupBudgetKey(), budgetWei: SETUP_DAILY_BUDGET_WEI, minTopUp: SETUP_MIN_TOPUP,
       onSuccess: () => cmd(["SET", setupKey(address), String(Date.now())]).then(() => undefined),
+      identity: { get: identity, required: setupNeedsSignin() },
       denied: { claim: "Your setup top-up is already on its way. Give it a moment.", ip: "Too many new wallets from this network today. You’ll pay the fee for this one.", budget: "Free setup top-ups are used up for today. You’ll pay the fee for this one." } });
   }
 
@@ -227,6 +231,8 @@ type SmallTopUp = {
   ipBucket: string; ipLimit: number;
   budgetKey: string; budgetWei: bigint; minTopUp: bigint;
   onSuccess?: () => Promise<void>;
+  /** For the setup top-up: one per signed-in account (Privy user), however many wallets it makes. */
+  identity?: { get?: () => Promise<string | undefined>; required: boolean };
   denied: { claim: string; ip: string; budget: string };
 };
 
@@ -240,9 +246,26 @@ async function fundSmall(o: SmallTopUp): Promise<FundResult> {
   const deny = (error: string): FundResult => ({ ok: false, status: 429, reason: "limit", error });
   if (o.human && !(await o.human())) return { ok: false, status: 428, reason: "human", error: "A quick check is needed first." };
 
+  // One setup top-up per signed-in account. A new wallet is free to make; a new Google account is not.
+  let idKey: string | undefined;
+  if (o.identity) {
+    const did = await o.identity.get?.();
+    if (!did && o.identity.required) return deny("Sign in with Google or email to get the free setup top-up. You’ll pay the fee for this one.");
+    if (did) {
+      idKey = `veil:sp:id:${createHash("sha256").update(did).digest("hex")}`;
+      const mine = o.address.toLowerCase();
+      const set = await cmd<string | null>(["SET", idKey, mine, "NX"]);
+      if (set !== "OK") {
+        if ((await cmd<string | null>(["GET", idKey])) !== mine) return deny("This account already got its free setup top-up. You’ll pay the fee for this one.");
+        idKey = undefined; // the same wallet asking again: nothing new was claimed
+      }
+    }
+  }
+  const dropId = () => (idKey ? cmd(["DEL", idKey]).catch(() => undefined) : Promise.resolve());
+
   const claimed = await cmd<string | null>(["SET", o.oneAtATime, String(Date.now()), "NX", "EX", o.claimTtl]);
-  if (claimed !== "OK") return deny(o.denied.claim);
-  const release = () => cmd(["DEL", o.oneAtATime]).catch(() => undefined);
+  if (claimed !== "OK") { await dropId(); return deny(o.denied.claim); }
+  const release = async () => { await cmd(["DEL", o.oneAtATime]).catch(() => undefined); await dropId(); };
 
   if (o.ip && !(await underLimit(o.ipBucket, o.ip, o.ipLimit, 86_400))) { await release(); return deny(o.denied.ip); }
 

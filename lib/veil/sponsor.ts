@@ -1,4 +1,5 @@
 "use client";
+import { getPrivyAccessToken } from "@/lib/privy-ui";
 import { humanToken } from "@/lib/veil/human";
 import { usdcAbi } from "@/lib/veil/abi";
 import { DEFAULT_TOKEN } from "@/lib/veil/tokens";
@@ -91,7 +92,9 @@ export async function sponsorFor(account: Address, calls: Call[]): Promise<Spons
     setStage("sponsoring");
     const token = await session(account);
     if (!token) return (last = "failed");
-    const post = (human?: string) => fetch("/api/sponsor", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ intents: calls.map(intentOf), ...(forPlan ? { purpose: "plan" } : {}), ...(human ? { human } : {}) }), cache: "no-store" });
+    // A Google or email sign-in lets Veil give each account one setup top-up, however many wallets it makes.
+    const identity = await getPrivyAccessToken();
+    const post = (human?: string) => fetch("/api/sponsor", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ intents: calls.map(intentOf), ...(forPlan ? { purpose: "plan" } : {}), ...(human ? { human } : {}), ...(identity ? { identity } : {}) }), cache: "no-store" });
     let res = await post();
     // Free top-ups can ask for a quick "are you a person" check. It is invisible for most people.
     if (res.status === 428 && status.human) {

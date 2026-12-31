@@ -52,3 +52,8 @@ export function setPrivySession(on: boolean, exportKey?: () => Promise<void>) {
 export const usePrivySession = () =>
   useSyncExternalStore((l) => { listeners.add(l); return () => { listeners.delete(l); }; }, () => session, () => false);
 export const exportPrivyKey = () => exporter?.();
+
+/** Lets the sponsor ask for the current Google or email sign-in token, so the free setup top-up can be limited per account. */
+let tokenGetter: (() => Promise<string | null>) | undefined;
+export const setPrivyTokenGetter = (fn: (() => Promise<string | null>) | undefined) => { tokenGetter = fn; };
+export const getPrivyAccessToken = async (): Promise<string | undefined> => { try { return (await tokenGetter?.()) ?? undefined; } catch { return undefined; } };

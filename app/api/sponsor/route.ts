@@ -5,6 +5,7 @@ import { checkIntents, fund, proOnlyGas, quota, readSponsorToken, setupDone, spo
 import { clientIp, fail, guard, noStore } from "@/lib/server/handle-http";
 import { clientIpOf } from "@/lib/server/ip";
 import { humanCheckOn, turnstileSiteKey, verifyHuman } from "@/lib/server/human";
+import { verifyPrivyToken } from "@/lib/server/privy-auth";
 
 export const runtime = "nodejs";
 export const maxDuration = 45;
@@ -26,13 +27,13 @@ export async function POST(req: Request) {
   if (limited) return limited;
   const owner = readSponsorToken(req.headers.get("authorization"));
   if (!owner) return fail("Sign in again to cover network fees.", 401);
-  const body = (await req.json().catch(() => null)) as { intents?: unknown; purpose?: unknown; human?: unknown } | null;
+  const body = (await req.json().catch(() => null)) as { intents?: unknown; purpose?: unknown; human?: unknown; identity?: unknown } | null;
   const checked = checkIntents(body?.intents);
   if (!checked.ok) return fail(checked.error, 400);
   try {
     const ip = clientIpOf(req);
     // Asked only when a top-up would really be sent, so a wallet that already has enough never sees a check.
-    const res = await fund(owner, checked, body?.purpose === "plan" ? "plan" : undefined, ip, humanCheckOn() ? () => verifyHuman(body?.human, ip) : undefined);
+    const res = await fund(owner, checked, body?.purpose === "plan" ? "plan" : undefined, ip, humanCheckOn() ? () => verifyHuman(body?.human, ip) : undefined, body?.identity ? () => verifyPrivyToken(body.identity) : undefined);
     if (!res.ok) return NextResponse.json({ error: res.error, reason: res.reason }, { status: res.status, headers: noStore });
     return NextResponse.json({ covered: res.covered, funded: res.funded, hash: res.hash, amount: res.amount }, { headers: noStore });
   } catch {
