@@ -31,6 +31,7 @@ import { usePayroll } from "@/lib/veil/use-live";
 import { useDirectSends } from "@/lib/veil/direct-sends";
 import { Veiled } from "@/components/privacy";
 import { PortfolioCard } from "./portfolio-card";
+import { OpenWithdrawals } from "./open-withdrawals";
 import { GoalsGlance, UpcomingStrip } from "./home-extras";
 import { RowsSkeleton } from "@/components/ui/skeleton";
 import { TransactionSheet, type Detail } from "./transaction-sheet";
@@ -168,6 +169,7 @@ export function LiveDashboard() {
       <Greeting address={address} />
       <PortfolioCard address={address} onAddMoney={() => setSheet("add")} onWithdraw={() => setSheet("withdraw")} />
       <NeedsOk count={held.length} />
+      <OpenWithdrawals owner={address} />
       {(!ready || !profile.handle || payments.length + sends.length === 0 || payees.length === 0) && t && payments.length + sends.length < 3 && <GetStarted hasMoney={ready} hasHandle={!!profile.handle} hasSent={payments.length + sends.length > 0} hasPayees={payees.length > 0} onAdd={() => setSheet("add")} onClaim={() => setClaimOpen(true)} />}
 
       <div className="mt-4 grid gap-4 empty:hidden md:grid-cols-2"><UpcomingStrip owner={address} /><GoalsGlance owner={address} /></div>

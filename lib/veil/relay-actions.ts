@@ -12,7 +12,8 @@ import { logSecurity, deviceName } from "./security-log";
 import { setStage } from "./stage";
 import { withTimeout } from "./timeout";
 import { DEFAULT_TOKEN } from "./tokens";
-import { encryptUint64, getSdk } from "./zama";
+import { encryptUint64 } from "./zama";
+import { fetchProof, finishWithAgent, forgetWithdrawal, rememberWithdrawal } from "./pending-unshield";
 import { createLocalStore } from "@/lib/local-store";
 import { isSelf, SELF_MESSAGE } from "@/lib/veil/self";
 
@@ -154,23 +155,6 @@ export async function relayShield(owner: Address, amount: bigint): Promise<Tx> {
   return { hash };
 }
 
-/** The cleartext and proof the token needs to pay out an unshield. Waits for the privacy network to be ready. */
-async function publicProof(owner: Address, requestId: Hex): Promise<{ cleartext: string; proof: Hex }> {
-  const sdk = await getSdk(owner);
-  let last: unknown;
-  // Ask often at first: the answer is usually ready within a few seconds, and a long wait between tries is what made
-  // withdrawals feel slow. Then back off gently so a busy network isn't hammered.
-  const waits = [1_500, 2_000, 2_000, 2_500, 3_000, 3_000, 4_000, 4_000, 5_000, 5_000, 6_000, 6_000, 8_000, 8_000, 10_000, 10_000];
-  for (let attempt = 0; attempt <= waits.length; attempt++) {
-    try {
-      const out = await sdk.decryption.decryptPublicValues([requestId as never]);
-      const clear = (out.clearValues as Record<string, unknown>)[requestId] ?? Object.values(out.clearValues)[0];
-      return { cleartext: String(clear), proof: out.decryptionProof as Hex };
-    } catch (e) { last = e; if (attempt < waits.length) await new Promise((r) => setTimeout(r, waits[attempt])); }
-  }
-  throw last instanceof Error ? last : new Error("The privacy network is slow right now. Your withdrawal is requested and will finish.");
-}
-
 /**
  * Move private money to your public balance. You sign the exact amount, the Auto Pay Agent requests it and pays for it,
  * then pays to finish it too. The money goes to you and only you: that is built into the contract.
@@ -184,14 +168,16 @@ export async function relayUnshield(owner: Address, amount: bigint): Promise<Tx>
   const req = parseEventLogs({ abi: unwrapEvent, eventName: "UnwrapRequested", logs: receipt.logs })[0];
   const requestId = req?.args.unwrapRequestId as Hex | undefined;
   if (!requestId) return { hash: requested };
+  // Keep a note until it is finished, so an interrupted withdrawal can always be completed from Home.
+  rememberWithdrawal(owner, requestId);
   setStage("finalizing");
   try {
-    const { cleartext, proof } = await publicProof(owner, requestId);
-    const res = await fetch("/api/agent/finalize", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ requestId, cleartext, proof }), cache: "no-store" });
-    const data = await res.json().catch(() => ({}));
-    if (res.status === 409) return { hash: requested }; // someone already finished it: the money arrived
-    if (!res.ok || typeof data.hash !== "string") throw new Error(typeof data.error === "string" ? data.error : "The withdrawal is requested but not finished. It will finish shortly.");
-    return { hash: data.hash as Hex };
+    const { cleartext, proof } = await fetchProof(owner, requestId);
+    const done = await finishWithAgent(requestId, cleartext, proof);
+    if (done === "done") { forgetWithdrawal(owner, requestId); return { hash: requested }; } // someone already finished it: the money arrived
+    if (!done) throw new Error("Your withdrawal is requested but not finished yet. Open Home and tap Finish withdrawal. Nothing is lost.");
+    forgetWithdrawal(owner, requestId);
+    return done;
   } finally { setStage(null); }
 }
 
