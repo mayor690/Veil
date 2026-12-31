@@ -194,15 +194,16 @@ Two plans, no contract involved. They are switched on only when an owner sets a 
 | --- | --- | --- |
 | Private balance and transfers | Yes, one person, or up to **3 people** at a time | Up to **25 people** at a time |
 | Spending rules and limits | Yes | Yes |
-| Who pays the network fee | You, from your own wallet | The **Auto Pay Agent** can ("Sign once") and Veil covers ongoing fees up to a daily cap |
+| Who pays the network fee | You, from your own wallet. For now Veil still tops up setup and getting money in | The **Auto Pay Agent** can ("Sign once") and pays your fees up to a daily cap |
 | Automatic payments and schedules | No | Yes, run by the Auto Pay Agent |
 | Share proof | One payment at a time, up to **7 days** | Whole rule at once, 30 days or no expiry |
 | Savings goals, repeating-cost insights, receipt images | 3 goals | Unlimited, plus the rest |
 | Stealth Addresses | | Early access (when it ships) |
 
 - **Paying.** Pro is paid with a public token transfer to the treasury. The server reads the transaction from the chain, so a made-up hash does nothing, and each transaction counts once. Pro lasts 30 days or a year and never renews by itself. On the test network it costs free test USDC.
-- **What stays free for everyone.** The first-time setup top-up of test BNB, getting test money with your own wallet, spending rules, quick sends, Share proof for one payment, and every safety control (pause, end access, withdraw).
-- **Where it is enforced.** On the server: the Auto Pay Agent (sign-once sends, shares and test money through it, signed runs and the scheduled keeper) and ongoing fee top-ups. In the app: the number of people per send and the proof choices, which are direct wallet actions a server can't see. A Free wallet sees locked items with a small Pro mark that open the plan sheet.
+- **Network fees when buying Pro.** Anyone buying or renewing Pro always gets the network fee for that payment covered (getting test money and the one transfer, up to 3 times a day), even on Free.
+- **What stays free for everyone.** The first-time setup top-up and, for now, the ongoing top-ups for getting money in and renewing permission; getting test money with your own wallet, spending rules, quick sends, Share proof for one payment, and every safety control (pause, end access, withdraw). Later, set `PLAN_PRO_ONLY_GAS=true` to make ongoing top-ups a Pro extra: Free wallets then see a prompt to upgrade instead.
+- **Where it is enforced.** On the server: the Auto Pay Agent (sign-once sends, shares and test money through it, signed runs and the scheduled keeper). In the app: the number of people per send and the proof choices, which are direct wallet actions a server can't see. A Free wallet sees locked items with a small Pro mark that open the plan sheet.
 - **Owner tools.** Set the treasury and prices, give a wallet Pro time for testing, or end it (Owner panel, Plans).
 
 ### Owner panel
@@ -460,6 +461,7 @@ Only a testnet is configured. Moving to a real-money network needs its own revie
 | `TRANSAK_API_KEY`, `TRANSAK_API_SECRET`, `TRANSAK_ENV`, `TRANSAK_REFERRER_DOMAIN` | Server | Optional. Turns on **Add money → Buy → Card or bank**. `TRANSAK_ENV` is `staging` (default) or `production`; the keys must match it. The referrer domain defaults to the site you are on |
 | `TRANSAK_SELL`, `TRANSAK_HIDE_COUNTRIES` | Server | Optional. `TRANSAK_SELL=off` hides **Withdraw → Sell**. `TRANSAK_HIDE_COUNTRIES` is a comma-separated list of country codes where Transak is hidden |
 | `DAYA_API_KEY`, `DAYA_ENV`, `DAYA_WEBHOOK_SECRET`, `DAYA_CUSTOMER_EMAIL_DOMAIN` | Server | Optional. Turns on **Withdraw → Naira bank** and **Add money → Buy → Naira transfer** (Nigeria). `DAYA_ENV` is `sandbox` (default) or `production`; with no setting the key decides. `DAYA_WEBHOOK_SECRET` is the signing secret of the webhook you add in Daya for that environment (optional, see Daya below). `DAYA_CUSTOMER_EMAIL_DOMAIN` is the domain of the placeholder email Daya asks for (default `customers.veil.app`) |
+| `PLAN_PRO_ONLY_GAS` | Server | Optional. `true` makes ongoing fee top-ups a Pro extra. Off by default. The top-up for buying Pro and the first-time setup stay free either way |
 | `VEIL_FEE_PERCENT` | Server | Optional. Veil's own fee on **Daya** cash outs and naira top-ups, a percent between `0.1` and `0.25`. Anything else leaves the fee off, with the reason in the owner panel. Empty or `0` means no fee |
 | `TRANSAK_PARTNER_FEE_PERCENT` | Server | Optional. The Veil fee you set in the Transak dashboard (Products, Partner fee), `0.1` to `0.25`. Veil can't set it for you. This only lets the app tell people the total includes it |
 | `ADMIN_ADDRESSES` | Server | Optional. Comma-separated owner wallets allowed to open `/admin`. `OWNER_ADDRESS` is also accepted |

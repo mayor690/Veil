@@ -1,4 +1,5 @@
 "use client";
+import { asPlanPayment } from "@/lib/veil/sponsor";
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 import type { Address } from "viem";
 import { isActive, usdToUnits, type Period, type PlanInfo } from "@/lib/plan-shared";
@@ -77,7 +78,7 @@ export async function confirmPayment(hash: string): Promise<PlanInfo & { credite
 export async function payForPlan(account: Address, period: Period, info: PlanInfo): Promise<{ hash: string; info: PlanInfo }> {
   if (!info.treasury) throw new Error("Plans aren’t open yet.");
   const units = usdToUnits(info.prices[period], info.token.decimals);
-  const tx = await act.sendPublic(account, info.treasury as Address, units, DEFAULT_TOKEN);
+  const tx = await asPlanPayment(() => act.sendPublic(account, info.treasury as Address, units, DEFAULT_TOKEN));
   const next = await confirmPayment(tx.hash);
   cache.set(account.toLowerCase(), { info: next, at: Date.now() });
   emit();

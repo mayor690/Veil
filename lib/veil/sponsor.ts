@@ -16,7 +16,7 @@ export const intentOf = (c: Call): WireIntent => {
   return { to: c.to, selector: toFunctionSelector(item) };
 };
 
-type Status = { enabled: boolean; remaining?: number; limit?: number; setupDone?: boolean; at: number };
+type Status = { enabled: boolean; remaining?: number; limit?: number; setupDone?: boolean; proOnlyGas?: boolean; at: number };
 const statuses = new Map<string, Status>();
 const tokenKey = (a: string) => `veil:sponsor-token:${a.toLowerCase()}`;
 
@@ -27,7 +27,7 @@ export async function sponsorStatus(address: Address, fresh = false): Promise<St
   try {
     const res = await fetch(`/api/sponsor?address=${address}`, { cache: "no-store" });
     const data = res.ok ? await res.json() : { enabled: false };
-    const next = { enabled: !!data.enabled, remaining: data.remaining as number | undefined, limit: data.limit as number | undefined, setupDone: data.setupDone as boolean | undefined, at: Date.now() };
+    const next = { enabled: !!data.enabled, remaining: data.remaining as number | undefined, limit: data.limit as number | undefined, setupDone: data.setupDone as boolean | undefined, proOnlyGas: data.proOnlyGas as boolean | undefined, at: Date.now() };
     statuses.set(k, next);
     return next;
   } catch { return { enabled: false, at: Date.now() }; }
@@ -58,11 +58,19 @@ export const lastSponsorOutcome = () => last;
  */
 /** The only actions Veil may cover fees for. Anything else is paid by the Auto Pay Agent or by you, so we don't even ask. */
 const COVERED = ["mint", "approve", "wrap", "setOperator", "setAgent"];
+/** Buying Pro: anyone can have the fee covered for getting test money and the one public transfer. */
+const PLAN_COVERED = ["mint", "transfer"];
+let purpose: "plan" | undefined;
+export async function asPlanPayment<T>(fn: () => Promise<T>): Promise<T> {
+  purpose = "plan";
+  try { return await fn(); } finally { purpose = undefined; }
+}
 
 export async function sponsorFor(account: Address, calls: Call[]): Promise<SponsorOutcome> {
   try {
     if (!ACTIVE_NETWORK.testnet) return (last = "off");
-    if (!calls.every((c) => COVERED.includes(c.fn))) return (last = "off");
+    const forPlan = purpose === "plan";
+    if (!calls.every((c) => (forPlan ? PLAN_COVERED : COVERED).includes(c.fn))) return (last = "off");
     const status = await sponsorStatus(account);
     if (!status.enabled) return (last = "off");
     const balance = Number((await publicClient.getBalance({ address: account })) / 10n ** 12n) / 1e6;
@@ -70,7 +78,7 @@ export async function sponsorFor(account: Address, calls: Call[]): Promise<Spons
     setStage("sponsoring");
     const token = await session(account);
     if (!token) return (last = "failed");
-    const res = await fetch("/api/sponsor", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ intents: calls.map(intentOf) }), cache: "no-store" });
+    const res = await fetch("/api/sponsor", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ intents: calls.map(intentOf), ...(forPlan ? { purpose: "plan" } : {}) }), cache: "no-store" });
     if (res.status === 401) { localStorage.removeItem(tokenKey(account)); return (last = "failed"); }
     const data = await res.json().catch(() => ({}));
     statuses.delete(account.toLowerCase());
@@ -85,7 +93,7 @@ export async function sponsorFor(account: Address, calls: Call[]): Promise<Spons
  * setup (`setup`) and getting money in or renewing permission (`rare`). Elsewhere it shows nothing, because the
  * Auto Pay Agent or you pay.
  */
-export function useSponsorNote(address?: string, kind?: "setup" | "rare"): { text: string; tone: "ok" | "warn" } | undefined {
+export function useSponsorNote(address?: string, kind?: "setup" | "rare" | "plan"): { text: string; tone: "ok" | "warn" } | undefined {
   const w = useWallet();
   const { gated, pro } = usePlan(address as Address | undefined);
   const [s, setS] = useState<Status>();
@@ -96,8 +104,10 @@ export function useSponsorNote(address?: string, kind?: "setup" | "rare"): { tex
     return () => { live = false; };
   }, [address, w.balance, kind]);
   if (!kind || !s?.enabled || w.balance === null || Number(w.balance) >= SPONSOR_COMFORT) return undefined;
-  // Ongoing top-ups are a Pro extra once plans are on. The first-time setup top-up stays free.
-  if (gated && !pro && s.setupDone) return undefined;
+  // Buying Pro: the fee for that one payment is always covered, so there is nothing to explain beyond that.
+  if (kind === "plan") return { text: "Network fee: covered by Veil for your Pro payment", tone: "ok" };
+  // When ongoing top-ups become a Pro extra, say so instead of promising a free fee. For now Free keeps them.
+  if (gated && !pro && s.proOnlyGas && s.setupDone) return { text: "Ongoing network fees are covered for Pro. Upgrade, or you pay the fee for this one.", tone: "warn" };
   if (s.remaining !== undefined && s.remaining <= 0) return { text: "You’ve used today’s free network fees. Your wallet covers the network fee for this one.", tone: "warn" };
   if (kind === "setup" && s.setupDone) return { text: "The first-time setup top-up was already used. Your wallet covers the network fee for this one.", tone: "warn" };
   return { text: kind === "setup" ? "First-time setup: network fees covered by Veil on testnet" : "Network fee: covered by Veil on testnet", tone: "ok" };

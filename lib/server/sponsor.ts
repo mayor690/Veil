@@ -7,7 +7,7 @@ import { TOKEN_LIST } from "@/lib/veil/tokens";
 import type { WireIntent } from "@/lib/sponsor-shared";
 import { bookConfigured, cmd, macFor } from "@/lib/server/book-store";
 import { appFee } from "@/lib/server/fee";
-import { needsPro } from "@/lib/server/plan";
+import { needsPro, plansOn } from "@/lib/server/plan";
 
 /**
  * Network-fee sponsorship, testnet only.
@@ -123,30 +123,53 @@ export async function setupDone(address: string): Promise<boolean> {
   try { return (await cmd<string | null>(["GET", setupKey(address)])) !== null; } catch { return false; }
 }
 
-export async function fund(addressRaw: string, intents: Checked & { ok: true }): Promise<FundResult> {
+/**
+ * Anyone buying (or renewing) Pro gets their network fee covered for that payment, whenever they ask, even on Free and
+ * even after the first-time setup. It only covers getting test money and the one public transfer, a few times a day.
+ */
+export const PLAN_FUNCTIONS = ["mint", "transfer"];
+const PLAN_TOPUPS_PER_DAY = 3;
+const planKey = (a: string) => `veil:sp:plan:${a.toLowerCase()}:${day()}`;
+
+/**
+ * Whether ongoing top-ups are kept for Pro. Off for now, so Free keeps the ongoing fee support. Set
+ * `PLAN_PRO_ONLY_GAS=true` later to turn it into a Pro extra, and the app starts prompting Free wallets to upgrade.
+ */
+export const proOnlyGas = () => process.env.PLAN_PRO_ONLY_GAS?.trim().toLowerCase() === "true";
+
+export async function fund(addressRaw: string, intents: Checked & { ok: true }, purpose?: "plan"): Promise<FundResult> {
   const address = getAddress(addressRaw) as Address;
   const client = pc();
   const gasPrice = await client.getGasPrice();
   const first = !(await setupDone(address));
-  // Ongoing top-ups are a Pro extra. The first-time setup top-up stays free for everyone so a new wallet can get going.
-  if (!first && (await needsPro(address))) {
-    return { ok: false, status: 403, reason: "limit", error: "Veil covers ongoing network fees for Pro. You’ll pay the fee for this one." };
-  }
-  const allowed = first ? SETUP_FUNCTIONS : RARE_FUNCTIONS;
-  if (!intents.names.every((n) => allowed.includes(n))) {
-    return { ok: false, status: 403, reason: "limit", error: "Veil covers network fees for first-time setup, and for getting money into your private balance and renewing sending permission. You’ll pay the fee for this one." };
+  const forPlan = purpose === "plan";
+  if (forPlan) {
+    if (!(await plansOn()) || intents.names.length > 2 || !intents.names.every((n) => PLAN_FUNCTIONS.includes(n))) {
+      return { ok: false, status: 403, reason: "limit", error: "Veil covers the network fee for a Pro payment only. You’ll pay the fee for this one." };
+    }
+  } else {
+    // Later this becomes a Pro extra (PLAN_PRO_ONLY_GAS). The first-time setup top-up stays free for everyone.
+    if (!first && proOnlyGas() && (await needsPro(address))) {
+      return { ok: false, status: 403, reason: "limit", error: "Ongoing network fees are covered for Pro. Upgrade, or you’ll pay the fee for this one." };
+    }
+    const allowed = first ? SETUP_FUNCTIONS : RARE_FUNCTIONS;
+    if (!intents.names.every((n) => allowed.includes(n))) {
+      return { ok: false, status: 403, reason: "limit", error: "Veil covers network fees for first-time setup, and for getting money into your private balance and renewing sending permission. You’ll pay the fee for this one." };
+    }
   }
   // The first time, size the top-up for the whole setup so one drip is enough. Later, just for what is being signed.
-  const cap = first ? (SETUP_BUNDLE_CAP > intents.cap ? SETUP_BUNDLE_CAP : intents.cap) : intents.cap;
+  const cap = first && !forPlan ? (SETUP_BUNDLE_CAP > intents.cap ? SETUP_BUNDLE_CAP : intents.cap) : intents.cap;
   const need = (cap * gasPrice * MARGIN_NUM) / MARGIN_DEN + appFee([]);
   const balance = await client.getBalance({ address });
   if (balance >= need) return { ok: true, covered: true, funded: false };
 
-  const n = intents.names.length;
-  const k = addrKey(address);
+  // A Pro payment has its own small daily allowance, so it never eats into the normal one.
+  const n = forPlan ? 1 : intents.names.length;
+  const k = forPlan ? planKey(address) : addrKey(address);
+  const dailyLimit = forPlan ? PLAN_TOPUPS_PER_DAY : DAILY_TX_LIMIT;
   const used = await cmd<number>(["INCRBY", k, n]);
   if (used === n) await cmd(["EXPIRE", k, 172_800]);
-  if (used > DAILY_TX_LIMIT) { await cmd(["DECRBY", k, n]); return { ok: false, status: 429, reason: "limit", error: "You’ve used today’s free network fees. You’ll pay the fee for this one." }; }
+  if (used > dailyLimit) { await cmd(["DECRBY", k, n]); return { ok: false, status: 429, reason: "limit", error: "You’ve used today’s free network fees. You’ll pay the fee for this one." }; }
 
   let amount = need - balance;
   if (amount < MIN_TOPUP) amount = MIN_TOPUP;
@@ -163,7 +186,7 @@ export async function fund(addressRaw: string, intents: Checked & { ok: true }):
     const wallet = createWalletClient({ account, transport: http(rpc()) });
     const hash = await wallet.sendTransaction({ to: address, value: amount, chain: null });
     await client.waitForTransactionReceipt({ hash, timeout: 30_000 });
-    if (first) await cmd(["SET", setupKey(address), String(Date.now())]).catch(() => undefined);
+    if (first && !forPlan) await cmd(["SET", setupKey(address), String(Date.now())]).catch(() => undefined);
     console.info(JSON.stringify({ sponsor: "fund", addr: `${address.slice(0, 6)}…${address.slice(-4)}`, calls: intents.names, ok: true }));
     return { ok: true, covered: false, funded: true, hash, amount: formatEther(amount) };
   } catch {

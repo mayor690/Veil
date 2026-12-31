@@ -12,7 +12,7 @@ type Choice = ReturnType<typeof useFeeChoice>;
  * Who pays the network fee for this action: the optional Auto Pay Agent (you sign once and it sends) or you.
  * It only appears when auto-pay is switched on for this wallet. Otherwise it shows the usual fee note.
  */
-export function FeeChoice({ fee, address, detail, className, kind }: { fee: Choice; address?: string; kind?: "setup" | "rare"; /** One line shown under the toggle when auto-pay is on, for example what you are about to sign. */ detail?: string; className?: string }) {
+export function FeeChoice({ fee, address, detail, className, kind }: { fee: Choice; address?: string; kind?: "setup" | "rare" | "plan"; /** One line shown under the toggle when auto-pay is on, for example what you are about to sign. */ detail?: string; className?: string }) {
   // On Free, show the choice with the Auto Pay Agent locked, so people can see it exists and what it takes to use it.
   if (fee.locked && fee.relay.deployed) {
     return (

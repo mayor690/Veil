@@ -1,4 +1,6 @@
 "use client";
+import { FeeNote } from "@/components/ui/fee-note";
+import { asPlanPayment } from "@/lib/veil/sponsor";
 import { useState } from "react";
 import { formatUnits, type Address } from "viem";
 import { Check, Crown, Download, Loader2 } from "lucide-react";
@@ -40,7 +42,7 @@ export function UpgradeSheet({ address, onClose }: { address: Address; onClose: 
     setBusy(true);
     try {
       // On a test network there is free test money, so top up first if the public balance is short.
-      if (short && info.testnet) await act.mintTestUsdc(address, units - have + 1_000_000n);
+      if (short && info.testnet) await asPlanPayment(() => act.mintTestUsdc(address, units - have + 1_000_000n));
       else if (short) throw new Error("Your public balance is too low. Add USDC to your wallet first.");
       const out = await payForPlan(address, period, info);
       haptic("success");
@@ -81,6 +83,7 @@ export function UpgradeSheet({ address, onClose }: { address: Address; onClose: 
             {short && info.testnet && <span className="mt-1.5 flex items-center gap-1.5 text-foreground"><Download className="size-3.5" />Your public balance is short, so Veil will get you free test money first.</span>}
             {short && !info.testnet && <span className="mt-1.5 block text-warning">You have {usd(Number(formatUnits(have, info.token.decimals)))} in your public balance. Add USDC to pay.</span>}
           </p>
+          {!busy && <FeeNote address={address} kind="plan" className="justify-center" />}
           {busy && <p className="flex items-center gap-2 text-xs text-muted-foreground" role="status"><Loader2 className="size-3.5 animate-spin" />{stage?.label ?? "Checking your payment"}</p>}
         </div>
       )}
