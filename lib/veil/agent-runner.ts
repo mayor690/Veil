@@ -247,7 +247,7 @@ export async function runAgentPayroll(opts: RunOptions = {}): Promise<RunResult>
           sent.push({ job, hash });
         } catch (e) {
           const msg = e instanceof Error ? e.message : String(e);
-          sent.push({ job, error: /insufficient funds|gas/i.test(msg) ? "Agent wallet needs test BNB for gas" : msg.slice(0, 240) });
+          sent.push({ job, error: /insufficient funds|gas/i.test(msg) ? "Agent wallet needs test BNB for network fees" : msg.slice(0, 240) });
         }
       }
       await Promise.all(sent.map(async (x) => {

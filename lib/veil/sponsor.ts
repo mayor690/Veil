@@ -94,7 +94,7 @@ export function useSponsorNote(address?: string, kind?: "setup" | "rare"): { tex
     return () => { live = false; };
   }, [address, w.balance, kind]);
   if (!kind || !s?.enabled || w.balance === null || Number(w.balance) >= SPONSOR_COMFORT) return undefined;
-  if (s.remaining !== undefined && s.remaining <= 0) return { text: "You’ve used today’s free network fees. You pay the fee for this one.", tone: "warn" };
-  if (kind === "setup" && s.setupDone) return { text: "The first-time setup top-up was already used. You pay the fee for this one.", tone: "warn" };
+  if (s.remaining !== undefined && s.remaining <= 0) return { text: "You’ve used today’s free network fees. Your wallet covers the network fee for this one.", tone: "warn" };
+  if (kind === "setup" && s.setupDone) return { text: "The first-time setup top-up was already used. Your wallet covers the network fee for this one.", tone: "warn" };
   return { text: kind === "setup" ? "First-time setup: network fees covered by Veil on testnet" : "Network fee: covered by Veil on testnet", tone: "ok" };
 }

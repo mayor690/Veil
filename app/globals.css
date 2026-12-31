@@ -158,3 +158,9 @@ html[data-locked] #app-root { visibility: hidden; }
 .veil-skeleton { background-image: linear-gradient(90deg, transparent, color-mix(in oklab, var(--color-foreground) 7%, transparent), transparent); background-size: 200% 100%; animation: veil-sweep 1.6s ease-in-out infinite; }
 @keyframes veil-sweep { from { background-position: 150% 0; } to { background-position: -50% 0; } }
 @media (prefers-reduced-motion: reduce) { .veil-skeleton { animation: none; } }
+
+/* Veil Pro: a warm gold that sits well on both themes. The sheen is slow and stops when motion is reduced. */
+.pro-gold { color: #2b1d04; background-image: linear-gradient(110deg, #f7e7ae 0%, #e8b84a 32%, #fff4c9 48%, #d29a32 66%, #b9812a 100%); background-size: 240% 100%; animation: pro-sheen 6s ease-in-out infinite; }
+.pro-frame { background-image: conic-gradient(from 210deg, #f7e7ae, #e8b84a, #b9812a, #fff1bf, #e8b84a, #f7e7ae); box-shadow: 0 0 0 1px rgb(185 129 42 / 0.35), 0 6px 18px -6px rgb(232 184 74 / 0.6); }
+@keyframes pro-sheen { 0%, 100% { background-position: 0% 0; } 50% { background-position: 100% 0; } }
+@media (prefers-reduced-motion: reduce) { .pro-gold { animation: none; } }

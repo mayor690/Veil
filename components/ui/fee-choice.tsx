@@ -13,12 +13,12 @@ type Choice = ReturnType<typeof useFeeChoice>;
 export function FeeChoice({ fee, address, detail, className, kind }: { fee: Choice; address?: string; kind?: "setup" | "rare"; /** One line shown under the toggle when auto-pay is on, for example what you are about to sign. */ detail?: string; className?: string }) {
   if (!fee.available) return <FeeNote address={address} kind={kind} className={cn("justify-center", className)} />;
   const options = [
-    { id: "agent" as const, icon: Bot, label: "Auto-pay · sign once" },
-    { id: "self" as const, icon: Wallet, label: "I pay the fee" },
+    { id: "agent" as const, icon: Bot, label: "Sign once" },
+    { id: "self" as const, icon: Wallet, label: "My wallet" },
   ];
   return (
     <div className={cn("space-y-2", className)}>
-      <div role="radiogroup" aria-label="Who pays the network fee" className="grid grid-cols-2 gap-1 rounded-2xl bg-muted p-1">
+      <div role="radiogroup" aria-label="How to send this" className="grid grid-cols-2 gap-1 rounded-2xl bg-muted p-1">
         {options.map(({ id, icon: Icon, label }) => {
           const on = fee.mode === id;
           return (
@@ -30,7 +30,7 @@ export function FeeChoice({ fee, address, detail, className, kind }: { fee: Choi
         })}
       </div>
       <p className="px-1 text-center text-xs text-muted-foreground">
-        {fee.mode === "agent" ? (detail ?? "You sign once. The Auto Pay Agent sends it and pays the network fee.") : "Your wallet sends it and you pay the network fee."}
+        {fee.mode === "agent" ? (detail ?? "You sign once. The Auto Pay Agent sends it and pays the network fee.") : "Your wallet sends it and covers the network fee."}
       </p>
     </div>
   );

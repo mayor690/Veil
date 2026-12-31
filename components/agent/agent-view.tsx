@@ -75,7 +75,7 @@ function AgentPanel() {
         <div className="relative mt-4 flex flex-wrap gap-2" aria-label="What is switched on">
           <Capability on={allowed} label="Scheduled payments" />
           <Capability on={signOnce} label="Sign-once sends" />
-          <Capability on={signOnce} label="Shield and Withdraw" />
+          <Capability on={signOnce} label="Add money and Withdraw" />
           <Capability on={allowed} label="Proof sharing" />
         </div>
       </Card>
@@ -92,7 +92,7 @@ function AgentPanel() {
           <ul className="mt-3 space-y-2.5 text-sm text-muted-foreground">{CANNOT.map((c) => <li key={c} className="flex gap-2.5"><span className="mt-2 size-1 shrink-0 rounded-full bg-danger" />{c}</li>)}</ul>
         </Card>
       </div>
-      <p className="mt-3 px-1 text-xs text-muted-foreground">Amounts are encrypted on your device, so the Auto Pay Agent and the server never see them. Choose “I pay the fee” on any screen to skip it for that action.</p>
+      <p className="mt-3 px-1 text-xs text-muted-foreground">Amounts are encrypted on your device, so the Auto Pay Agent and the server never see them. Choose “My wallet” on any screen to send with your own wallet instead.</p>
 
       <Card className="mt-6 p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">

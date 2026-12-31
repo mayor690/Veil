@@ -23,7 +23,7 @@ function GoLive() {
       </p>
       {!PAYROLL_ADDRESS && (
         <ol className="mt-5 space-y-5 text-sm">
-          <li><p><span className="text-muted-foreground">1.</span> Get test BNB for gas from the <a className="text-ring hover:underline" href={ACTIVE_NETWORK.faucet} target="_blank" rel="noopener noreferrer">BNB Chain faucet</a>.</p></li>
+          <li><p><span className="text-muted-foreground">1.</span> Get test BNB for network fees from the <a className="text-ring hover:underline" href={ACTIVE_NETWORK.faucet} target="_blank" rel="noopener noreferrer">BNB Chain faucet</a>.</p></li>
           <li>
             <p><span className="text-muted-foreground">2.</span> Deploy the contract. Put your deployer key in your shell, never in a file you commit.</p>
             <Code>{`export PRIVATE_KEY=0x…\nnpm run deploy:bsc`}</Code>

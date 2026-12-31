@@ -15,6 +15,8 @@ import { explorerAddress, shortAddress } from "@/lib/wallet";
 import { cn } from "@/lib/utils";
 import { ThemeSwitch } from "@/components/theme-switch";
 import { useProfile } from "@/lib/veil/profile";
+import { ProBadge, ProFrame } from "@/components/ui/pro-badge";
+import { usePlan } from "@/lib/veil/plan";
 
 function MenuItem({ children, onClick, href, danger }: { children: React.ReactNode; onClick?: () => void; href?: string; danger?: boolean }) {
   const cls = cn(
@@ -29,6 +31,7 @@ function MenuItem({ children, onClick, href, danger }: { children: React.ReactNo
 export function WalletButton() {
   const w = useWallet();
   const [profile] = useProfile(w.address || undefined);
+  const { pro } = usePlan(w.address ? (w.address as Address) : undefined);
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const lockOn = useLockConfig() !== "null"; // a hook: it has to run on every render, before any early return
@@ -85,11 +88,12 @@ export function WalletButton() {
       {open && (
         <div role="menu" className="absolute right-0 top-[calc(100%+0.5rem)] z-50 w-[min(20rem,calc(100vw-2rem))] origin-top-right rounded-2xl border border-border-strong bg-card p-2 shadow-[var(--shadow-pop)]">
           <div className="flex items-center gap-3 rounded-2xl bg-muted p-3">
-            <Avatar name={w.demo ? "Demo" : profile.handle ?? ""} address={w.address} className="size-10" />
+            <ProFrame pro={pro && !w.demo}><Avatar name={w.demo ? "Demo" : profile.handle ?? ""} address={w.address} className="size-10" /></ProFrame>
             <div className="min-w-0 flex-1">
               {profile.handle && !w.demo && (
                 <div className="flex items-center gap-1">
                   <p className="truncate text-sm font-medium">@{profile.handle}</p>
+                  {pro && <ProBadge />}
                   <button type="button" onClick={() => void copyText(`@${profile.handle}`, "Username copied")} aria-label="Copy username" className="grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground transition hover:bg-muted hover:text-foreground"><Copy className="size-3.5" /></button>
                 </div>
               )}
@@ -105,7 +109,7 @@ export function WalletButton() {
           </div>
           {w.balance && (
             <div className="mt-2 flex items-center justify-between px-3 py-2 text-xs text-muted-foreground">
-              <span>Gas balance</span><span className="tabular-nums text-foreground">{w.balance} {ACTIVE_NETWORK.currency.symbol}</span>
+              <span>Fee balance</span><span className="tabular-nums text-foreground">{w.balance} {ACTIVE_NETWORK.currency.symbol}</span>
             </div>
           )}
           <div className="mt-2 px-1"><p className="mb-1.5 px-2 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">Appearance</p><ThemeSwitch /></div>
@@ -143,20 +147,20 @@ export function WalletNotice() {
     setBusy(true);
     try {
       const r = await requestGas(w.address as Address);
-      notify({ tone: "success", title: `Free gas on the way`, body: `${r.amount} ${r.symbol} is being sent to your wallet.` });
+      notify({ tone: "success", title: `Free test BNB on the way`, body: `${r.amount} ${r.symbol} is being sent to your wallet.` });
       window.setTimeout(() => void refreshWallet(), 4000);
       window.setTimeout(() => void refreshWallet(), 10000);
     } catch (e) {
-      notify({ tone: "error", title: "Couldn’t get free gas", body: e instanceof Error ? e.message : undefined });
+      notify({ tone: "error", title: "Couldn’t get free test BNB", body: e instanceof Error ? e.message : undefined });
     } finally { setBusy(false); }
   };
   if (lowGas && !w.error) {
     return (
       <div role="status" className="flex flex-wrap items-center justify-between gap-3 border-b border-primary/20 bg-primary/[0.06] px-4 py-3 text-sm md:px-10">
-        <span>{noGas ? `This wallet has no ${ACTIVE_NETWORK.currency.symbol} for fees yet.` : `This wallet is low on ${ACTIVE_NETWORK.currency.symbol} for fees.`}{free?.available ? " Get a little free test gas to send transactions." : " Get some free test BNB to send transactions."}</span>
+        <span>{noGas ? `This wallet has no ${ACTIVE_NETWORK.currency.symbol} for fees yet.` : `This wallet is low on ${ACTIVE_NETWORK.currency.symbol} for fees.`}{free?.available ? " Get a little free test BNB to cover network fees." : " Get some free test BNB to cover network fees."}</span>
         {free?.available ? (
           <span className="flex items-center gap-2">
-            <button type="button" disabled={busy} onClick={getFree} className={button("primary", "px-3.5 py-1.5")}>{busy && <Loader2 className="size-3.5 animate-spin" />}{busy ? "Waiting for your wallet" : "Get free gas"}</button>
+            <button type="button" disabled={busy} onClick={getFree} className={button("primary", "px-3.5 py-1.5")}>{busy && <Loader2 className="size-3.5 animate-spin" />}{busy ? "Waiting for your wallet" : "Get free test BNB"}</button>
             <a href={ACTIVE_NETWORK.faucet} target="_blank" rel="noopener noreferrer" className="text-xs text-muted-foreground underline">Faucet</a>
           </span>
         ) : (

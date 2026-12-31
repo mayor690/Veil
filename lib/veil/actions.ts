@@ -37,7 +37,7 @@ export function friendlyError(e: unknown): string {
   if (/user rejected|denied/i.test(msg)) return "Request declined in your wallet.";
   if (NOT_READY.test(msg)) return "The privacy network is still catching up with your latest transaction. Give it a minute, then try again.";
   if (/Relayer API error|relayer\.|gateway chain/i.test(msg)) return "The privacy network didn’t answer just now. Please try again in a moment.";
-  if (/insufficient funds|exceeds the balance of the account|gas required exceeds/i.test(msg)) return "This wallet has no test BNB for the network fee. Tap Get free gas in the banner, or use the faucet, then try again.";
+  if (/insufficient funds|exceeds the balance of the account|gas required exceeds/i.test(msg)) return "This wallet has no test BNB for the network fee. Tap Get free test BNB in the banner, or use the faucet, then try again.";
   if (/InsufficientConfidentialBalance/i.test(msg)) return "Not enough in your private balance for that amount.";
   if (/UnshieldAlreadyFinalized/i.test(msg)) return "That withdrawal already completed. Refresh to see your balance.";
   if (/createWrappedToken|unshield is not a function|is not a function/i.test(msg)) {

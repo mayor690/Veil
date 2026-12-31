@@ -54,7 +54,7 @@ export function AgentCard({ address, paused, run, busy, bare, compact }: { addre
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-primary/8 p-3.5 text-xs">
           <div className="min-w-0">
             <p className="font-medium text-foreground">This app has an Auto Pay Agent</p>
-            <p className="mt-0.5 text-muted-foreground"><span className="font-mono">{shortAddress(server.status.agent)}</span>{server.status.balance ? ` · ${server.status.balance} tBNB for gas` : ""}{server.registered ? " · allowed" : ""}</p>
+            <p className="mt-0.5 text-muted-foreground"><span className="font-mono">{shortAddress(server.status.agent)}</span>{server.status.balance ? ` · ${server.status.balance} tBNB for network fees` : ""}{server.registered ? " · allowed" : ""}</p>
           </div>
           {!server.registered && <button type="button" className={button("secondary", "px-3 py-1.5")} onClick={() => setAgent(server.status!.agent!)}>Use this wallet</button>}
         </div>
@@ -98,7 +98,7 @@ export function AgentCard({ address, paused, run, busy, bare, compact }: { addre
           , then use <span className="text-foreground">Export</span> to download a pack (payrun.json, .env.example, sample cron, and a Node script).
         </p>
         <ul className="list-disc space-y-1 pl-4">
-          <li>Put a little test BNB in the Auto Pay Agent for gas.</li>
+          <li>Put a little test BNB in the Auto Pay Agent for network fees.</li>
           <li>Paste its address above and allow it once.</li>
           <li>Export from Auto-pay and deploy on your host with AGENT_PRIVATE_KEY and CRON_SECRET.</li>
         </ul>

@@ -39,7 +39,7 @@ export function AutopaySetup({ address, run, busy }: { address: Address; run: Ru
   const steps = [
     { id: "agent", done: allowed, title: "Allow the Auto Pay Agent", note: "It can only submit payments inside your rules and things you sign.", on: () => act.setAgent(address, agent!, true), off: () => act.setAgent(address, agent!, false), disabled: !agent },
     { id: "send", done: relay.operator, title: "Allow sends you sign", note: "For 30 days at a time. The contract moves only what a signature says.", on: () => enableRelaySending(address, 30), off: () => disableRelaySending(address) },
-    { id: "allow", done: allowanceOk, title: "Allow shielding", note: `Up to ${Number(RELAY_ALLOWANCE_USDC).toLocaleString()} USDC, and only the exact amount you sign each time.`, on: () => setRelayAllowance(address), off: () => setRelayAllowance(address, "0") },
+    { id: "allow", done: allowanceOk, title: "Allow adding money", note: `Up to ${Number(RELAY_ALLOWANCE_USDC).toLocaleString()} USDC, and only the exact amount you sign each time.`, on: () => setRelayAllowance(address), off: () => setRelayAllowance(address, "0") },
   ];
   const todo = steps.filter((s) => !s.done);
   const turnOnAll = async () => {
@@ -58,8 +58,8 @@ export function AutopaySetup({ address, run, busy }: { address: Address; run: Ru
         <div className="flex items-center gap-3">
           <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10"><ShieldCheck className="size-5 text-primary" strokeWidth={1.6} /></span>
           <div>
-            <h2 className="font-medium">Sign once, auto-pay pays the fee</h2>
-            <p className="text-xs text-muted-foreground">Optional, for sends, Shield, Withdraw and proof sharing.</p>
+            <h2 className="font-medium">Sign once with the Auto Pay Agent</h2>
+            <p className="text-xs text-muted-foreground">Optional, for sends, adding money, withdrawing and sharing proof.</p>
           </div>
         </div>
         <Badge tone={todo.length === 0 ? "success" : "neutral"}>{todo.length === 0 ? "On" : "Off"}</Badge>

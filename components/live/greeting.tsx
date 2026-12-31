@@ -6,6 +6,8 @@ import { Sheet } from "@/components/ui/sheet";
 import { HandleCard } from "@/components/settings/handle-card";
 import { greeting } from "@/lib/greeting";
 import { useProfile } from "@/lib/veil/profile";
+import { ProBadge } from "@/components/ui/pro-badge";
+import { usePlan } from "@/lib/veil/plan";
 
 /** Time-of-day greeting, in the device language. Shows nothing until it runs in the browser, so it never mismatches. */
 export function useGreeting() {
@@ -34,6 +36,7 @@ export function Greeting({ address }: { address: Address }) {
   const [profile] = useProfile(address);
   const [open, setOpen] = useState(false);
   const handle = profile.handle;
+  const { pro } = usePlan(address);
   return (
     <>
       <div className="mb-3 flex min-h-8 items-center gap-2 px-1">
@@ -42,6 +45,7 @@ export function Greeting({ address }: { address: Address }) {
             {text}{handle ? <>, <span>@{handle}</span></> : ""}
           </p>
         )}
+        {pro && <ProBadge />}
         {!handle && (
           <button type="button" onClick={() => setOpen(true)}
             className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full bg-muted px-2.5 text-xs font-medium text-muted-foreground transition hover:text-foreground active:scale-95">

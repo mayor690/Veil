@@ -4,6 +4,7 @@ import { formatUnits, type Address } from "viem";
 import { Check, Crown, Download, FileImage, Loader2, Repeat, Target, Zap } from "lucide-react";
 import { Sheet } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
+import { ProBadge } from "@/components/ui/pro-badge";
 import { FREE_GOAL_LIMIT, RELAY_PER_DAY, usdToUnits, yearlySaving, type Period } from "@/lib/plan-shared";
 import { haptic, notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
@@ -64,7 +65,7 @@ export function UpgradeSheet({ address, onClose }: { address: Address; onClose: 
       {done ? (
         <div className="py-6 text-center">
           <span className="veil-in mx-auto grid size-14 place-items-center rounded-full bg-success/15 text-success"><Check className="size-7" strokeWidth={2.4} /></span>
-          <h3 className="mt-4 text-lg font-medium">You’re on Pro</h3>
+          <h3 className="mt-4 flex items-center justify-center gap-2 text-lg font-medium">You’re on Pro <ProBadge /></h3>
           <p className="mt-1 text-sm text-muted-foreground">Active until {date(done.until)}.</p>
         </div>
       ) : (
