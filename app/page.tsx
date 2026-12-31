@@ -1,5 +1,4 @@
 import { privyEnabled } from "@/lib/privy-flag";
-import { ModeBanner } from "@/components/landing/mode-banner-lazy";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { ChainBadge } from "@/components/chain-badge";
@@ -28,7 +27,6 @@ export default function Landing() {
         <Link href="/onboarding" className={button("primary", "px-5")}>Get started</Link>
       </header>
 
-      <div className="pt-2"><ModeBanner /></div>
       <main>
         <section className="grid items-center gap-14 py-10 md:py-16 lg:grid-cols-[1.05fr_1fr] lg:gap-10 lg:py-20">
           <div>
