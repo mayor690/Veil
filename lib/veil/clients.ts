@@ -5,7 +5,15 @@ import { ACTIVE_NETWORK } from "@/lib/chains";
 import { getEth } from "@/lib/wallet";
 
 /** Read-only client over the public BNB Chain Testnet RPC. */
-export const publicClient = createPublicClient({ chain: bscTestnet, transport: http(RPC_URL), batch: { multicall: true } });
+// The faster public endpoint answers first and the official one is the safety net, so a slow or busy node never stalls a
+// payment. `pollingInterval` is how often waiting for a transaction checks for it: viem's default is 4 seconds, which
+// made every confirmation, including the ones inside the privacy SDK, feel slow. BNB Chain blocks arrive in under a second.
+export const publicClient = createPublicClient({
+  chain: bscTestnet,
+  transport: fallback([...(ACTIVE_NETWORK.logsRpc ?? []), RPC_URL].map((u) => http(u, { retryCount: 1 })), { retryCount: 1 }),
+  batch: { multicall: true },
+  pollingInterval: 800,
+});
 
 /** For event-log queries (incoming payments). Uses an endpoint that allows them, and falls back to the main one. */
 export const logsClient = createPublicClient({

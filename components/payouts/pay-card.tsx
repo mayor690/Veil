@@ -337,9 +337,9 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
             {useRule && policy && <div className="mt-3 border-t border-border pt-3">{rulePicker}{usable.length === 1 && <p className="text-xs text-muted-foreground">Paying under <span className="text-foreground">{policy.label}</span>.</p>}</div>}
           </RuleSwitch>
           {!useRule ? (
-            <div className="mt-6"><MultiPayout key="direct" owner={address} ready={ready} onAddFunds={onAddFunds} refresh={refresh} /></div>
+            <div className="mt-6"><MultiPayout key="direct" owner={address} payments={payments} ready={ready} onAddFunds={onAddFunds} refresh={refresh} /></div>
           ) : policy ? (
-            <div className="mt-6"><MultiPayout key={policy.id} owner={address} policy={policy} ready={ready} onAddFunds={onAddFunds} refresh={refresh} /></div>
+            <div className="mt-6"><MultiPayout key={policy.id} owner={address} payments={payments} policy={policy} ready={ready} onAddFunds={onAddFunds} refresh={refresh} /></div>
           ) : (
             <div className="py-6 text-center">
               <p className="text-sm text-muted-foreground">Paying under a spending rule needs a rule to pay under.</p>
@@ -408,7 +408,7 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
           )}
         </RuleSwitch>
 
-        {firstTime && valid && <NewPayeeNotice name={nameOf(to)} over={overLimit} limit={guard.limit} trusted={trusted} onTrust={setTrusted} />}
+        {firstTime && valid && <NewPayeeNotice names={[nameOf(to)]} over={overLimit} limit={guard.limit} trusted={trusted} onTrust={setTrusted} />}
         {useRule && <ContractFeeNote units={units} className="mt-4" />}
         {tooMuch && <p role="alert" className="mt-4 text-sm text-warning">{ruleFee > 0n ? "More than your private balance, with the Veil fee." : "More than your private balance."}</p>}
         {waitingBalance && <p role="status" className="mt-4 text-sm text-muted-foreground">Updating your balance…</p>}

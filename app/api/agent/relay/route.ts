@@ -72,12 +72,15 @@ export async function POST(req: Request) {
   } else return fail("Invalid request.", 400);
 
   try {
-    const balance = await publicClient.getBalance({ address: account.address });
-    if (balance < 2_000_000_000_000_000n) return fail("The Auto Pay Agent needs test BNB for network fees.", 503);
     // Dry run first: a bad signature, a missing permission or a used number fails here, before any gas is spent.
-    const { request } = await publicClient.simulateContract({ address: relay, abi: relayAbi, account, ...call } as never);
+    // The fee-wallet check runs alongside it, because neither waits on the other.
+    const [balance, { request }] = await Promise.all([
+      publicClient.getBalance({ address: account.address }),
+      publicClient.simulateContract({ address: relay, abi: relayAbi, account, ...call } as never),
+    ]);
+    if (balance < 2_000_000_000_000_000n) return fail("The Auto Pay Agent needs test BNB for network fees.", 503);
     const hash = await walletClient.writeContract(request);
-    const receipt = await publicClient.waitForTransactionReceipt({ hash, timeout: 55_000, pollingInterval: 1_000 });
+    const receipt = await publicClient.waitForTransactionReceipt({ hash, timeout: 55_000, pollingInterval: 400 });
     if (receipt.status !== "success") return fail("It didn’t go through onchain.", 502);
     return NextResponse.json({ hash }, { headers: noStore });
   } catch (e) {

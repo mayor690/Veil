@@ -64,7 +64,7 @@ export const WALLET_MSG = "Your wallet didn’t respond. If a confirmation windo
 /** Wait for a transaction to be mined, polling quickly. A slow network ends with a clear message instead of an endless spinner. */
 async function waitReceipt(hash: `0x${string}`) {
   return withTimeout(
-    publicClient.waitForTransactionReceipt({ hash, pollingInterval: 1_000, timeout: 110_000 }),
+    publicClient.waitForTransactionReceipt({ hash, pollingInterval: 600, timeout: 110_000 }),
     115_000,
     "BNB Chain is slow right now. Your transaction may still go through. Check Activity in a minute.",
   );
@@ -111,6 +111,9 @@ export async function shield(account: Address, amount: bigint, token: VeilToken 
  * Unshield confidential cUSDC back to public Mock USDC.
  * Uses Zama WrappedToken.unshield (unwrap → public decryption → finalizeUnwrap).
  */
+/** How long to wait before asking again when the privacy network can't read your balance yet. Short first, so it is quick when it is only a moment. */
+const NOT_READY_WAITS = [3_000, 5_000, 8_000, 12_000, 16_000];
+
 export async function unshield(account: Address, amount: bigint, token: VeilToken = DEFAULT_TOKEN): Promise<Tx> {
   if (amount <= 0n) throw new Error("Enter an amount above $0.");
   await sponsorFor(account, [{ to: token.confidential, abi: cusdcAbi as Abi, fn: "unwrap" }, { to: token.confidential, abi: cusdcAbi as Abi, fn: "finalizeUnwrap" }]);
@@ -146,9 +149,9 @@ export async function unshield(account: Address, amount: bigint, token: VeilToke
         // The withdrawal was already finished (for example by a retry, or by someone completing it for you):
         // the money arrived, so this is a success, not an error.
         if (ALREADY_DONE.test(text)) { result = { hash: unwrapHash }; break; }
-        if (submitted || !NOT_READY.test(text) || attempt >= 3) throw e;
+        if (submitted || !NOT_READY.test(text) || attempt >= NOT_READY_WAITS.length) throw e;
         setStage("syncing");
-        await sleep(8_000 * (attempt + 1));
+        await sleep(NOT_READY_WAITS[Math.min(attempt, NOT_READY_WAITS.length - 1)]);
         setStage("unwrapping");
       }
     }
@@ -160,7 +163,7 @@ export async function unshield(account: Address, amount: bigint, token: VeilToke
   }
 }
 
-export type AddMoneyStep = "mint" | "move";
+export type AddMoneyStep = "mint" | "approve" | "move";
 
 /**
  * Put `amount` into the private balance in one flow: get test money if the public balance is short,
@@ -174,14 +177,22 @@ export async function addMoney(account: Address, amount: bigint, onStep?: (s: Ad
     { to: token.underlying, abi: usdcAbi as Abi, fn: "approve" },
     { to: token.confidential, abi: cusdcAbi as Abi, fn: "wrap" },
   ]);
-  const balance = await publicClient.readContract({ address: token.underlying, abi: usdcAbi, functionName: "balanceOf", args: [account] });
+  // Both reads at once: nothing here depends on the other.
+  const [balance, allowance] = await Promise.all([
+    publicClient.readContract({ address: token.underlying, abi: usdcAbi, functionName: "balanceOf", args: [account] }),
+    publicClient.readContract({ address: token.underlying, abi: usdcAbi, functionName: "allowance", args: [account, token.confidential] }),
+  ]);
   if (balance < amount) {
     if (!token.mintable || !isTestnet) throw new Error(`You need ${token.symbol} in your wallet first. Add some to your wallet, then try again.`);
     onStep?.("mint");
     await mintTestUsdc(account, amount - balance, token);
   }
+  if (allowance < amount) {
+    onStep?.("approve");
+    await send(account, { address: token.underlying, abi: usdcAbi, functionName: "approve", args: [token.confidential, amount] });
+  }
   onStep?.("move");
-  const last = await shield(account, amount, token);
+  const last = await send(account, { address: token.confidential, abi: cusdcAbi, functionName: "wrap", args: [account, amount] });
   onStep?.("done");
   return last;
 }

@@ -129,7 +129,8 @@ export async function relaySend(owner: Address, lines: { to: Address; amount: bi
     try {
       const enc = await encryptUint64(chunk.map((l) => l.amount), DEFAULT_TOKEN.confidential, RELAY_ADDRESS);
       const hash = await signAndRelay(owner, { kind: "send", recipients: chunk.map((l) => l.to), amounts: enc.handles, inputProof: enc.proof });
-      const receipt = await publicClient.getTransactionReceipt({ hash });
+      // The server already waited for this transaction on its own node. Ours can be a moment behind, so wait, not just ask.
+      const receipt = await publicClient.waitForTransactionReceipt({ hash, timeout: 30_000, pollingInterval: 400 });
       const logs = parseEventLogs({ abi: transferEvent, eventName: "ConfidentialTransfer", logs: receipt.logs });
       chunk.forEach((l, k) => {
         const log = logs.find((x) => x.args.from?.toLowerCase() === owner.toLowerCase() && x.args.to?.toLowerCase() === l.to.toLowerCase());
@@ -157,12 +158,15 @@ export async function relayShield(owner: Address, amount: bigint): Promise<Tx> {
 async function publicProof(owner: Address, requestId: Hex): Promise<{ cleartext: string; proof: Hex }> {
   const sdk = await getSdk(owner);
   let last: unknown;
-  for (let attempt = 0; attempt < 8; attempt++) {
+  // Ask often at first: the answer is usually ready within a few seconds, and a long wait between tries is what made
+  // withdrawals feel slow. Then back off gently so a busy network isn't hammered.
+  const waits = [1_500, 2_000, 2_000, 2_500, 3_000, 3_000, 4_000, 4_000, 5_000, 5_000, 6_000, 6_000, 8_000, 8_000, 10_000, 10_000];
+  for (let attempt = 0; attempt <= waits.length; attempt++) {
     try {
       const out = await sdk.decryption.decryptPublicValues([requestId as never]);
       const clear = (out.clearValues as Record<string, unknown>)[requestId] ?? Object.values(out.clearValues)[0];
       return { cleartext: String(clear), proof: out.decryptionProof as Hex };
-    } catch (e) { last = e; await new Promise((r) => setTimeout(r, 4_000 * (attempt + 1))); }
+    } catch (e) { last = e; if (attempt < waits.length) await new Promise((r) => setTimeout(r, waits[attempt])); }
   }
   throw last instanceof Error ? last : new Error("The privacy network is slow right now. Your withdrawal is requested and will finish.");
 }
@@ -176,7 +180,7 @@ export async function relayUnshield(owner: Address, amount: bigint): Promise<Tx>
   if (amount <= 0n) throw new Error("Enter an amount above $0.");
   const enc = await encryptUint64([amount], DEFAULT_TOKEN.confidential, RELAY_ADDRESS);
   const requested = await signAndRelay(owner, { kind: "unshield", amount: enc.handles[0], inputProof: enc.proof });
-  const receipt = await publicClient.getTransactionReceipt({ hash: requested });
+  const receipt = await publicClient.waitForTransactionReceipt({ hash: requested, timeout: 30_000, pollingInterval: 400 });
   const req = parseEventLogs({ abi: unwrapEvent, eventName: "UnwrapRequested", logs: receipt.logs })[0];
   const requestId = req?.args.unwrapRequestId as Hex | undefined;
   if (!requestId) return { hash: requested };
@@ -246,16 +250,21 @@ export async function mintViaAgent(owner: Address, amount: bigint): Promise<Tx> 
  * signature), then shield it (one signature for the exact amount). If the relay's USDC allowance is too low, it is raised
  * first with a normal transaction from your wallet.
  */
-export async function addMoneyViaRelay(owner: Address, amount: bigint, onStep?: (s: "mint" | "move" | "done") => void): Promise<Tx> {
+export async function addMoneyViaRelay(owner: Address, amount: bigint, onStep?: (s: "mint" | "approve" | "move" | "done") => void): Promise<Tx> {
   if (amount <= 0n) throw new Error("Enter an amount above $0.");
-  const balance = await publicClient.readContract({ address: TOKENS.usdc, abi: usdcAbi, functionName: "balanceOf", args: [owner] });
+  const [balance, allowance] = await Promise.all([
+    publicClient.readContract({ address: TOKENS.usdc, abi: usdcAbi, functionName: "balanceOf", args: [owner] }),
+    publicClient.readContract({ address: TOKENS.usdc, abi: usdcAbi, functionName: "allowance", args: [owner, RELAY_ADDRESS!] }),
+  ]);
   if (balance < amount) {
     onStep?.("mint");
     await mintViaAgent(owner, amount - balance).catch(async () => { await mintTestUsdc(owner, amount - balance); });
   }
+  if (allowance < amount) {
+    onStep?.("approve");
+    await setRelayAllowance(owner, formatUnits(amount > parseUnits(RELAY_ALLOWANCE_USDC, TOKENS.decimals) ? amount : parseUnits(RELAY_ALLOWANCE_USDC, TOKENS.decimals), TOKENS.decimals));
+  }
   onStep?.("move");
-  const allowance = await publicClient.readContract({ address: TOKENS.usdc, abi: usdcAbi, functionName: "allowance", args: [owner, RELAY_ADDRESS!] });
-  if (allowance < amount) await setRelayAllowance(owner, formatUnits(amount > parseUnits(RELAY_ALLOWANCE_USDC, TOKENS.decimals) ? amount : parseUnits(RELAY_ALLOWANCE_USDC, TOKENS.decimals), TOKENS.decimals));
   const tx = await relayShield(owner, amount);
   onStep?.("done");
   return tx;

@@ -16,7 +16,9 @@ import { AmountInput } from "@/components/ui/amount-input";
 import { button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import * as act from "@/lib/veil/actions";
-import { TOKENS } from "@/lib/veil/config";
+import { RELAY_ADDRESS, TOKENS } from "@/lib/veil/config";
+import { usdcAbi } from "@/lib/veil/abi";
+import { publicClient } from "@/lib/veil/clients";
 import { requestReveal, useRevealed, useRevealStatus } from "@/lib/veil/revealed";
 import { useTokenState } from "@/lib/veil/token-state";
 import type { usePayroll } from "@/lib/veil/use-live";
@@ -164,18 +166,30 @@ export function AddMoneySheet({ address, run, busy, onClose }: { address: Addres
   const notEnough = short && !isTestnet;
   const working = busy === "add";
 
+  // Does the token still need permission to take this amount? That is one more wallet step, so say so up front.
+  const feeChoice = useFeeChoice(address, { operator: false });
+  const spender = feeChoice.auto && token.id === DEFAULT_TOKEN.id ? RELAY_ADDRESS : token.confidential;
+  const [allowed, setAllowed] = useState<bigint>();
+  useEffect(() => {
+    if (!spender) { setAllowed(undefined); return; }
+    let live = true;
+    void publicClient.readContract({ address: token.underlying, abi: usdcAbi, functionName: "allowance", args: [address, spender] }).then((v) => { if (live) setAllowed(v); }).catch(() => { if (live) setAllowed(undefined); });
+    return () => { live = false; };
+  }, [address, spender, token.underlying, working]);
+  const needsApprove = !!units && allowed !== undefined && allowed < units;
+
   const steps = [
     ...(needsMint || step === "mint" ? [{ id: "mint" as const, label: "Get test money" }] : []),
+    ...(needsApprove || step === "approve" ? [{ id: "approve" as const, label: "Allow the transfer" }] : []),
     { id: "move" as const, label: "Move it to your private balance" },
   ];
-  const order = ["mint", "move", "done"] as const;
+  const order = ["mint", "approve", "move", "done"] as const;
   const items = steps.map((s) => {
     const at = step ? order.indexOf(step) : -1;
     const me = order.indexOf(s.id);
     return { label: s.label, state: (step === "done" || at > me ? "done" : at === me ? "active" : "todo") as "todo" | "active" | "done" };
   });
 
-  const feeChoice = useFeeChoice(address, { operator: false });
   const submit = async () => {
     if (!units || !valid) return;
     setStep(null);

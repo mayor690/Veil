@@ -1,7 +1,7 @@
 "use client";
 import { localEquivalent, usdWithLocal } from "@/lib/currency-store";
 import { isSelf } from "@/lib/veil/self";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { FileUp, Lock, Save, X } from "lucide-react";
 import { formatUnits, parseUnits, type Address } from "viem";
 import { AmountInput } from "@/components/ui/amount-input";
@@ -12,7 +12,9 @@ import { RunExecutor } from "@/components/runs/run-executor";
 import { notify } from "@/lib/toast";
 import { usePayees } from "@/lib/veil/book";
 import { MAX_AMOUNT, TOKENS } from "@/lib/veil/config";
-import type { LivePolicy } from "@/lib/veil/reads";
+import type { LivePayment, LivePolicy } from "@/lib/veil/reads";
+import { NewPayeeNotice } from "./new-payee-notice";
+import { useIsNewPayee, useNewPayeeSettings } from "@/lib/veil/new-payee";
 import { toISODate, useRuns, type PayRun } from "@/lib/veil/runs";
 import { cn } from "@/lib/utils";
 import { FeeNote } from "@/components/ui/fee-note";
@@ -36,8 +38,8 @@ function units(v: string): bigint | null {
  * With a spending rule, payments run under its limits. Without one, they go straight from your private balance,
  * the same as a quick send, and you can pick anyone from your saved payees.
  */
-export function MultiPayout({ owner, policy, ready, onAddFunds, refresh }: {
-  owner: Address; policy?: LivePolicy; ready: boolean; onAddFunds: () => void; refresh: () => Promise<void>;
+export function MultiPayout({ owner, payments = [], policy, ready, onAddFunds, refresh }: {
+  owner: Address; payments?: LivePayment[]; policy?: LivePolicy; ready: boolean; onAddFunds: () => void; refresh: () => Promise<void>;
 }) {
   const { nameOf, find, payees } = usePayees(owner);
   const { state: tokenState } = useTokenState(owner);
@@ -83,6 +85,14 @@ export function MultiPayout({ owner, policy, ready, onAddFunds, refresh }: {
   const balance = tokenState ? clear[tokenState.cusdcHandle] : undefined;
   const totalUnits = parsed.reduce<bigint>((n, u) => n + (u ?? 0n), 0n);
   const tooMuch = !policy && balance !== undefined && totalUnits > balance;
+  // People you have never paid and haven't saved. A reminder in the app, not a contract rule.
+  const { settings: guard } = useNewPayeeSettings(owner);
+  const isNew = useIsNewPayee(owner, payments);
+  const fresh = guard.on ? lines.filter((l) => isNew(l.to)) : [];
+  const freshOver = fresh.some((l) => Number(l.amount) > guard.limit);
+  const [trusted, setTrusted] = useState(false);
+  const freshKey = fresh.map((l) => l.to.toLowerCase()).join(",") + (freshOver ? "!" : "");
+  useEffect(() => { setTrusted(false); }, [freshKey]);
 
   return (
     <div className="space-y-7">
@@ -152,13 +162,14 @@ export function MultiPayout({ owner, policy, ready, onAddFunds, refresh }: {
         </>
       )}
 
+      {valid && fresh.length > 0 && <NewPayeeNotice names={fresh.map((l) => nameOf(l.to))} over={freshOver} limit={guard.limit} trusted={trusted} onTrust={setTrusted} />}
       {valid && policy && <ContractFeeNote total={feeTotal} />}
       {tooMuch && <p role="alert" className="rounded-2xl bg-warning/10 p-3.5 text-sm text-warning">That is more than your private balance.</p>}
 
       {!ready && <p className="rounded-2xl bg-warning/10 p-3.5 text-sm text-warning">Add money first so you can send. <button type="button" onClick={onAddFunds} className="font-medium underline">Add money</button></p>}
 
       <div>
-        <button type="button" className={button("primary", "w-full py-3.5 text-base")} disabled={!valid || !ready || tooMuch} onClick={() => setRunning(true)}>
+        <button type="button" className={button("primary", "w-full py-3.5 text-base")} disabled={!valid || !ready || tooMuch || (freshOver && !trusted)} onClick={() => setRunning(true)}>
           <Lock className="size-4" />
           {valid ? `Review and send to ${lines.length} ${lines.length === 1 ? "person" : "people"} · ${usd(total)}` : sel.length ? "Enter an amount for everyone" : "Choose who to pay"}
         </button>

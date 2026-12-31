@@ -44,7 +44,7 @@ export async function POST(req: Request) {
     if (balance < 2_000_000_000_000_000n) return fail("The Auto Pay Agent needs test BNB for network fees.", 503);
     const { request } = await publicClient.simulateContract({ address: TOKENS.cusdc, abi: wrapperAbi, functionName: "finalizeUnwrap", args: [requestId as Hex, BigInt(cleartext), proof as Hex], account });
     const hash = await walletClient.writeContract(request);
-    const receipt = await publicClient.waitForTransactionReceipt({ hash, timeout: 55_000, pollingInterval: 1_000 });
+    const receipt = await publicClient.waitForTransactionReceipt({ hash, timeout: 55_000, pollingInterval: 400 });
     if (receipt.status !== "success") return fail("It didn’t go through onchain.", 502);
     return NextResponse.json({ hash }, { headers: noStore });
   } catch (e) {
