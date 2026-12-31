@@ -9,6 +9,7 @@ import { flagOff } from "@/lib/server/admin";
 import { cmd } from "@/lib/server/book-store";
 import { fail, guard, noStore } from "@/lib/server/handle-http";
 import { handlesConfigured, underLimit } from "@/lib/server/handle-store";
+import { needsPro } from "@/lib/server/plan";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -38,6 +39,7 @@ export async function POST(req: Request) {
   try { signer = await recoverMessageAddress({ message: mintMessage(request), signature }); } catch { return fail("That signature isn’t valid.", 401); }
   if (signer.toLowerCase() !== owner.toLowerCase()) return fail("The signature isn’t from this wallet.", 401);
 
+  if (await needsPro(owner)) return fail("Getting test money through the Auto Pay Agent is part of Veil Pro. You can get it with your own wallet.", 402);
   let chain: ReturnType<typeof agentChain>;
   try { chain = agentChain(); } catch (e) { return fail(e instanceof Error ? e.message : "Auto-pay isn’t available.", 503); }
   const { publicClient, walletClient, account, payroll } = chain;

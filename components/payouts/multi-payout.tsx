@@ -21,12 +21,14 @@ import { FeeNote } from "@/components/ui/fee-note";
 import { ContractFeeNote } from "@/components/ui/contract-fee";
 import { feeFor, useContractSettings } from "@/lib/veil/contract-state";
 import { DirectBatchSheet } from "./direct-batch-sheet";
+import { FREE_SEND_MANY_LIMIT, PRO_SEND_MANY_LIMIT } from "@/lib/plan-shared";
+import { openUpgrade, useProLocked } from "@/lib/veil/plan";
 import { useRevealed } from "@/lib/veil/revealed";
 import { useTokenState } from "@/lib/veil/token-state";
 import { CsvImport } from "./csv-import";
 import { RecipientPicker } from "./recipient-picker";
 
-const MAX_PEOPLE = 25;
+const MAX_PEOPLE = PRO_SEND_MANY_LIMIT;
 type Mode = "each" | "split";
 
 function units(v: string): bigint | null {
@@ -45,6 +47,8 @@ export function MultiPayout({ owner, payments = [], policy, ready, onAddFunds, r
   const { state: tokenState } = useTokenState(owner);
   const clear = useRevealed();
   const { save } = useRuns(owner);
+  const locked = useProLocked();
+  const cap = locked ? FREE_SEND_MANY_LIMIT : MAX_PEOPLE;
   const [selected, setSelected] = useState<Address[]>([]);
   const [mode, setMode] = useState<Mode>("each");
   const [amount, setAmount] = useState("");
@@ -72,7 +76,8 @@ export function MultiPayout({ owner, payments = [], policy, ready, onAddFunds, r
   }, [custom, sel, amount, mode]);
 
   const parsed = lines.map((l) => units(l.amount));
-  const valid = lines.length > 0 && lines.length <= MAX_PEOPLE && parsed.every((u) => u !== null);
+  const overCap = lines.length > cap;
+  const valid = lines.length > 0 && !overCap && parsed.every((u) => u !== null);
   const total = lines.reduce((n, l) => n + (Number(l.amount) || 0), 0);
   const usd = (n: number) => usdWithLocal(n);
   const { settings } = useContractSettings();
@@ -100,7 +105,7 @@ export function MultiPayout({ owner, payments = [], policy, ready, onAddFunds, r
         <div className="flex items-center justify-between">
           <legend className="text-sm">Who to pay</legend>
           <div className="flex gap-3 text-xs">
-            <button type="button" className="text-primary hover:underline" onClick={() => setSelected(everyone.slice(0, MAX_PEOPLE))}>Select all</button>
+            <button type="button" className="text-primary hover:underline" onClick={() => setSelected(everyone.slice(0, cap))}>Select all</button>
             {sel.length > 0 && <button type="button" className="text-muted-foreground hover:underline" onClick={() => { setSelected([]); setCustom(null); }}>Clear</button>}
           </div>
         </div>
@@ -171,8 +176,13 @@ export function MultiPayout({ owner, payments = [], policy, ready, onAddFunds, r
       <div>
         <button type="button" className={button("primary", "w-full py-3.5 text-base")} disabled={!valid || !ready || tooMuch || (freshOver && !trusted)} onClick={() => setRunning(true)}>
           <Lock className="size-4" />
-          {valid ? `Review and send to ${lines.length} ${lines.length === 1 ? "person" : "people"} · ${usd(total)}` : sel.length ? "Enter an amount for everyone" : "Choose who to pay"}
+          {overCap ? `Free sends to ${cap} people at a time` : valid ? `Review and send to ${lines.length} ${lines.length === 1 ? "person" : "people"} · ${usd(total)}` : sel.length ? "Enter an amount for everyone" : "Choose who to pay"}
         </button>
+        {locked && (
+          <p className="mt-3 rounded-2xl bg-muted px-3.5 py-2.5 text-center text-xs text-muted-foreground">
+            Free sends to up to {FREE_SEND_MANY_LIMIT} people at a time. <button type="button" onClick={openUpgrade} className="font-medium text-primary underline-offset-2 hover:underline">Pro sends to {PRO_SEND_MANY_LIMIT}</button>.
+          </p>
+        )}
         {valid && policy && <button type="button" className={button("ghost", "mt-2 w-full")} onClick={() => setSaving(true)}><Save className="size-4" />Save as a schedule to repeat it</button>}
         <FeeNote address={owner} className="mt-3 justify-center" />
         <p className="mt-3 text-center text-xs text-muted-foreground">Each payment is private. Others can see who was paid and when, never the amounts.{!policy && " No spending rule is needed."}</p>

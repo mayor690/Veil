@@ -6,6 +6,11 @@ export type Period = "month" | "year";
 export const FREE_GOAL_LIMIT = 3;
 /** Auto Pay Agent sends per wallet per day. Pro gets more room. */
 export const RELAY_PER_DAY = { free: 80, pro: 300 } as const;
+/** Free sends to this many people at a time. Pro goes up to 25. */
+export const FREE_SEND_MANY_LIMIT = 3;
+export const PRO_SEND_MANY_LIMIT = 25;
+/** Free proofs end within this many days. Pro can pick no expiry, 30 days, or share a whole rule at once. */
+export const FREE_PROOF_DAYS = 7;
 export const PERIOD_DAYS: Record<Period, number> = { month: 30, year: 365 };
 
 export type PlanSettings = {
@@ -14,7 +19,7 @@ export type PlanSettings = {
   monthlyUsd: number;
   yearlyUsd: number;
 };
-export const DEFAULT_PLAN_SETTINGS: PlanSettings = { monthlyUsd: 5, yearlyUsd: 56 };
+export const DEFAULT_PLAN_SETTINGS: PlanSettings = { monthlyUsd: 5, yearlyUsd: 48 };
 
 /** What the app needs to show a plan. Public: it holds no balances and no amounts. */
 export type PlanInfo = {

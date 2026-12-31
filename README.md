@@ -186,6 +186,25 @@ After clearing your browser or signing in on a new phone, Veil brings your thing
 
 Each card in Activity, Received and Quick sends has a small eye. It shows that one amount, and hides it again, while the eye in the header stays off. Nothing else is revealed. The header eye still shows or hides everything, and turning it off puts single amounts away too, as does leaving the app.
 
+### Plans: Free and Pro
+
+Two plans, no contract involved. They are switched on only when an owner sets a **treasury wallet** in the owner panel (Plans). Until then, or if the storage is unavailable, **nothing is gated** and every feature works for everyone. Clear the treasury and the app goes back to normal at once.
+
+| | Free ($0) | Pro ($5 a month, or $48 a year by default) |
+| --- | --- | --- |
+| Private balance and transfers | Yes, one person, or up to **3 people** at a time | Up to **25 people** at a time |
+| Spending rules and limits | Yes | Yes |
+| Who pays the network fee | You, from your own wallet | The **Auto Pay Agent** can ("Sign once") and Veil covers ongoing fees up to a daily cap |
+| Automatic payments and schedules | No | Yes, run by the Auto Pay Agent |
+| Share proof | One payment at a time, up to **7 days** | Whole rule at once, 30 days or no expiry |
+| Savings goals, repeating-cost insights, receipt images | 3 goals | Unlimited, plus the rest |
+| Stealth Addresses | | Early access (when it ships) |
+
+- **Paying.** Pro is paid with a public token transfer to the treasury. The server reads the transaction from the chain, so a made-up hash does nothing, and each transaction counts once. Pro lasts 30 days or a year and never renews by itself. On the test network it costs free test USDC.
+- **What stays free for everyone.** The first-time setup top-up of test BNB, getting test money with your own wallet, spending rules, quick sends, Share proof for one payment, and every safety control (pause, end access, withdraw).
+- **Where it is enforced.** On the server: the Auto Pay Agent (sign-once sends, shares and test money through it, signed runs and the scheduled keeper) and ongoing fee top-ups. In the app: the number of people per send and the proof choices, which are direct wallet actions a server can't see. A Free wallet sees locked items with a small Pro mark that open the plan sheet.
+- **Owner tools.** Set the treasury and prices, give a wallet Pro time for testing, or end it (Owner panel, Plans).
+
 ### Owner panel
 
 `/admin` is a read-first panel for you, the owner. It shows what is configured, today's network-fee budget, the relayer and Auto Pay Agent balances, and a log of what owners did, with kill switches for **network fee sponsorship**, **buying USDC** and **new @username claims**. A switch can only turn a feature off on top of its normal settings, and it takes effect within seconds. It never shows keys, user balances or amounts, and it cannot move money.

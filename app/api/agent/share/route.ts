@@ -5,6 +5,7 @@ import { agentChain } from "@/lib/server/agent-chain";
 import { fail, guard, noStore } from "@/lib/server/handle-http";
 import { handlesConfigured } from "@/lib/server/handle-store";
 import { flagOff } from "@/lib/server/admin";
+import { needsPro } from "@/lib/server/plan";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -34,6 +35,7 @@ export async function POST(req: Request) {
   if (deadline < now) return fail("That request expired. Try again.", 400);
   if (deadline > now + 3600) return fail("Invalid request.", 400);
 
+  if (await needsPro(owner)) return fail("Sharing through the Auto Pay Agent is part of Veil Pro. You can share and pay the network fee yourself.", 402);
   let chain: ReturnType<typeof agentChain>;
   try { chain = agentChain(); } catch (e) { return fail(e instanceof Error ? e.message : "Auto-pay isn’t available.", 503); }
   const { publicClient, walletClient, account, payroll } = chain;

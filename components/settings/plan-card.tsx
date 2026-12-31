@@ -12,7 +12,7 @@ export function PlanCard({ address }: { address: Address }) {
   if (!gated || !info) return null;
   return (
     <Section title="Veil plan" note={info.testnet ? "Test mode: plans are paid with free test USDC." : undefined}>
-      <Line title={pro ? "Veil Pro" : "Free"} note={pro ? `Active until ${new Date(info.validUntil).toLocaleDateString(undefined, { dateStyle: "long" })}` : "Everything Veil does today. Pro adds extras."}>
+      <Line title={pro ? "Veil Pro" : "Free"} note={pro ? `Active until ${new Date(info.validUntil).toLocaleDateString(undefined, { dateStyle: "long" })}` : "Send private payments by hand. Pro adds the Auto Pay Agent, sponsored fees and more."}>
         {pro ? <ProBadge /> : <Badge>Free</Badge>}
         <button type="button" onClick={openUpgrade} className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-primary px-3.5 text-xs font-medium text-primary-foreground transition active:scale-95"><Crown className="size-3.5" />{pro ? "Renew" : "Upgrade"}</button>
       </Line>

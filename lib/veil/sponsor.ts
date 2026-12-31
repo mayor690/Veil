@@ -1,4 +1,5 @@
 "use client";
+import { usePlan } from "@/lib/veil/plan";
 import { useEffect, useState } from "react";
 import { toFunctionSelector, getAbiItem, type Abi, type AbiFunction, type Address } from "viem";
 import { ACTIVE_NETWORK } from "@/lib/chains";
@@ -86,6 +87,7 @@ export async function sponsorFor(account: Address, calls: Call[]): Promise<Spons
  */
 export function useSponsorNote(address?: string, kind?: "setup" | "rare"): { text: string; tone: "ok" | "warn" } | undefined {
   const w = useWallet();
+  const { gated, pro } = usePlan(address as Address | undefined);
   const [s, setS] = useState<Status>();
   useEffect(() => {
     if (!address || !kind || !ACTIVE_NETWORK.testnet) return;
@@ -94,6 +96,8 @@ export function useSponsorNote(address?: string, kind?: "setup" | "rare"): { tex
     return () => { live = false; };
   }, [address, w.balance, kind]);
   if (!kind || !s?.enabled || w.balance === null || Number(w.balance) >= SPONSOR_COMFORT) return undefined;
+  // Ongoing top-ups are a Pro extra once plans are on. The first-time setup top-up stays free.
+  if (gated && !pro && s.setupDone) return undefined;
   if (s.remaining !== undefined && s.remaining <= 0) return { text: "You’ve used today’s free network fees. Your wallet covers the network fee for this one.", tone: "warn" };
   if (kind === "setup" && s.setupDone) return { text: "The first-time setup top-up was already used. Your wallet covers the network fee for this one.", tone: "warn" };
   return { text: kind === "setup" ? "First-time setup: network fees covered by Veil on testnet" : "Network fee: covered by Veil on testnet", tone: "ok" };

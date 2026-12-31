@@ -7,6 +7,7 @@ import { TOKEN_LIST } from "@/lib/veil/tokens";
 import type { WireIntent } from "@/lib/sponsor-shared";
 import { bookConfigured, cmd, macFor } from "@/lib/server/book-store";
 import { appFee } from "@/lib/server/fee";
+import { needsPro } from "@/lib/server/plan";
 
 /**
  * Network-fee sponsorship, testnet only.
@@ -127,6 +128,10 @@ export async function fund(addressRaw: string, intents: Checked & { ok: true }):
   const client = pc();
   const gasPrice = await client.getGasPrice();
   const first = !(await setupDone(address));
+  // Ongoing top-ups are a Pro extra. The first-time setup top-up stays free for everyone so a new wallet can get going.
+  if (!first && (await needsPro(address))) {
+    return { ok: false, status: 403, reason: "limit", error: "Veil covers ongoing network fees for Pro. You’ll pay the fee for this one." };
+  }
   const allowed = first ? SETUP_FUNCTIONS : RARE_FUNCTIONS;
   if (!intents.names.every((n) => allowed.includes(n))) {
     return { ok: false, status: 403, reason: "limit", error: "Veil covers network fees for first-time setup, and for getting money into your private balance and renewing sending permission. You’ll pay the fee for this one." };
