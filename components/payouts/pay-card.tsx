@@ -1,4 +1,6 @@
 "use client";
+import { NewPayeeNotice } from "@/components/payouts/new-payee-notice";
+import { useIsNewPayee, useNewPayeeSettings } from "@/lib/veil/new-payee";
 import { FeeNote } from "@/components/ui/fee-note";
 import { FeeChoice } from "@/components/ui/fee-choice";
 import { relaySend, useFeeChoice } from "@/lib/veil/relay-actions";
@@ -242,6 +244,12 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
   let units: bigint | undefined;
   try { units = amount ? parseUnits(amount, token.decimals) : undefined; } catch { units = undefined; }
   const selfPick = isSelf(to, address);
+  const { settings: guard } = useNewPayeeSettings(address);
+  const isNew = useIsNewPayee(address, payments);
+  const firstTime = guard.on && !!to && !selfPick && isNew(to);
+  const overLimit = firstTime && !!amount && Number(amount) > guard.limit;
+  const [trusted, setTrusted] = useState(false);
+  useEffect(() => { setTrusted(false); }, [to, overLimit]);
   const valid = !!to && !selfPick && !!units && units > 0n && units <= MAX_AMOUNT;
 
   const shielded = !!t && !!t.cusdcHandle && !/^0x0+$/.test(t.cusdcHandle);
@@ -400,6 +408,7 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
           )}
         </RuleSwitch>
 
+        {firstTime && valid && <NewPayeeNotice name={nameOf(to)} over={overLimit} limit={guard.limit} trusted={trusted} onTrust={setTrusted} />}
         {useRule && <ContractFeeNote units={units} className="mt-4" />}
         {tooMuch && <p role="alert" className="mt-4 text-sm text-warning">{ruleFee > 0n ? "More than your private balance, with the Veil fee." : "More than your private balance."}</p>}
         {waitingBalance && <p role="status" className="mt-4 text-sm text-muted-foreground">Updating your balance…</p>}
@@ -409,7 +418,7 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
           </p>
         )}
 
-        <button type="submit" className={button("primary", "mt-7 w-full py-3.5 text-base")} disabled={!valid || !!busy || !canSend || tooMuch}>
+        <button type="submit" className={button("primary", "mt-7 w-full py-3.5 text-base")} disabled={!valid || !!busy || !canSend || tooMuch || (overLimit && !trusted)}>
           {busy === "pay" ? <Loader2 className="size-4 animate-spin" /> : <Lock className="size-4" />}
           {busy === "pay" ? phase || "Sending" : valid ? `Send $${Number(amount).toLocaleString()} to ${nameOf(to)}` : "Choose who and how much"}
         </button>

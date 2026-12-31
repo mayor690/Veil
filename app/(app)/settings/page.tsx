@@ -1,4 +1,5 @@
 "use client";
+import { NewPayeeCard } from "@/components/settings/new-payee-card";
 import { LockCard } from "@/components/settings/lock-card";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -151,6 +152,7 @@ export default function Settings() {
           {tab === "security" && (
             <>
               <LockCard />
+              {w.address && !w.demo && <NewPayeeCard address={w.address as Address} />}
               <SecurityCard />
               <PermissionCard />
               <Section title="Privacy">
