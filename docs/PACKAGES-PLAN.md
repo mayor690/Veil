@@ -1,6 +1,12 @@
 # Veil packages: plan
 
-Status: proposal for discussion. Nothing here is built.
+Status: first testnet release built. Decisions made:
+
+- **Treasury:** set in the owner panel (Veil plans), not hardcoded. Plans stay off, and everything stays free, until a treasury is saved. It can be rotated any time. It must be a wallet you control, not the shared deployer. The panel refuses the zero address and Veil's own contract addresses.
+- **Prices:** Pro is $5 a month or $56 a year, editable in the owner panel with no deploy. Note that $56 a year is about 7% off twelve months ($60), not 20%. $48 would be 20%.
+- **Rehearsal:** the first release runs on BNB Testnet with free test USDC, so no real charge.
+- **What Pro adds** (all new in this release, so nothing that was free is taken away): unlimited goals (Free has 3), the repeating-payments costs and timeline in Insights, receipt images, and a higher daily Auto Pay Agent send limit (300 instead of 80, checked on the server).
+- **Not built:** priority relaying (there is no queue to prioritise), multi-wallet management and transaction caps. They need their own design first.
 
 ## Short answer
 

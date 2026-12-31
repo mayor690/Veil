@@ -4,6 +4,7 @@ import { Check, ExternalLink, ImageDown, Share2, TriangleAlert } from "lucide-re
 import { Avatar } from "@/components/ui/avatar";
 import { usePrivacy, Veiled } from "@/components/privacy";
 import { saveReceipt } from "@/lib/receipt-image";
+import { openUpgrade, useProLocked } from "@/lib/veil/plan";
 import { haptic, notify } from "@/lib/toast";
 import { useCurrency } from "@/lib/currency-store";
 import { explorerTx } from "@/lib/veil/config";
@@ -49,7 +50,9 @@ export function Receipt({ title, tone = "success", amount, amountUsd, secondary 
   // The picture only carries the amount when you can already see it on screen. Hidden stays hidden.
   const amountShown = revealed || (!!peekKey && peeked.has(peekKey));
 
+  const locked = useProLocked();
   async function saveImage() {
+    if (locked) { openUpgrade(); return; }
     setSaving(true);
     try {
       const text = imageRows ?? rows.filter((r): r is [string, string] => typeof r[1] === "string");
@@ -109,7 +112,7 @@ export function Receipt({ title, tone = "success", amount, amountUsd, secondary 
           {actions}
           {(shareText || hash || amount) && (
             <div className="flex items-center justify-center gap-5 pt-1 text-xs">
-              <button type="button" onClick={saveImage} disabled={saving} className="inline-flex min-h-9 items-center gap-1.5 text-muted-foreground transition hover:text-foreground disabled:opacity-50"><ImageDown className="size-3.5" />{saving ? "Saving" : "Save as image"}</button>
+              <button type="button" onClick={saveImage} disabled={saving} className="inline-flex min-h-9 items-center gap-1.5 text-muted-foreground transition hover:text-foreground disabled:opacity-50"><ImageDown className="size-3.5" />{saving ? "Saving" : locked ? "Save as image · Pro" : "Save as image"}</button>
               {shareText && <button type="button" onClick={share} className="inline-flex min-h-9 items-center gap-1.5 text-muted-foreground transition hover:text-foreground"><Share2 className="size-3.5" />{copied ? "Copied" : "Share receipt"}</button>}
               {hash && <a href={explorerTx(hash)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center gap-1.5 text-muted-foreground transition hover:text-foreground">View on BscScan<ExternalLink className="size-3.5" /></a>}
             </div>

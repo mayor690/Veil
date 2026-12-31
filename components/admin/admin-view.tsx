@@ -6,6 +6,7 @@ import { Line, Section, Switch } from "@/components/settings/parts";
 import { ContractAdmin } from "./contract-admin";
 import { PayrollDeploy } from "./payroll-deploy";
 import { RelayAdmin } from "./relay-admin";
+import { PlanAdmin } from "./plan-admin";
 import { button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { adminMessage, FLAGS, type FlagId } from "@/lib/admin-shared";
@@ -127,6 +128,7 @@ export function AdminView() {
           <ContractAdmin wallet={w.address} />
           <PayrollDeploy wallet={w.address} />
           <RelayAdmin wallet={w.address} />
+          {token && <PlanAdmin token={token} />}
 
           <Section title="Network fee sponsorship">
             <Line title="Configured" note="Needs a relayer key and storage">{yes(s.sponsorship.configuredByEnv)}</Line>

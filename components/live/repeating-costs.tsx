@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
 import type { Address } from "viem";
-import { ArrowRight, Repeat } from "lucide-react";
+import { ArrowRight, Crown, Repeat } from "lucide-react";
+import { openUpgrade, useProLocked } from "@/lib/veil/plan";
 import { Veiled } from "@/components/privacy";
 import { Card } from "@/components/ui/card";
 import { CountUp } from "@/components/ui/count-up";
@@ -15,7 +16,20 @@ const WINDOW = 30;
 export function RepeatingCosts({ owner }: { owner: Address }) {
   const { runs } = useRuns(owner);
   const subs = runs.filter((r) => !r.done && r.cadence !== "once");
+  const locked = useProLocked();
   if (!subs.length) return null;
+  if (locked) {
+    return (
+      <Card className="flex items-center gap-4 p-5 md:p-6">
+        <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary"><Repeat className="size-5" strokeWidth={1.6} /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-medium">Repeating payments</span>
+          <span className="block text-xs text-muted-foreground">See what your schedules cost each month and year, with a 30-day timeline.</span>
+        </span>
+        <button type="button" onClick={openUpgrade} className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-primary px-3.5 text-xs font-medium text-primary-foreground transition active:scale-95"><Crown className="size-3.5" />Pro</button>
+      </Card>
+    );
+  }
   const month = subs.reduce((n, r) => n + monthlyCost(r), 0);
   const events = upcoming(subs, WINDOW);
   const week = events.filter((e) => e.days <= 7).reduce((n, e) => n + runTotal(e.run), 0);

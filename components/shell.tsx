@@ -33,6 +33,7 @@ import { cn } from "@/lib/utils";
 import { Logo, Mark } from "./logo";
 import { Notifications } from "./ui/notifications";
 import { NotificationsBell } from "./notifications-bell";
+import { UpgradeHost } from "./plan/upgrade-host";
 import { PrivacyProvider, usePrivacy } from "./privacy";
 import { WalletButton, WalletNotice } from "./wallet-button";
 
@@ -233,6 +234,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <div className="min-w-0">
             <NetworkBanner />
             <Header />
+            <UpgradeHost />
             <WalletNotice />
             <CurrencyKeyed>{children}</CurrencyKeyed>
           </div>

@@ -1,7 +1,9 @@
 "use client";
 import { useState } from "react";
 import { formatUnits } from "viem";
-import { Minus, PiggyBank, Plus, Trash2, Wallet } from "lucide-react";
+import { Crown, Minus, PiggyBank, Plus, Trash2, Wallet } from "lucide-react";
+import { FREE_GOAL_LIMIT } from "@/lib/plan-shared";
+import { openUpgrade, useProLocked } from "@/lib/veil/plan";
 import { Veiled } from "@/components/privacy";
 import { Badge } from "@/components/ui/badge";
 import { Button, button } from "@/components/ui/button";
@@ -27,6 +29,9 @@ export function GoalsView() {
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<{ id: string; mode: "add" | "take" }>();
   const [sure, setSure] = useState<string>();
+  const locked = useProLocked();
+  const atLimit = locked && goals.length >= FREE_GOAL_LIMIT;
+  const newGoal = () => { if (atLimit) openUpgrade(); else setCreating(true); };
 
   const handle = t?.cusdcHandle;
   const units = handle ? (isUnset(handle) ? 0n : clear[handle]) : undefined;
@@ -42,9 +47,10 @@ export function GoalsView() {
   return (
     <Page>
       <PageHeader title="Goals" note="Set money aside for rent, tax or a big purchase. A goal is a note to yourself: your money stays in your private balance and nothing moves.">
-        <Button onClick={() => setCreating(true)}><Plus className="size-4" />New goal</Button>
+        <Button onClick={newGoal}>{atLimit ? <Crown className="size-4" /> : <Plus className="size-4" />}New goal</Button>
       </PageHeader>
 
+      {atLimit && <p className="-mt-3 mb-5 text-xs text-muted-foreground">Free includes {FREE_GOAL_LIMIT} goals. <button type="button" onClick={openUpgrade} className="font-medium text-primary underline">Go Pro</button> for unlimited.</p>}
       {goals.length === 0 ? (
         <EmptyState icon={PiggyBank} title="No goals yet" note="Create a pot for something you are saving toward. You can add to it any time.">
           <Button onClick={() => setCreating(true)}><Plus className="size-4" />Create your first goal</Button>

@@ -1,4 +1,5 @@
 "use client";
+import { PlanCard } from "@/components/settings/plan-card";
 import { NewPayeeCard } from "@/components/settings/new-payee-card";
 import { LockCard } from "@/components/settings/lock-card";
 import Link from "next/link";
@@ -151,6 +152,7 @@ export default function Settings() {
 
           {tab === "security" && (
             <>
+              {w.address && !w.demo && <PlanCard address={w.address as Address} />}
               <LockCard />
               {w.address && !w.demo && <NewPayeeCard address={w.address as Address} />}
               <SecurityCard />

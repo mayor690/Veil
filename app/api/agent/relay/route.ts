@@ -1,3 +1,5 @@
+import { isPro } from "@/lib/server/plan";
+import { RELAY_PER_DAY } from "@/lib/plan-shared";
 import { NextResponse } from "next/server";
 import { isAddress, type Address, type Hex } from "viem";
 import { payrollAbi } from "@/lib/veil/abi";
@@ -52,7 +54,7 @@ export async function POST(req: Request) {
   } catch { return fail("Couldn’t reach the network. Try again.", 502); }
 
   if (handlesConfigured()) {
-    try { if (!(await underLimit("relay-day", owner.toLowerCase(), 80, 86_400))) return fail("You’ve reached today’s limit for auto-pay sends. You can pay the network fee yourself.", 429); } catch { /* a bonus, not a blocker */ }
+    try { if (!(await underLimit("relay-day", owner.toLowerCase(), (await isPro(owner)) ? RELAY_PER_DAY.pro : RELAY_PER_DAY.free, 86_400))) return fail("You’ve reached today’s limit for auto-pay sends. You can pay the network fee yourself.", 429); } catch { /* a bonus, not a blocker */ }
   }
 
   let call: { functionName: "send" | "shield" | "unshield"; args: readonly unknown[] };
