@@ -6,11 +6,12 @@ import { FeeChoice } from "@/components/ui/fee-choice";
 import { relaySend, useFeeChoice } from "@/lib/veil/relay-actions";
 import { ContractFeeNote, useContractFee } from "@/components/ui/contract-fee";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, Loader2, Lock, X } from "lucide-react";
+import { Check, Loader2, Lock, User, Users, X } from "lucide-react";
 import { isAddress, parseUnits, type Address } from "viem";
 import { RevealButton } from "@/components/live/secret";
 import { AmountEntry } from "./amount-entry";
 import { Avatar } from "@/components/ui/avatar";
+import { Step } from "./step";
 import { button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Receipt } from "@/components/ui/receipt";
@@ -326,9 +327,9 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
   return (
     <Card className="mx-auto max-w-xl p-5 md:p-7">
       <div className="mb-6 grid grid-cols-2 gap-1 rounded-2xl bg-muted p-1" role="group" aria-label="How many people">
-        {([[false, "One person"], [true, "Several people"]] as const).map(([v, label]) => (
+        {([[false, "One person", User], [true, "Several people", Users]] as const).map(([v, label, Icon]) => (
           <button key={label} type="button" aria-pressed={many === v} onClick={() => setMany(v)}
-            className={cn("min-h-11 rounded-xl text-sm transition", many === v ? "bg-card font-medium text-foreground shadow-[var(--shadow-soft)]" : "text-muted-foreground hover:text-foreground")}>{label}</button>
+            className={cn("flex min-h-11 items-center justify-center gap-2 rounded-xl text-sm transition", many === v ? "bg-card font-medium text-foreground shadow-[var(--shadow-soft)]" : "text-muted-foreground hover:text-foreground")}><Icon className="size-4" />{label}</button>
         ))}
       </div>
       {many ? (
@@ -373,8 +374,7 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
             {handleCheck === "mismatch" && <p role="alert" className="mt-2 rounded-xl bg-warning/10 p-3 text-xs leading-relaxed text-warning">This link says @{request.handle}, but that name belongs to a different wallet. The money would go to {shortAddress(request.to)}.</p>}
           </div>
         )}
-        <fieldset className="m-0 min-w-0 border-0 p-0">
-          <legend className="mb-2.5 p-0 text-sm font-medium">To</legend>
+        <Step n={1} title="Who are you paying?">
           {recent.length > 0 && (
             <div className="mb-3 -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1" role="group" aria-label="Recent recipients">
               {recent.map((a) => {
@@ -390,13 +390,12 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
             </div>
           )}
           <RecipientPicker owner={address} allowed={useRule ? policy?.recipients ?? [] : []} value={selfPick ? "" : to} onChange={(a) => setRecipient(a)} />
-        </fieldset>
+        </Step>
 
-        <div className="mt-7 min-w-0">
-          <p className="mb-2.5 text-sm font-medium">Amount</p>
+        <div className="mt-7 min-w-0"><Step n={2} title="How much?">
           <TokenPicker value={token} onChange={setPickedToken} only={useRule ? TOKEN_LIST.filter((x) => x.payroll).map((x) => x.id) : undefined} />
           <AmountEntry id="payout-amount" value={amount} onChange={setAmount} chips={["100", "500", "1000", "2500"]} />
-        </div>
+        </Step></div>
 
         <RuleSwitch checked={useRule} onChange={setUseRule} className="mt-6">
           {useRule && (
@@ -418,7 +417,14 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
           </p>
         )}
 
-        <button type="submit" className={button("primary", "mt-7 w-full py-3.5 text-base")} disabled={!valid || !!busy || !canSend || tooMuch || (overLimit && !trusted)}>
+        {valid && to && (
+          <dl className="mt-6 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-muted/40 text-sm" aria-label="Summary">
+            <div className="flex items-center justify-between gap-3 px-4 py-3"><dt className="text-muted-foreground">To</dt><dd className="flex min-w-0 items-center gap-2"><Avatar name={find(to)?.name} address={to} className="size-6 text-[9px]" /><span className="truncate">{nameOf(to)}</span></dd></div>
+            <div className="flex items-center justify-between gap-3 px-4 py-3"><dt className="text-muted-foreground">Amount</dt><dd className="font-medium tabular-nums">${Number(amount).toLocaleString()}</dd></div>
+            <div className="flex items-center justify-between gap-3 px-4 py-3"><dt className="text-muted-foreground">Privacy</dt><dd className="flex items-center gap-1.5"><Lock className="size-3.5 text-primary" />Amount stays private</dd></div>
+          </dl>
+        )}
+        <button type="submit" className={button("primary", "mt-4 w-full py-3.5 text-base")} disabled={!valid || !!busy || !canSend || tooMuch || (overLimit && !trusted)}>
           {busy === "pay" ? <Loader2 className="size-4 animate-spin" /> : <Lock className="size-4" />}
           {busy === "pay" ? phase || "Sending" : valid ? `Send $${Number(amount).toLocaleString()} to ${nameOf(to)}` : "Choose who and how much"}
         </button>

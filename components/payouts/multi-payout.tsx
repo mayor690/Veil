@@ -2,7 +2,7 @@
 import { localEquivalent, usdWithLocal } from "@/lib/currency-store";
 import { isSelf } from "@/lib/veil/self";
 import { useEffect, useMemo, useState } from "react";
-import { FileUp, Lock, Save, X } from "lucide-react";
+import { Check, FileUp, Save, Users, X } from "lucide-react";
 import { formatUnits, parseUnits, type Address } from "viem";
 import { AmountInput } from "@/components/ui/amount-input";
 import { Avatar } from "@/components/ui/avatar";
@@ -23,10 +23,12 @@ import { feeFor, useContractSettings } from "@/lib/veil/contract-state";
 import { DirectBatchSheet } from "./direct-batch-sheet";
 import { FREE_SEND_MANY_LIMIT, PRO_SEND_MANY_LIMIT } from "@/lib/plan-shared";
 import { openUpgrade, useProLocked } from "@/lib/veil/plan";
+import { ProBadge } from "@/components/ui/pro-badge";
 import { useRevealed } from "@/lib/veil/revealed";
 import { useTokenState } from "@/lib/veil/token-state";
 import { CsvImport } from "./csv-import";
 import { RecipientPicker } from "./recipient-picker";
+import { Step } from "./step";
 
 const MAX_PEOPLE = PRO_SEND_MANY_LIMIT;
 type Mode = "each" | "split";
@@ -83,7 +85,18 @@ export function MultiPayout({ owner, payments = [], policy, ready, onAddFunds, r
   const { settings } = useContractSettings();
   const feeTotal = parsed.reduce<bigint>((n, u) => n + (u ? feeFor(u, settings?.feeBps ?? 0) : 0n), 0n);
 
-  const toggle = (a: Address) => isSelf(a, owner) ? undefined : setSelected((s) => (s.some((x) => x.toLowerCase() === a.toLowerCase()) ? s.filter((x) => x.toLowerCase() !== a.toLowerCase()) : [...s, a]));
+  const isOn = (a: Address) => sel.some((x) => x.toLowerCase() === a.toLowerCase());
+  const toggle = (a: Address) => {
+    if (isSelf(a, owner)) return;
+    // Past the free limit, show what Pro adds instead of quietly refusing.
+    if (!isOn(a) && locked && sel.length >= cap) { openUpgrade(); return; }
+    setSelected((s) => (s.some((x) => x.toLowerCase() === a.toLowerCase()) ? s.filter((x) => x.toLowerCase() !== a.toLowerCase()) : [...s, a]));
+  };
+  const priceMode = custom ? "custom" : mode;
+  const chooseMode = (id: "each" | "split" | "custom") => {
+    if (id === "custom") { setCustom(Object.fromEntries(lines.map((l) => [l.to.toLowerCase(), l.amount]))); return; }
+    setCustom(null); setMode(id);
+  };
   const editLine = (to: Address, v: string) => setCustom({ ...Object.fromEntries(lines.map((l) => [l.to.toLowerCase(), l.amount])), [to.toLowerCase()]: v });
   const adhoc: PayRun | undefined = policy ? { id: "adhoc", name: `Payment to ${lines.length} people`, cadence: "once", nextDue: toISODate(new Date()), policyId: policy.id, lines } : undefined;
   // Without a rule, nothing stops you sending more than you have, and the token would quietly move nothing. Say so first.
@@ -99,71 +112,88 @@ export function MultiPayout({ owner, payments = [], policy, ready, onAddFunds, r
   const freshKey = fresh.map((l) => l.to.toLowerCase()).join(",") + (freshOver ? "!" : "");
   useEffect(() => { setTrusted(false); }, [freshKey]);
 
+  const shown = lines.slice(0, 5);
   return (
     <div className="space-y-7">
-      <fieldset>
-        <div className="flex items-center justify-between">
-          <legend className="text-sm">Who to pay</legend>
-          <div className="flex gap-3 text-xs">
-            <button type="button" className="text-primary hover:underline" onClick={() => setSelected(everyone.slice(0, cap))}>Select all</button>
-            {sel.length > 0 && <button type="button" className="text-muted-foreground hover:underline" onClick={() => { setSelected([]); setCustom(null); }}>Clear</button>}
+      <Step n={1} title="Who are you paying?" aside={
+        <span className="flex items-center gap-3 text-xs">
+          <span className={cn("rounded-full px-2 py-0.5 tabular-nums", locked && sel.length >= cap ? "bg-warning/12 text-warning" : "bg-muted text-muted-foreground")}>{sel.length}{locked ? ` of ${cap}` : ""}</span>
+          {everyone.length > 0 && <button type="button" className="text-primary hover:underline" onClick={() => setSelected(everyone.slice(0, cap))}>Select all</button>}
+          {sel.length > 0 && <button type="button" className="text-muted-foreground hover:underline" onClick={() => { setSelected([]); setCustom(null); }}>Clear</button>}
+        </span>
+      }>
+        <div className="flex items-start gap-2">
+          <div className="min-w-0 flex-1">
+            <RecipientPicker owner={owner} allowed={[]} value="" onChange={(a) => { if (a && !isOn(a)) toggle(a); }} />
           </div>
+          <button type="button" onClick={() => setImporting(true)} aria-label="Import from a spreadsheet" title="Import from a spreadsheet"
+            className="grid size-12 shrink-0 place-items-center rounded-2xl border border-border bg-card text-muted-foreground transition hover:bg-muted hover:text-foreground"><FileUp className="size-[18px]" /></button>
         </div>
-        <div className="mt-2.5 flex flex-wrap gap-2">
-          {everyone.map((r) => {
-            const on = sel.some((x) => x.toLowerCase() === r.toLowerCase());
-            return (
-              <button type="button" key={r} aria-pressed={on} onClick={() => toggle(r)}
-                className={cn("flex min-h-11 items-center gap-2 rounded-full border py-1 pl-1.5 pr-3.5 text-sm transition", on ? "border-primary bg-primary/15" : "border-border text-muted-foreground hover:text-foreground")}>
-                <Avatar name={find(r)?.name} address={r} className="size-7 text-[10px]" />
-                <span className="max-w-32 truncate">{nameOf(r)}</span>
-              </button>
-            );
-          })}
-        </div>
-        {everyone.length === 0 && !policy && <p className="mt-2.5 text-xs text-muted-foreground">Your saved payees show up here. Search below to add someone by name, @username or address.</p>}
-        <div className="mt-4"><p className="mb-2 text-xs text-muted-foreground">{policy ? "Add someone else" : "Add someone by name, @username or address"}</p><RecipientPicker owner={owner} allowed={[]} value="" onChange={(a) => { if (a && !selected.some((x) => x.toLowerCase() === a.toLowerCase())) setSelected((s) => [...s, a]); }} /></div>
-        <button type="button" onClick={() => setImporting(true)} className="mt-4 flex min-h-16 w-full items-center gap-3.5 rounded-3xl border border-dashed border-border-strong bg-muted/50 px-4 text-left transition hover:bg-muted">
-          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary/10 text-primary"><FileUp className="size-5" /></span>
-          <span><span className="block text-sm font-medium">Import from a spreadsheet</span><span className="block text-xs text-muted-foreground">Upload a CSV or text file, or paste rows</span></span>
-        </button>
-      </fieldset>
+        {everyone.length > 0 ? (
+          <ul className="mt-3 grid max-h-64 grid-cols-4 gap-2 overflow-y-auto pr-0.5 sm:grid-cols-5" aria-label={policy ? "People on this rule" : "Your saved payees"}>
+            {everyone.map((r) => {
+              const on = isOn(r);
+              const nm = nameOf(r);
+              return (
+                <li key={r}>
+                  <button type="button" aria-pressed={on} aria-label={`${on ? "Remove" : "Add"} ${nm}`} onClick={() => toggle(r)}
+                    className={cn("relative flex w-full flex-col items-center gap-1.5 rounded-2xl border px-1 py-2.5 transition active:scale-95", on ? "border-primary bg-primary/10" : "border-border bg-card hover:border-border-strong")}>
+                    <Avatar name={find(r)?.name} address={r} className="size-10 text-xs" />
+                    <span className="w-full truncate px-0.5 text-center text-[11px] leading-tight">{nm}</span>
+                    {on && <span aria-hidden className="absolute right-1 top-1 grid size-4 place-items-center rounded-full bg-primary text-primary-foreground"><Check className="size-2.5" strokeWidth={3.5} /></span>}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <p className="mt-3 rounded-2xl bg-muted px-4 py-3.5 text-xs leading-relaxed text-muted-foreground">{policy ? "Nobody is on this rule yet. Search above to add someone." : "Your saved payees show up here. Search above to add someone by name, @username or wallet address, or import a list."}</p>
+        )}
+      </Step>
 
       {sel.length > 0 && (
         <>
-          <section>
-            {custom ? (
-              <div className="flex items-center justify-between rounded-2xl bg-muted px-4 py-3 text-sm">
-                <span className="text-muted-foreground">Custom amounts</span>
-                <button type="button" className="text-primary hover:underline" onClick={() => setCustom(null)}>Use one amount instead</button>
-              </div>
-            ) : (
-              <>
-                <div className="mb-3 grid grid-cols-2 gap-2" role="group" aria-label="How to price it">
-                  {([["each", "Same for everyone"], ["split", "Split a total"]] as const).map(([id, label]) => (
-                    <button key={id} type="button" aria-pressed={mode === id} onClick={() => setMode(id)}
-                      className={cn("min-h-11 rounded-xl border px-3 text-sm transition", mode === id ? "border-primary bg-primary/10" : "border-border text-muted-foreground hover:bg-muted")}>{label}</button>
-                  ))}
-                </div>
+          <Step n={2} title="How much?">
+            <div className="grid grid-cols-3 gap-1 rounded-2xl bg-muted p-1" role="group" aria-label="How to price it">
+              {([["each", "Same for all"], ["split", "Split a total"], ["custom", "Custom"]] as const).map(([id, label]) => (
+                <button key={id} type="button" aria-pressed={priceMode === id} onClick={() => chooseMode(id)}
+                  className={cn("min-h-11 rounded-xl px-2 text-sm transition", priceMode === id ? "bg-card font-medium shadow-[var(--shadow-soft)]" : "text-muted-foreground hover:text-foreground")}>{label}</button>
+              ))}
+            </div>
+            <div className="mt-4">
+              {custom ? (
+                <p className="rounded-2xl bg-muted px-4 py-3.5 text-xs text-muted-foreground">Set each person&apos;s amount in the list below.</p>
+              ) : (
                 <AmountInput value={amount} onChange={setAmount} chips={mode === "each" ? ["100", "500", "1000"] : ["1000", "5000", "10000"]} hint={`${mode === "each" ? "Each person gets this amount." : "Shared equally between everyone selected."}${localEquivalent(Number(amount)) ? ` ${localEquivalent(Number(amount))}${mode === "each" ? " each" : " in total"}.` : ""}`} />
-              </>
-            )}
-          </section>
+              )}
+            </div>
+          </Step>
 
-          <ul className="divide-y divide-border rounded-2xl border border-border">
-            {lines.map((l) => (
-              <li key={l.to} className="flex items-center gap-3 p-3">
-                <Avatar name={find(l.to)?.name} address={l.to} className="size-9 text-xs" />
-                <span className="min-w-0 flex-1 truncate text-sm">{nameOf(l.to)}</span>
-                <div className="flex w-28 items-center gap-1 rounded-xl bg-muted px-2.5">
-                  <span className="text-sm text-muted-foreground">$</span>
-                  <input inputMode="decimal" aria-label={`Amount for ${nameOf(l.to)}`} className="h-10 w-full min-w-0 bg-transparent text-sm tabular-nums outline-none" value={l.amount}
-                    onChange={(e) => editLine(l.to, e.target.value.replace(/[^0-9.]/g, ""))} />
-                </div>
-                <button type="button" aria-label={`Remove ${nameOf(l.to)}`} className="grid size-9 place-items-center rounded-full text-muted-foreground hover:bg-muted" onClick={() => toggle(l.to)}><X className="size-4" /></button>
-              </li>
-            ))}
-          </ul>
+          <Step n={3} title="Check and send" aside={<span className="text-xs text-muted-foreground">{lines.length} {lines.length === 1 ? "person" : "people"}</span>}>
+            <div className="overflow-hidden rounded-3xl border border-border bg-card shadow-[var(--shadow-soft)]">
+              <ul className="divide-y divide-border">
+                {lines.map((l) => (
+                  <li key={l.to} className="flex items-center gap-3 px-3.5 py-3">
+                    <Avatar name={find(l.to)?.name} address={l.to} className="size-9 text-xs" />
+                    <span className="min-w-0 flex-1 truncate text-sm">{nameOf(l.to)}</span>
+                    <div className="flex w-[7.5rem] items-center gap-1 rounded-xl bg-muted px-2.5 focus-within:ring-2 focus-within:ring-primary/40">
+                      <span className="text-sm text-muted-foreground">$</span>
+                      <input inputMode="decimal" aria-label={`Amount for ${nameOf(l.to)}`} className="h-10 w-full min-w-0 bg-transparent text-right text-sm tabular-nums outline-none" value={l.amount} placeholder="0"
+                        onChange={(e) => { if (!custom) chooseMode("custom"); editLine(l.to, e.target.value.replace(/[^0-9.]/g, "")); }} />
+                    </div>
+                    <button type="button" aria-label={`Remove ${nameOf(l.to)}`} className="grid size-8 place-items-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground" onClick={() => toggle(l.to)}><X className="size-4" /></button>
+                  </li>
+                ))}
+              </ul>
+              <div className="flex items-center justify-between gap-3 bg-muted/60 px-4 py-3.5">
+                <span className="flex items-center gap-2.5 text-sm text-muted-foreground">
+                  <span className="flex -space-x-2">{shown.map((l) => <Avatar key={l.to} name={find(l.to)?.name} address={l.to} className="size-6 text-[9px] ring-2 ring-card" />)}</span>
+                  Total
+                </span>
+                <span className="text-base font-medium tabular-nums">{usd(total)}</span>
+              </div>
+            </div>
+          </Step>
         </>
       )}
 
@@ -175,13 +205,14 @@ export function MultiPayout({ owner, payments = [], policy, ready, onAddFunds, r
 
       <div>
         <button type="button" className={button("primary", "w-full py-3.5 text-base")} disabled={!valid || !ready || tooMuch || (freshOver && !trusted)} onClick={() => setRunning(true)}>
-          <Lock className="size-4" />
+          <Users className="size-4" />
           {overCap ? `Free sends to ${cap} people at a time` : valid ? `Review and send to ${lines.length} ${lines.length === 1 ? "person" : "people"} · ${usd(total)}` : sel.length ? "Enter an amount for everyone" : "Choose who to pay"}
         </button>
         {locked && (
-          <p className="mt-3 rounded-2xl bg-muted px-3.5 py-2.5 text-center text-xs text-muted-foreground">
-            Free sends to up to {FREE_SEND_MANY_LIMIT} people at a time. <button type="button" onClick={openUpgrade} className="font-medium text-primary underline-offset-2 hover:underline">Pro sends to {PRO_SEND_MANY_LIMIT}</button>.
-          </p>
+          <button type="button" onClick={openUpgrade} className="mt-3 flex w-full items-center justify-between gap-3 rounded-2xl bg-muted px-4 py-3 text-left text-xs text-muted-foreground transition hover:bg-muted/70">
+            <span>Free sends to up to {FREE_SEND_MANY_LIMIT} people at a time. Pro sends to {PRO_SEND_MANY_LIMIT}.</span>
+            <ProBadge />
+          </button>
         )}
         {valid && policy && <button type="button" className={button("ghost", "mt-2 w-full")} onClick={() => setSaving(true)}><Save className="size-4" />Save as a schedule to repeat it</button>}
         <FeeNote address={owner} className="mt-3 justify-center" />
