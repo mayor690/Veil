@@ -35,7 +35,7 @@ export default function Onboarding() {
   const [error, setError] = useState("");
 
   // Keep the wallet that was just connected. (The local `wallet` stays empty on the real sign-in path, and saving it would sign you out.)
-  const finish = (policies: Policy[], connected = state?.wallet || wallet) => { update({ policies, wallet: connected, onboarded: true }); router.push("/dashboard"); };
+  const finish = (policies: Policy[], connected = state?.wallet || wallet) => { update({ policies, wallet: connected, onboarded: true, demo: !connected.startsWith("0x") }); router.push("/dashboard"); };
   const signingIn = usePrivyRequested();
   const connectedNow = Boolean(state?.wallet?.startsWith("0x"));
 

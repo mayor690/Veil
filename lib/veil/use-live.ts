@@ -6,6 +6,8 @@ import { notify } from "@/lib/toast";
 import { explorerTx } from "./config";
 import { friendlyError, type Tx } from "./actions";
 import { PAYROLL_ADDRESS } from "./config";
+import { appMode, type AppMode } from "./app-mode";
+export type { AppMode };
 import { loadSnapshotCached, peekSnapshot, type LiveSnapshot } from "./reads";
 import { invalidateTokens } from "./token-state";
 
@@ -15,7 +17,9 @@ export type LiveReason = "no-contract" | "no-wallet" | "wrong-network" | null;
 export function useLive() {
   const w = useWallet();
   const reason: LiveReason = !PAYROLL_ADDRESS ? "no-contract" : !w.live ? "no-wallet" : !w.onNetwork ? "wrong-network" : null;
+  const mode = appMode({ settled: w.ready && !w.resolving, connected: w.live, hasContract: !!PAYROLL_ADDRESS, unreachable: w.unreachable, onNetwork: w.onNetwork, demoChosen: w.isDemo });
   return {
+    mode,
     /** False until the app knows whether a saved wallet is back, so sample data never flashes first. */
     ready: w.ready && !w.resolving,
     live: w.ready && !w.resolving && reason === null,

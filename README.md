@@ -139,6 +139,10 @@ After you connect your wallet and sign once, your private balance and recent amo
 
 Payee names, `@handles`, your display name and saved pay runs are stored **in your browser**, per wallet. They never go onchain. To keep them after clearing site data or on a new device, turn on the **encrypted backup** (below), or use Export and Import.
 
+### Demo mode, and never mixing it with a real wallet
+
+Sample data appears only when someone chooses it ("View demo" on the landing page, or "Explore with sample data" on the welcome screen). A small banner says so, and signing in switches it off. Anyone else without a wallet is sent to the sign-in welcome, and a connected wallet always sees its own data: a loader while it arrives, or a plain message with a way forward ("Switch to BNB Smart Chain Testnet", or "Couldn't reach the network. Try again"), never sample data. One pure rule (`lib/veil/app-mode.ts`) decides this and a single gate in the app layout enforces it, so a page cannot show sample data to a signed-in person by accident.
+
 ### Signing in
 
 Sign-in is one sheet. **Continue with Google or email** comes first (when `NEXT_PUBLIC_PRIVY_APP_ID` is set): it creates an embedded wallet through Privy, with nothing to install. Below it, **wallets are found automatically**, the way a desktop app does it. Installed wallets appear by name ("Detected in this browser"), and one **Connect a wallet** row uses **WalletConnect** (`NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID`) to reach any other wallet app, by QR code on a computer or a wallet picker on a phone. There is no long list of wallets you don't have. Only on a phone with no wallet detected and no WalletConnect does a small "Open in a wallet app" row appear. Veil reconnects the wallet you last used and signs you out when you choose Sign out.
