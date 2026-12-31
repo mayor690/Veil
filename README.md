@@ -11,7 +11,7 @@ Every limit and every amount is encrypted onchain. Your agent pays inside your r
 ![Status](https://img.shields.io/badge/status-testnet%20prototype-8d7cf0)
 ![Network](https://img.shields.io/badge/network-BNB%20Chain%20Testnet-e8b84a)
 ![Privacy](https://img.shields.io/badge/privacy-Zama%20FHE-1f1f1f)
-![Tests](https://img.shields.io/badge/contract%20tests-35%20passing-6db597)
+![Tests](https://img.shields.io/badge/contract%20tests-334%20passing-6db597)
 
 <img src="docs/dashboard.jpg" alt="Veil dashboard: encrypted treasury, policies, and recent payouts on BNB Chain Testnet" width="920" />
 
@@ -29,6 +29,35 @@ Every limit and every amount is encrypted onchain. Your agent pays inside your r
 | **Screenshot** | [Dashboard](docs/dashboard.jpg) |
 
 Connect a browser wallet (MetaMask, Rabby, Coinbase Wallet) or, on a phone, use WalletConnect or open Veil inside your wallet app. Without a wallet, or on the wrong network, pages show clearly labelled **demo** sample data so you can explore the product first.
+
+---
+
+## For judges
+
+**The problem.** Payroll onchain is public: anyone can read a company wallet and learn salaries and payday timing. Teams that want an agent to run payouts also have to hand it a public budget.
+
+**What Veil does about it.** Spending limits, the approval threshold, running totals and every payout amount are encrypted onchain with [Zama FHE](https://docs.zama.org/protocol). The contract checks limits by comparing and adding **ciphertexts**, so it enforces rules it cannot read. Going over a limit settles to zero instead of reverting, because a revert would reveal that a limit was hit. An approved agent can submit payments but cannot read limits or outcomes. Disclosure is opt-in, one payment or one rule at a time, with an expiry.
+
+**Where to look**
+
+| | |
+| --- | --- |
+| The encrypted logic | [`contracts/src/VeilPayroll.sol`](contracts/src/VeilPayroll.sol) and its [design doc](contracts/VeilPayroll-design.md) |
+| The optional sign-once contract | [`contracts/src/VeilRelay.sol`](contracts/src/VeilRelay.sol) and its [design doc](contracts/VeilRelay-design.md): you sign one typed request, the chain checks it, an auto-pay wallet pays the fee. No owner, no pause, no upgrade, holds no funds |
+| Tests | **334 passing across 15 suites**, including fuzz and invariant tests (funds conserved, nothing held at rest, replay and tamper checks). Run `forge test` |
+| Privacy model and limits | [docs/PRIVACY_MODEL.md](docs/PRIVACY_MODEL.md), [Status and limits](#status-and-limits) |
+| Live contracts | [Live contracts](#live-contracts-bnb-chain-testnet), all verifiable on BscScan |
+
+**A two-minute path in the live app**
+
+1. Connect a wallet, then **Add money**. Test USDC is shielded into a private balance.
+2. **More → Spending rules**: make a rule. Daily and weekly limits are encrypted in your browser before they leave it.
+3. **Send** to one person, or **Several people** (no rule needed). Open **Activity** and tap the eye: amounts are hidden until you choose to reveal them.
+4. **Share proof** of one payment with an expiry. **Activity → Proofs you shared** shows the countdown and lets you extend or end it.
+5. **More → Auto-pay wallet**: switch on the optional wallet that sends what you signed and pays the network fee, without ever seeing an amount.
+6. Sign in on a second device: your contacts and saved pay runs come back from an encrypted backup the server cannot read.
+
+This is a testnet prototype with an internal review and static analysis, not an independent audit.
 
 ---
 
@@ -97,7 +126,8 @@ Veil is built to feel like a simple banking app. The app uses plain words: your 
 | **Activity** | Payments grouped by day with **Paid**, **Needs your OK** and **Not sent** status. Approve or decline held payments, **Share proof** of one payment, print a monthly statement, export CSV. A **Received** tab shows payments to you, with two small actions: **Request money** (make a link to get paid) and **Pay a request** (paste one you were sent) |
 | **More → Spending rules** | Daily and weekly limits and the amount above which a payment needs your OK. Pause a rule, add or remove people. When you make a rule or a schedule, search your saved payees by name or `@username`, not only by wallet address |
 | **More → Payees** | An address book with names, roles and optional `@handles`, with encrypted backup, file export and import (see below) |
-| **More → Auto-pay** | Save a payment schedule (weekly, monthly or one-time) and run it in a tap, or let an auto-pay wallet send it. Preflight checks and retry included |
+| **More → Auto-pay** | Save a payment schedule (weekly, monthly or one-time) and run it in a tap, or let an auto-pay wallet send it. Preflight checks and retry included. Your saved runs are in the encrypted backup, so they come with you to a new device |
+| **More → Auto-pay wallet** | One page for the optional auto-pay wallet: its status and gas, a short setup (allow the wallet, allow sends, allow shielding), what it can and can't do, a pause switch, and an advanced box for your own wallet. Auto-pay shows a small notice so you always see it is on |
 | **More → Insights** | Spending by day, how long your money lasts, and how close each rule is to its limits |
 | **More → Settings** | Four tabs. **Account** (wallet details, profile, contacts backup, sign out). **Security** (security activity, sending permission, privacy). **Preferences** (display currency, appearance, notifications, auto-pay). **About** (what is private and public, network and contract addresses, help, reset) |
 | **More → Help** | Plain answers to common questions, a button that copies support details (no balances or amounts), and a link to report an issue |
@@ -107,7 +137,7 @@ Also: a command palette (Ctrl+K or Cmd+K), an eye icon in the header that hides 
 
 After you connect your wallet and sign once, your private balance and recent amounts appear on their own. They stay visible for the browser session and are hidden again when you disconnect or switch wallet.
 
-Payee names, `@handles`, your display name and saved schedules are stored **in your browser**, per wallet. They never go onchain. To keep payees and your display name after clearing site data or on a new device, turn on **contacts backup** (below), or use Export and Import. Saved schedules are not backed up yet.
+Payee names, `@handles`, your display name and saved pay runs are stored **in your browser**, per wallet. They never go onchain. To keep them after clearing site data or on a new device, turn on the **encrypted backup** (below), or use Export and Import.
 
 ### Connecting a wallet
 
@@ -117,7 +147,7 @@ Sign-in is one sheet. A wallet comes first: one list shows every wallet installe
 
 - **Add money** is one flow. If you hold less public test USDC than the amount, it first gets free test USDC. It then moves the amount to your private balance (`wrap` on the Zama confidential wrapper). Your wallet may ask you to confirm each step. Veil only asks for permission to send from your balance (about 30 days) when you first pay under a spending rule or run auto-pay, and you can turn it off in Settings → Security.
 - **Withdraw** moves money from your private balance back to public Mock USDC (`unwrap`, public decryption, `finalizeUnwrap`) with the Zama SDK. It waits and retries if the privacy network has not caught up with your latest transaction.
-- **Public balance is the doorway.** Money coming in from outside Veil (another wallet, an exchange, later a card, a bank or a bridge) always lands in your **public balance** first. **Add money → Receive** shows your wallet address as a QR code and text for that. Then **Add money → My wallet → Use all** moves it to your private balance. In the other direction, **Withdraw** moves money from your private balance to your public balance, and nothing else. Private balance only ever interacts with the public balance, inside the app. Sending public USDC out to an external wallet or an exchange is a public-balance action too: open **Withdraw**, and under your public balance tap **Send out**. It never touches your private balance directly. Card, bank and bridge are labelled "Soon" and need a provider.
+- **Public balance is the doorway.** Money coming in from outside Veil (another wallet, an exchange, later a card, a bank or a bridge) always lands in your **public balance** first. **Add money → Receive** shows your wallet address as a QR code and text for that. Then **Add money → My wallet → Use all** moves it to your private balance. In the other direction, **Withdraw** moves money from your private balance to your public balance, and nothing else. Private balance only ever interacts with the public balance, inside the app. Sending public USDC out to an external wallet or an exchange is a public-balance action too: open **Withdraw**, and under your public balance tap **Send out**. It never touches your private balance directly. Card and bank buying and selling are optional extras (see the last section). Bridge is labelled "Soon".
 - **Networks.** `lib/chains.ts` lists the networks this build knows. `NEXT_PUBLIC_NETWORK` picks one (only BNB Chain Testnet today). On a real-money network the app never offers test money: Add money only moves USDC you already hold, and a banner reminds you that transactions can't be undone. No real-money network is configured yet. Adding one needs an independent review and audit first.
 - **Tokens.** Private tokens are listed in `lib/veil/tokens.ts`. Today there is one (cUSDC). With more than one, Add money, Withdraw and quick send show a token picker. Spending rules and auto-pay stay on the token the payroll contract was built for.
 
@@ -131,29 +161,14 @@ Sign-in is one sheet. A wallet comes first: one list shows every wallet installe
 
 ### Network fee sponsorship (testnet)
 
-On the test network Veil can cover network fees, so a brand-new wallet (a Google or email wallet starts with no test BNB) can still add money and send.
+On the test network Veil can top up a wallet with test BNB so a brand-new wallet (a Google or email wallet starts with none) can get going. It is deliberately narrow now:
 
-**How it works, honestly.** On an ordinary wallet the sender always pays the fee for its own transaction, so a server cannot pay it on the user's behalf without new contracts or smart wallets. Veil does the closest safe thing: just before an action, it tops the wallet up with just enough test BNB for the calls that action makes. You still review and sign every transaction yourself, and nobody else submits it. Wallets that already hold 0.02 test BNB or more are never topped up and are never asked to sign anything extra.
+- **One setup top-up.** The first time a wallet needs it, Veil sends enough test BNB for the whole first-time setup (allow the auto-pay wallet, allow sends, allow shielding, get test money, shield). It happens once per wallet.
+- **After that, only two things.** Getting money in (test money, the allowance, Shield) and renewing sending permission, which only your own wallet can do. Everything else is paid by the auto-pay wallet (see below) or by you.
+- **You still sign every transaction.** The top-up only sends test BNB to the wallet that asked, from a separate key that can do nothing else. Wallets with 0.02 test BNB or more are never topped up. Past a limit, or if anything fails, the app carries on and you pay the fee.
+- **Kill switch.** `SPONSORSHIP_ENABLED=false` turns it off. `SPONSOR_PRIVATE_KEY` (a dedicated test wallet), `SPONSORSHIP_DAILY_TX_LIMIT` (default 12) and `SPONSORSHIP_DAILY_GAS_BUDGET` (default 0.5) control it. It needs the same storage keys as contact backups.
 
-- **Allowlist only.** The server accepts a top-up request only for Veil's own contracts and the calls the app already makes (add money, withdraw, quick send, spending rules, approve or decline, operator permission, and test-USDC mint). It rejects any other contract or function, and any request that carries value. It never receives amounts or encrypted data, only the contract and function.
-- **Separate key, fees only.** The relayer key is its own key. It never signs for a user and is not the auto-pay (agent) key. It can do exactly one thing: send test BNB to the wallet that asked. It cannot set rules, decrypt, or move funds.
-- **One signature a day.** To prove you own the wallet, you sign a short plain message once. The session lasts 24 hours and only works for network-fee requests.
-- **Limits and fallback.** Per-wallet daily limit and a global daily budget. Past a limit, or if anything fails, the app carries on and you pay the fee, with a plain message. The app never blocks a payment because sponsorship failed.
-- **Kill switch.** Set `SPONSORSHIP_ENABLED=false` and the app behaves exactly as before.
-- **Fee hook.** The platform fee is zero. `lib/server/fee.ts` is the place a later app-level fee would plug in.
-
-Confirm screens say "Network fee: covered by Veil on testnet" only when Veil will really cover it for that wallet.
-
-| Variable | What it does |
-| --- | --- |
-| `SPONSOR_PRIVATE_KEY` (or `RELAYER_PRIVATE_KEY`) | Server secret. A dedicated test wallet funded with test BNB. Turns sponsorship on. Never reuse the auto-pay key. |
-| `SPONSORSHIP_ENABLED` | `false` switches it off. |
-| `SPONSORSHIP_DAILY_TX_LIMIT` | Calls covered per wallet per day. Default 12. |
-| `SPONSORSHIP_DAILY_GAS_BUDGET` | Test BNB the relayer may hand out per day across everyone. Default 0.5. |
-
-It needs the same storage keys as contact backups for its limits. **Threat model:** sponsorship improves the first-run experience, not privacy. It does not change what is public onchain, and amounts stay private through the same encrypted paths as before. A wallet could ask for fees for one action and use them for another; the daily limits keep that tiny. This is a testnet prototype, not a gas tank for mainnet. A fee-paying relayer on mainnet would need a paymaster and smart wallets.
-
-There is also an older **Get free gas** banner button that sends a one-off top-up to a wallet that is nearly empty. It shares the same key and kill switch.
+Sponsorship improves the first-run experience, not privacy, and it is a testnet convenience: a fee-paying relayer on mainnet would need a paymaster and smart wallets.
 
 ### App lock
 
@@ -165,43 +180,7 @@ On **Spending rules**, each rule has a **Share proof** button. Choose who to sha
 
 ### Automatic restore on a new device
 
-After clearing your browser or signing in on a new phone, Veil brings your things back on its own. Your **@username** returns straight away with no sign-in, because it is in the public directory. Your **contacts** come back from your encrypted backup. With a Google or email sign-in this is silent. With a wallet app it asks you to sign once, and if you decline it won't ask again for a day. The backup is encrypted with a key only your wallet can make, so the server only ever holds scrambled data. For Google and email sign-ins, backup also switches itself on the first time you have contacts, so your next device just works. It needs the storage keys, and wallets that sign differently each time can use Export and Import instead.
-
-### Naira bank cash out and top up (Daya)
-
-Veil uses [Daya](https://docs.daya.co) for Nigerian bank transfers, in both directions.
-
-- **Cash out.** **Withdraw → Naira bank** turns USDC into naira in a Nigerian bank account. It works from your **public balance**, so withdraw from private first. You pick your bank, type your account number, and Veil shows the name on the account so you can check it is yours. You enter an amount, see about how many naira you get after Daya's fees, and confirm. Veil asks Daya for a temporary USDC address for your account, then sends the USDC to it. Daya converts it and pays your bank. Progress shows in **Activity → Cash outs** as Pending, Sent to your bank, Under review or Failed.
-- **Top up.** **Add money → Buy → Naira transfer** gives you bank details for one transfer. Pay from your own Nigerian bank app, for that account and that exact amount. Daya sends USDC to your wallet, it lands in your **public balance**, and you move it to private. The option only appears when Daya can send **USDC** on this network. On BNB Smart Chain, Daya currently delivers naira top-ups as USDT, so the option stays hidden until USDC is enabled there. Veil checks Daya's live list each time and never assumes.
-- **Server only.** Every Daya call goes through the app's own routes (`/api/daya/...`). The API key never reaches the browser. A person signs one message to open a one-hour session for bank transfers. Bank details go to Daya only to set up the payout. Veil keeps only the last four digits on your device.
-- **Set up.** Add `DAYA_API_KEY` (and `DAYA_ENV`) from the Daya dashboard. It also needs the storage keys, which remember each wallet's Daya profile so it is made once. The key needs write, read and withdraw permissions.
-- **Test mode.** Daya's test environment only supports Ethereum, and Veil's test network is BNB Chain Testnet, so no test token can be sent. In test mode Veil asks Daya for an Ethereum address, simulates the deposit through Daya's sandbox, and never asks your wallet to send a token. You can walk through the whole flow with nothing real moving. Use the sandbox bank `044` and account `0690000031`.
-- **Safety checks.** The app turns bank transfers off, with a reason in the owner panel, if a live key is used with the test network, a test key with a real-money network, or the key and `DAYA_ENV` disagree. It also checks that Daya's address is on the expected network and token before your wallet sends anything.
-- **Fees.** Daya's fees come out of the amount shown. Veil adds no fee of its own on bank transfers.
-- **Live status (webhooks).** In the Daya dashboard add a webhook for each environment, pointing at `https://<your-site>/api/daya/webhook` (public HTTPS), subscribed to the `deposit.*` events, and copy its signing secret into `DAYA_WEBHOOK_SECRET`. Veil checks the signature on the raw body, ignores repeats, and never lets an older event replace a newer one. A finished payment then shows at once. Without a secret, or if a delivery is missed, status is still checked every few seconds, so nothing depends on the webhook. The owner panel shows whether it is set.
-- **Recent top-ups.** The naira panel lists your last few top-ups on this device with their status. A top-up still waiting for its transfer has a **Details** button that brings the bank details back until they expire.
-- **Not built yet.** USD or EUR virtual accounts for other African countries.
-
-### Veil's own fee on buying and selling
-
-A small platform fee, **0.1% to 0.25%**, can be charged on bank and card buying and selling. It needs no contract change and never touches payroll payments.
-
-- **Daya (set in the app).** Set `VEIL_FEE_PERCENT` (for example `0.2`). Veil sends it to Daya with every quote and every cash out or top-up as Daya's developer fee, so Daya keeps it for your merchant account and reports it separately on each deposit. It comes out of the amount, it is not added on top, and the estimate you see already includes it. The cash out sheet and the naira panel say so. Collect it from your Daya balance in the Daya dashboard.
-- **Transak (set in Transak's dashboard).** Transak only takes a partner fee from its own **Partner Dashboard, Products** page, so Veil can't set it. Set the same percent there for each environment (test and live are separate), then set `TRANSAK_PARTNER_FEE_PERCENT` so the app can say "Transak's total includes a 0.2% Veil fee". Transak pays partner fees in USDC or USDT once a month to the wallet you give them, and rolls over anything under $20. Transak allows up to 5%, but Veil only shows a value between 0.1 and 0.25.
-- **Checks.** A value outside 0.1 to 0.25, or not a number, switches that fee off and the owner panel says why. The owner panel shows both fees. Peer-to-peer sends and spending-rule payments never pay it.
-
-### Buy USDC (Transak)
-
-**Add money → Buy → Card or bank** opens Transak's checkout inside the app (in a frame, so card details and ID checks never touch Veil) so you can buy USDC on BNB Smart Chain with a card, Apple Pay or a bank transfer, in the payment methods Transak offers for your country. Transak checks your identity and takes the payment. Veil never sees card details. The USDC lands in your **public balance**. Veil then watches for it, says "Your USDC arrived", and offers **Move it to private**. The free test money under **My wallet** is unchanged, and so are shield and withdraw.
-
-- **One-time links, made on the server.** Transak requires a one-time link for each purchase, made with your API secret. Veil makes it in `/api/transak`, locked to USDC on BNB Smart Chain and to your wallet address. The secret never reaches the browser. The link works for five minutes and once.
-- **Set up.** Add `TRANSAK_API_KEY`, `TRANSAK_API_SECRET` and `TRANSAK_ENV` (`staging` or `production`; default `staging`) from the Transak partner dashboard. `TRANSAK_REFERRER_DOMAIN` is optional and defaults to the site you are on. Without the keys the Card or bank option stays labelled "Soon".
-- **Allow-listing (important).** Transak only accepts these calls from server IP addresses you have registered with them, and every call includes the buyer's IP. Register your server's static outbound IPs in Transak's partner checklist. On Vercel that needs its static IPs feature. Ordinary serverless functions have no fixed address.
-- **Test mode is a rehearsal.** Transak's staging checkout lets you walk through the flow with their test accounts, but it does not send tokens to BNB Chain Testnet, so no USDC arrives. The panel says so. Real USDC arrives only with production keys on a real-money network.
-- **Selling USDC (off-ramp).** **Withdraw → Sell** opens Transak, also inside the app, to sell USDC from your **public balance** for a card or bank payout. Selling must be switched on for your account in the Transak partner dashboard. When Transak reaches the step where the USDC must be sent, Veil opens **Send out** with Transak's address and amount filled in. It only accepts USDC on BNB Smart Chain to a valid address, and you still review and confirm. Veil watches your public balance and says when the USDC has left. If a browser won't load Transak in the app, an "Open in a new tab instead" link appears. Transak's live environment sells USDC on BNB Smart Chain; its test one doesn't, so in test mode the coin is left open: you can pick BNB and walk through the screens, but nothing is filled in at the end.
-- **Countries.** Transak is offered everywhere it works. To hide it for some countries, set `TRANSAK_HIDE_COUNTRIES` to a comma-separated list of country codes.
-- **Owner panel.** The panel shows the last Transak problem (step, status and a short message, never a key).
-- **Going live** needs Transak to approve your production account.
+After clearing your browser or signing in on a new phone, Veil brings your things back on its own. Your **@username** returns straight away with no sign-in, because it is in the public directory. Your **contacts and saved pay runs** come back from your encrypted backup. With a Google or email sign-in this is silent. With a wallet app it asks you to sign once, and if you decline it won't ask again for a day. The backup is encrypted with a key only your wallet can make, so the server only ever holds scrambled data. For Google and email sign-ins, backup also switches itself on the first time you have contacts, so your next device just works. It needs the storage keys, and wallets that sign differently each time can use Export and Import instead.
 
 ### Showing one amount on its own
 
@@ -295,9 +274,14 @@ In **More → Settings → Account → Your @username** (or the **Claim your @us
 - **In the app.** The bell lists payments that need your OK, auto-pay that is due, a low-balance warning before a schedule runs, and private payments you received. Each item also appears once as a calm message. A payment alert never includes the amount.
 - **Browser notifications.** Optional (Settings → Preferences). They fire while Veil is open or in the background. There is no push server yet, so nothing arrives when the app is closed.
 
-### Contacts backup
+### Encrypted backup (contacts and saved pay runs)
 
-Contacts are encrypted in the browser with a key made from a signature only your wallet can produce, then stored by `/api/book`. Signing in with the same wallet on a new device restores your payees and display name. If both sides changed, both are kept. Export and Import (a JSON file) always work, with no server. The backup needs a small key-value store (`UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`, or Vercel KV). Without one, the card says backup is not set up. If your wallet signs differently each time, backup cannot be unlocked on another device, and the app checks for this when you turn it on.
+Your payees, display name and saved pay runs are encrypted in the browser with a key made from a signature only your wallet can produce, then stored by `/api/book`. The server only ever holds scrambled bytes. Signing in with the same wallet on a new device restores everything. If both sides changed, both are kept, and for a run changed in two places the newest wins.
+
+- **What a pay run holds.** A name, how often it repeats, the next date, a spending-rule number, and the people and amounts you typed. That is the only thing added to the backup, and it is inside the encrypted bytes. Spending-rule limits, encrypted amounts onchain and who may approve what are never stored in the app, so they can't be in a backup. Automatic (onchain) schedules already live on the chain and come back by themselves; the backup restores the saved run that links to them.
+- **Old backups keep working.** A backup made before runs were added loads as before, and your runs are added to it the next time it saves.
+- **Export and Import** (a JSON file) always work, with no server, and carry your runs too.
+- **Set up.** It needs a small key-value store (`UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`, or Vercel KV). Without one, the card says backup is not set up. If your wallet signs differently each time, a backup can't be unlocked on another device, and the app checks for this when you turn it on.
 
 ### Install on your phone
 
@@ -341,7 +325,7 @@ Until a payroll address is set, the app runs in demo mode with sample data.
 npm run test:contracts
 ```
 
-35 tests cover limits, window rollovers, approvals, agent access, ACL rules, and selective disclosure, using Zama's `@fhevm/forge` cleartext stack. Homomorphic cost per payout is measured in the tests and stays under the protocol caps.
+334 tests (15 suites) cover limits, window rollovers, approvals, agent access, ACL rules, selective disclosure, schedules, the contract fee, and the sign-once relay (signatures, replay and tamper checks, reentrancy, fuzz and invariants). The payroll tests use Zama's `@fhevm/forge` cleartext stack, and homomorphic cost per payout is measured in them and stays under the protocol caps.
 
 ### Deploy your own payroll (optional)
 
@@ -508,17 +492,20 @@ See [`.env.example`](.env.example). Only public values use the `NEXT_PUBLIC_` pr
 ## Project structure
 
 ```
-contracts/src/           VeilPayroll.sol
+contracts/src/           VeilPayroll.sol, VeilRelay.sol (sign-once relay)
 contracts/test/          Foundry tests and a confidential token test double
-contracts/script/        Deploy script (BNB Chain Testnet)
+contracts/script/        Deploy scripts (BNB Chain Testnet). The owner panel can also deploy both
 app/                     Routes: dashboard, payouts, runs, policies, payees, activity, received, insights, help, settings, onboarding
-app/api/agent/           run (scheduled), pay (signed one-time run), status (agent readiness)
+app/api/agent/           run (scheduled), pay (signed one-time run), relay and finalize (sign-once), share, mint, status
+app/api/rpc/sepolia/     Read-only pass-through for Zama's key check, with fallback endpoints
 app/api/book/            Encrypted contacts backup (login and read/write)
 app/api/handles/         Public handle directory (claim, release, look up)
 app/api/rates/           Display-currency rates (Chainlink, ECB, CoinGecko)
 components/live/         Contract-backed UI: dashboard, policies, activity, spend chart
 components/payouts/      Pay, multi-person pay, CSV import, fund and agent cards
 components/runs/         Pay-run editor and executor
+components/agent/        The Auto-pay wallet page
+components/admin/        Owner panel, including contract deploy and admin hand-over
 components/payees/       Address book and contacts backup card
 components/settings/     Settings building blocks (grouped sections, switches)
 components/landing/      Landing page sections
@@ -540,7 +527,7 @@ docs/                    Privacy model, submission checklist, screenshots
 - **A colluding agent and recipient** can probe limits by choosing amounts and watching the recipient's balance. Keep recipient lists tight and agents trusted.
 - **Audit grants** cover only the ciphertexts they were given. Changing a limit creates a new ciphertext that earlier grants do not cover.
 - **The agent key lives on your server.** It can only pay inside the owner's encrypted policies, but whoever holds it can send those allowed payments. Use a separate low-value wallet.
-- **Local data.** Saved pay runs stay in your browser. Payees and your display name can be backed up with the encrypted contacts backup, which needs a storage database.
+- **Local data.** Payees, your display name and saved pay runs live in your browser. They can be backed up, encrypted, to a storage database you provide.
 - **Privacy limits.** Veil hides amounts, not who paid whom or when. A wallet from Google or email sign-in is tied to that account by Privy.
 - **Zama delays.** Newly created encrypted values can take a while to become readable on the test network, so a new balance or payment can show "Updating" for a few minutes. Withdraw waits and retries.
 - **Notifications** only arrive while the app is open or in the background.
@@ -550,24 +537,44 @@ docs/                    Privacy model, submission checklist, screenshots
 
 ## Roadmap
 
+**Done**
+
 - [x] Encrypted policies, limits, and approvals in a smart contract
 - [x] Confidential cUSDC payouts from the owner's wallet
 - [x] Shield and unshield via Zama confidential wrappers
 - [x] Agent role with no read access, pause switch, selective disclosure
-- [x] Multi-person payouts, CSV import, saved pay runs, payees and `@handles`
+- [x] Multi-person payouts (with or without a spending rule), CSV import, saved pay runs, payees and `@handles`
+- [x] Onchain automatic schedules, run by the auto-pay wallet
 - [x] One-signature runs and scheduled agent pay runs (owner approves over-threshold)
-- [x] Wallet picker with WalletConnect and automatic reconnect
-- [x] Responsive app (desktop and mobile)
+- [x] Expiring Share proof, with a live countdown, expiring-soon alerts, and extend or end access
+- [x] Sign once, auto-pay wallet pays the fee: a small ownerless relay contract for sends, Shield, Withdraw and proof sharing
+- [x] A dedicated Auto-pay wallet page with setup, status and a pause switch
+- [x] Encrypted backup of contacts **and saved pay runs**, so a new device picks up where you left off
+- [x] Optional contract fee support, with fee-aware screens and an admin hand-over in two steps
+- [x] Owner panel with kill switches, plus wallet-based deploy of the payroll and relay contracts (no private key)
+- [x] Optional bank and card on and off ramps (naira via Daya, card and bank via Transak)
+- [x] Google and email sign-in (optional)
+- [x] Wallet picker with WalletConnect, responsive app, bank-style receipts, statements, notifications, Home Screen install
 - [x] Video demo and product screenshots
-- [x] Soft bank-style app: receipts, statements, notifications, help, display currency, Home Screen install
-- [x] Google and email sign-in (optional) and encrypted contacts backup
+
+**Next**
+
 - [ ] Earn: a "Save & earn" shell is in the app (coming soon, no rates, no deposits). Real confidential yield vaults come once Zama vaults exist on BNB Chain
-- [ ] Expiring and revocable Share proof
 - [ ] Security alerts by email, and push notifications when the app is closed
 - [ ] Stealth addresses to hide recipients
-- [ ] Backup for saved schedules
 - [ ] Independent security audit
 - [ ] Mainnet and additional networks
+
+---
+
+## Optional: bank and card ramps
+
+Both are off until you add their keys, and none of it touches the payroll contract.
+
+- **Naira (Daya).** **Withdraw → Naira bank** cashes out USDC to a Nigerian bank account. **Add money → Buy → Naira transfer** tops up by bank transfer when Daya can send USDC on the network. Needs `DAYA_API_KEY`; add `DAYA_WEBHOOK_SECRET` for instant status. Test mode is a rehearsal (Daya's test environment is Ethereum only, so no token moves).
+- **Card and bank (Transak).** **Add money → Buy** and **Withdraw → Sell** open Transak inside the app. Needs `TRANSAK_API_KEY` and `TRANSAK_API_SECRET`; Transak's test environment cannot sell USDC on BNB Smart Chain, so selling is a screens-only walkthrough there. In production Transak only accepts these calls from server IPs you register with them (on Vercel, static IPs).
+- **Veil's own fee.** An optional 0.1 to 0.25 percent: `VEIL_FEE_PERCENT` for Daya, and `TRANSAK_PARTNER_FEE_PERCENT` mirroring what you set in Transak's dashboard. Both are off by default.
+- **Safety.** Every provider call goes through the app's own server routes. Keys never reach the browser, and the owner panel shows each provider's last problem (never a key).
 
 ---
 

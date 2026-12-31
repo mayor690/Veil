@@ -2,6 +2,7 @@
 import { useCallback } from "react";
 import type { Address } from "viem";
 import { createLocalStore } from "@/lib/local-store";
+import { touchBook } from "@/lib/veil/book-meta";
 
 export type Cadence = "once" | "weekly" | "monthly";
 export type RunLine = { to: Address; amount: string };
@@ -17,9 +18,13 @@ export type PayRun = {
   done?: boolean;
   /** Set when this run was made automatic onchain (v2). The auto-pay wallet then runs it on each due date. */
   scheduleId?: number;
+  /** When this run last changed on this device (ms). Lets a backup keep the newest copy. */
+  updatedAt?: number;
 };
 
 const store = createLocalStore<PayRun[]>("veil:runs", []);
+/** For the encrypted backup, which restores your runs on a new device. */
+export const runsStore = store;
 
 /** Saved pay runs for the connected owner. Stored in this browser only. */
 export function useRuns(owner?: Address) {
@@ -27,11 +32,12 @@ export function useRuns(owner?: Address) {
   const save = useCallback((r: Omit<PayRun, "id"> & { id?: string }) => {
     update((all) => {
       const id = r.id ?? crypto.randomUUID();
-      const next = { ...r, id } as PayRun;
+      const next = { ...r, id, updatedAt: Date.now() } as PayRun;
       return all.some((x) => x.id === id) ? all.map((x) => (x.id === id ? next : x)) : [...all, next];
     });
-  }, [update]);
-  const remove = useCallback((id: string) => update((all) => all.filter((r) => r.id !== id)), [update]);
+    touchBook(owner);
+  }, [update, owner]);
+  const remove = useCallback((id: string) => { update((all) => all.filter((r) => r.id !== id)); touchBook(owner); }, [update, owner]);
   return { runs, save, remove };
 }
 

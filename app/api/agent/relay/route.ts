@@ -84,8 +84,9 @@ export async function POST(req: Request) {
     if (/DeadlineExpired/.test(text)) return fail("That request expired. Try again.", 400);
     if (/NonceUsed/.test(text)) return fail("That request was already used. Try again.", 409);
     if (/UnderlyingBalanceMismatch|transfer amount exceeds|insufficient allowance|ERC20InsufficientAllowance/i.test(text)) return fail("Allow Veil to move that USDC first, then try again.", 400);
-    if (/ERC7984UnauthorizedSpender|UnauthorizedSpender/.test(text)) return fail("Turn on sending permission for auto-pay sends first.", 400);
+    if (/ERC7984UnauthorizedSpender|UnauthorizedSpender|0x79f2cb38/.test(text)) return fail("Turn on sending permission for auto-pay sends first.", 400);
     if (/ERC20InsufficientBalance|exceeds balance/i.test(text)) return fail("Your public balance is lower than that amount.", 400);
+    console.error("relay failed:", text.slice(0, 400));
     return fail("The auto-pay wallet couldn’t send this right now.", 502);
   }
 }

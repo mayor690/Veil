@@ -52,15 +52,15 @@ export function BackupCard() {
       <div className="flex items-start gap-3.5">
         <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-primary/12 text-primary">{on && state.phase !== "error" ? <Cloud className="size-5" /> : <CloudOff className="size-5" />}</span>
         <div className="min-w-0 flex-1">
-          <h2 className="text-sm font-medium">{on ? "Contacts backup is on" : "Back up your contacts"}</h2>
+          <h2 className="text-sm font-medium">{on ? "Backup is on" : "Back up your contacts and pay runs"}</h2>
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
             {on
               ? state.phase === "error" ? state.message
                 : working ? state.message ?? "Syncing your contacts…"
-                : `Saved and encrypted${state.at ? ` · ${ago(state.at)}` : ""}. Sign in with the same wallet on any device to get your contacts back.`
+                : `Saved and encrypted${state.at ? ` · ${ago(state.at)}` : ""}. Sign in with the same wallet on any device to get your contacts and saved pay runs back.`
               : available === false
                 ? "Cloud backup isn’t set up on this app yet. You can still export your contacts to a file and import them anywhere."
-                : "Keep names and @handles safe after clearing your browser, or on a new phone. They’re encrypted on this device first, so only your wallet can read them."}
+                : "Keep names, @handles and your saved pay runs safe after clearing your browser, or on a new phone. They’re encrypted on this device first, so only your wallet can read them."}
           </p>
           {state.phase === "error" && !on && <p role="alert" className="mt-2 text-xs text-warning">{state.message}</p>}
           <div className="mt-3.5 flex flex-wrap gap-2">

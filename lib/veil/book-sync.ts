@@ -6,12 +6,13 @@ import { BOOK_CHANGED, readMeta, touchBook, writeMeta } from "@/lib/veil/book-me
 import { decryptJson, encryptJson, keyFromSignature, keyMessage } from "@/lib/veil/book-crypto";
 import { payeeStore, type Payee } from "@/lib/veil/book";
 import { profileStore } from "@/lib/veil/profile";
+import { runsStore, type PayRun } from "@/lib/veil/runs";
 import { withTimeout } from "@/lib/veil/timeout";
 import { notify } from "@/lib/toast";
 import { rememberedWalletId } from "@/lib/wallet";
 
 /** What a backup holds. Add fields here and old backups still load. */
-type BookData = { v: 1; updatedAt: number; payees: Payee[]; profileName: string; profileHandle?: string; profileHandlePublic?: boolean };
+type BookData = { v: 1; updatedAt: number; payees: Payee[]; profileName: string; profileHandle?: string; profileHandlePublic?: boolean; /** Saved pay runs. Older backups don't have them. */ runs?: PayRun[] };
 
 export type BackupPhase = "off" | "working" | "synced" | "error" | "unavailable";
 export type BackupState = { phase: BackupPhase; message?: string; at?: number };
@@ -84,12 +85,26 @@ const mergePayees = (primary: Payee[], other: Payee[]) => {
   return [...primary, ...other.filter((p) => !seen.has(p.address.toLowerCase()))];
 };
 
+/** Keep only well-formed runs from a backup or file. Everything else is ignored, never trusted. */
+const cleanRuns = (runs: unknown): PayRun[] =>
+  Array.isArray(runs)
+    ? runs.filter((r): r is PayRun => !!r && typeof r.id === "string" && typeof r.name === "string" && typeof r.nextDue === "string" && Array.isArray(r.lines)
+        && r.lines.every((l: { to?: unknown; amount?: unknown }) => typeof l?.to === "string" && typeof l?.amount === "string")).slice(0, 200)
+    : [];
+/** The same run on two devices: keep the one changed last. Runs only on one side are kept. */
+const mergeRuns = (primary: PayRun[], other: PayRun[]) => {
+  const byId = new Map(primary.map((r) => [r.id, r] as const));
+  for (const r of other) { const mine = byId.get(r.id); if (!mine || (r.updatedAt ?? 0) > (mine.updatedAt ?? 0)) byId.set(r.id, r); }
+  return [...byId.values()];
+};
+
 function readLocal(owner: Address): BookData {
   const p = profileStore.get(owner);
-  return { v: 1, updatedAt: readMeta(owner).updatedAt || Date.now(), payees: payeeStore.get(owner), profileName: p.name, profileHandle: p.handle, profileHandlePublic: p.handlePublic };
+  return { v: 1, updatedAt: readMeta(owner).updatedAt || Date.now(), payees: payeeStore.get(owner), profileName: p.name, profileHandle: p.handle, profileHandlePublic: p.handlePublic, runs: runsStore.get(owner) };
 }
-function applyLocal(owner: Address, data: Pick<BookData, "payees" | "profileName" | "profileHandle" | "profileHandlePublic">) {
+function applyLocal(owner: Address, data: Pick<BookData, "payees" | "profileName" | "profileHandle" | "profileHandlePublic" | "runs">) {
   payeeStore.set(owner, data.payees);
+  if (data.runs) runsStore.set(owner, cleanRuns(data.runs));
   profileStore.set(owner, { name: data.profileName, handle: data.profileHandle, handlePublic: data.profileHandlePublic });
 }
 
@@ -115,10 +130,13 @@ export async function syncNow(owner: Address): Promise<void> {
     const localDirty = meta.updatedAt > meta.syncedAt;
     const remoteNewer = Boolean(book && book.updatedAt > meta.syncedAt);
     let merged: BookData | undefined;
+    let needsUpload = false;
     if (remote && remoteNewer && !localDirty && meta.syncedAt) {
-      merged = remote; // nothing changed here, so take the newer backup
+      // Nothing changed here, so take the newer backup. An older backup without runs keeps the runs on this device.
+      merged = remote.runs === undefined ? { ...remote, runs: local.runs } : remote;
+      needsUpload = remote.runs === undefined && (local.runs?.length ?? 0) > 0;
     } else if (remote && (remoteNewer || !meta.syncedAt)) {
-      merged = { v: 1, updatedAt: Date.now(), payees: mergePayees(remote.payees, local.payees), profileName: remote.profileName || local.profileName, profileHandle: remote.profileHandle || local.profileHandle, profileHandlePublic: remote.profileHandle ? remote.profileHandlePublic : local.profileHandlePublic }; // both sides changed, keep everyone
+      merged = { v: 1, updatedAt: Date.now(), payees: mergePayees(remote.payees, local.payees), profileName: remote.profileName || local.profileName, profileHandle: remote.profileHandle || local.profileHandle, profileHandlePublic: remote.profileHandle ? remote.profileHandlePublic : local.profileHandlePublic , runs: mergeRuns(cleanRuns(remote.runs), local.runs ?? []) }; // both sides changed, keep everyone
     } else if (!remote || localDirty) {
       merged = local; // this device is the newest
     }
@@ -126,7 +144,7 @@ export async function syncNow(owner: Address): Promise<void> {
       if (merged !== local) applyLocal(owner, merged);
       const stamp = Date.now();
       const blob = await encryptJson(key, { ...merged, updatedAt: stamp });
-      if (merged !== remote || localDirty || !meta.syncedAt) await api(owner, { method: "PUT", body: JSON.stringify({ blob, updatedAt: stamp }) });
+      if (merged !== remote || localDirty || !meta.syncedAt || needsUpload) await api(owner, { method: "PUT", body: JSON.stringify({ blob, updatedAt: stamp }) });
       writeMeta(owner, { updatedAt: stamp, syncedAt: stamp });
       set({ phase: "synced", at: stamp });
     } else {
@@ -236,8 +254,10 @@ export function exportBook(owner: Address): string {
 export function importBook(owner: Address, text: string): number {
   const parsed = JSON.parse(text) as Partial<BookData> & { app?: string };
   const incoming = Array.isArray(parsed.payees) ? parsed.payees.filter((p) => p && typeof p.address === "string" && typeof p.name === "string") : [];
-  if (parsed.app !== "veil" || (!incoming.length && !parsed.profileName)) throw new Error("That file isn't a Veil contacts export.");
+  if (parsed.app !== "veil" || (!incoming.length && !parsed.profileName && !cleanRuns((parsed as { runs?: unknown }).runs).length)) throw new Error("That file isn't a Veil contacts export.");
   const local = readLocal(owner);
+  const incomingRuns = cleanRuns((parsed as { runs?: unknown }).runs);
+  if (incomingRuns.length) runsStore.set(owner, mergeRuns(local.runs ?? [], incomingRuns));
   const merged = mergePayees(local.payees, incoming.map((p) => ({ ...p, id: p.id || crypto.randomUUID(), role: p.role || "Other" })));
   applyLocal(owner, { payees: merged, profileName: local.profileName || parsed.profileName || "", profileHandle: local.profileHandle || parsed.profileHandle, profileHandlePublic: local.profileHandle ? local.profileHandlePublic : parsed.profileHandlePublic });
   touchBook(owner);
