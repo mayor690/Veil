@@ -1,4 +1,5 @@
 "use client";
+import { humanToken } from "@/lib/veil/human";
 import { usdcAbi } from "@/lib/veil/abi";
 import { DEFAULT_TOKEN } from "@/lib/veil/tokens";
 import { usePlan } from "@/lib/veil/plan";
@@ -18,7 +19,7 @@ export const intentOf = (c: Call): WireIntent => {
   return { to: c.to, selector: toFunctionSelector(item) };
 };
 
-type Status = { enabled: boolean; remaining?: number; limit?: number; setupDone?: boolean; proOnlyGas?: boolean; at: number };
+type Status = { enabled: boolean; remaining?: number; limit?: number; setupDone?: boolean; proOnlyGas?: boolean; human?: string; at: number };
 const statuses = new Map<string, Status>();
 const tokenKey = (a: string) => `veil:sponsor-token:${a.toLowerCase()}`;
 
@@ -29,7 +30,7 @@ export async function sponsorStatus(address: Address, fresh = false): Promise<St
   try {
     const res = await fetch(`/api/sponsor?address=${address}`, { cache: "no-store" });
     const data = res.ok ? await res.json() : { enabled: false };
-    const next = { enabled: !!data.enabled, remaining: data.remaining as number | undefined, limit: data.limit as number | undefined, setupDone: data.setupDone as boolean | undefined, proOnlyGas: data.proOnlyGas as boolean | undefined, at: Date.now() };
+    const next = { enabled: !!data.enabled, remaining: data.remaining as number | undefined, limit: data.limit as number | undefined, setupDone: data.setupDone as boolean | undefined, proOnlyGas: data.proOnlyGas as boolean | undefined, human: data.human as string | undefined, at: Date.now() };
     statuses.set(k, next);
     return next;
   } catch { return { enabled: false, at: Date.now() }; }
@@ -90,7 +91,14 @@ export async function sponsorFor(account: Address, calls: Call[]): Promise<Spons
     setStage("sponsoring");
     const token = await session(account);
     if (!token) return (last = "failed");
-    const res = await fetch("/api/sponsor", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ intents: calls.map(intentOf), ...(forPlan ? { purpose: "plan" } : {}) }), cache: "no-store" });
+    const post = (human?: string) => fetch("/api/sponsor", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ intents: calls.map(intentOf), ...(forPlan ? { purpose: "plan" } : {}), ...(human ? { human } : {}) }), cache: "no-store" });
+    let res = await post();
+    // Free top-ups can ask for a quick "are you a person" check. It is invisible for most people.
+    if (res.status === 428 && status.human) {
+      const proof = await humanToken(status.human);
+      if (!proof) return (last = "failed");
+      res = await post(proof);
+    }
     if (res.status === 401) { localStorage.removeItem(tokenKey(account)); return (last = "failed"); }
     const data = await res.json().catch(() => ({}));
     statuses.delete(account.toLowerCase());

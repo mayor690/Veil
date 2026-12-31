@@ -106,7 +106,7 @@ export async function quota(address: string): Promise<{ limit: number; used: num
 
 export type FundResult =
   | { ok: true; covered: boolean; funded: boolean; hash?: Hex; amount?: string }
-  | { ok: false; status: number; error: string; reason: "limit" | "budget" | "funds" | "error" };
+  | { ok: false; status: number; error: string; reason: "limit" | "budget" | "funds" | "error" | "human" };
 
 /**
  * Veil covers network fees in two narrow cases, and nothing else. Everything else is paid by the optional auto-pay
@@ -118,7 +118,15 @@ export type FundResult =
  */
 export const RARE_FUNCTIONS = ["mint", "approve", "wrap", "setOperator"];
 export const SETUP_FUNCTIONS = [...RARE_FUNCTIONS, "setAgent"];
-const SETUP_BUNDLE_CAP = 6n * LIGHT + HEAVY;
+/**
+ * What the whole first-time setup costs, with room to spare: allow the Auto Pay Agent, allow sends, allow shielding, get
+ * test money and shield it. Measured calls are well under this. The top-up is only this, never a round number.
+ */
+const SETUP_BUNDLE_GAS = 1_800_000n;
+const SETUP_MIN_TOPUP = parseEther("0.0002");
+const SETUP_IP_PER_DAY = 5;
+const SETUP_DAILY_BUDGET_WEI = parseEther(process.env.SETUP_GAS_BUDGET?.trim() || "0.1");
+const setupBudgetKey = () => `veil:sp:setupbudget:${day()}`;
 const setupKey = (a: string) => `veil:sp:setup:${a.toLowerCase()}`;
 export async function setupDone(address: string): Promise<boolean> {
   try { return (await cmd<string | null>(["GET", setupKey(address)])) !== null; } catch { return false; }
@@ -146,7 +154,7 @@ const planBudgetKey = () => `veil:sp:planbudget:${day()}`;
  */
 export const proOnlyGas = () => process.env.PLAN_PRO_ONLY_GAS?.trim().toLowerCase() === "true";
 
-export async function fund(addressRaw: string, intents: Checked & { ok: true }, purpose?: "plan", ip?: string): Promise<FundResult> {
+export async function fund(addressRaw: string, intents: Checked & { ok: true }, purpose?: "plan", ip?: string, human?: () => Promise<boolean>): Promise<FundResult> {
   const address = getAddress(addressRaw) as Address;
   const client = pc();
   const gasPrice = await client.getGasPrice();
@@ -166,13 +174,21 @@ export async function fund(addressRaw: string, intents: Checked & { ok: true }, 
       return { ok: false, status: 403, reason: "limit", error: "Veil covers network fees for first-time setup, and for getting money into your private balance and renewing sending permission. You’ll pay the fee for this one." };
     }
   }
-  // The first time, size the top-up for the whole setup so one drip is enough. Later, just for what is being signed.
-  const cap = first && !forPlan ? (SETUP_BUNDLE_CAP > intents.cap ? SETUP_BUNDLE_CAP : intents.cap) : intents.cap;
-  const need = (cap * gasPrice * MARGIN_NUM) / MARGIN_DEN + appFee([]);
+  // The first time, size the top-up for the whole setup so one small drip is enough. Later, just for what is being signed.
+  const gas = !forPlan && first ? (SETUP_BUNDLE_GAS > intents.cap ? SETUP_BUNDLE_GAS : intents.cap) : intents.cap;
+  const need = (gas * gasPrice * MARGIN_NUM) / MARGIN_DEN + appFee([]);
   const balance = await client.getBalance({ address });
   if (balance >= need) return { ok: true, covered: true, funded: false };
 
-  if (forPlan) return fundForPlan(address, need, balance, intents.names, ip);
+  if (forPlan) {
+    return fundSmall({ address, need, balance, names: intents.names, ip, human, label: "plan-fund", oneAtATime: planDripKey(address), claimTtl: 86_400, ipBucket: "plan-drip-ip", ipLimit: PLAN_IP_PER_DAY, budgetKey: planBudgetKey(), budgetWei: PLAN_DAILY_BUDGET_WEI, minTopUp: PLAN_MIN_TOPUP,
+      denied: { claim: "You already have a network fee waiting for your Pro payment. Finish that payment, or you’ll pay the fee for this one.", ip: "Too many fee top-ups from this network today. You’ll pay the fee for this one.", budget: "Fee top-ups for Pro payments are used up for today. You’ll pay the fee for this one." } });
+  }
+  if (first) {
+    return fundSmall({ address, need, balance, names: intents.names, ip, human, label: "setup-fund", oneAtATime: `veil:sp:setupclaim:${address.toLowerCase()}`, claimTtl: 600, ipBucket: "setup-drip-ip", ipLimit: SETUP_IP_PER_DAY, budgetKey: setupBudgetKey(), budgetWei: SETUP_DAILY_BUDGET_WEI, minTopUp: SETUP_MIN_TOPUP,
+      onSuccess: () => cmd(["SET", setupKey(address), String(Date.now())]).then(() => undefined),
+      denied: { claim: "Your setup top-up is already on its way. Give it a moment.", ip: "Too many new wallets from this network today. You’ll pay the fee for this one.", budget: "Free setup top-ups are used up for today. You’ll pay the fee for this one." } });
+  }
 
   const n = intents.names.length;
   const k = addrKey(address);
@@ -195,7 +211,6 @@ export async function fund(addressRaw: string, intents: Checked & { ok: true }, 
     const wallet = createWalletClient({ account, transport: http(rpc()) });
     const hash = await wallet.sendTransaction({ to: address, value: amount, chain: null });
     await client.waitForTransactionReceipt({ hash, timeout: 30_000 });
-    if (first) await cmd(["SET", setupKey(address), String(Date.now())]).catch(() => undefined);
     console.info(JSON.stringify({ sponsor: "fund", addr: `${address.slice(0, 6)}…${address.slice(-4)}`, calls: intents.names, ok: true }));
     return { ok: true, covered: false, funded: true, hash, amount: formatEther(amount) };
   } catch {
@@ -205,34 +220,49 @@ export async function fund(addressRaw: string, intents: Checked & { ok: true }, 
   }
 }
 
-/** The tiny, tightly limited top-up for paying for Pro. See the note above `PLAN_FUNCTIONS`. */
-async function fundForPlan(address: Address, need: bigint, balance: bigint, names: string[], ip?: string): Promise<FundResult> {
+type SmallTopUp = {
+  address: Address; need: bigint; balance: bigint; names: string[]; ip?: string; human?: () => Promise<boolean>; label: string;
+  /** A key set for one top-up at a time. It is released if the top-up fails. */
+  oneAtATime: string; claimTtl: number;
+  ipBucket: string; ipLimit: number;
+  budgetKey: string; budgetWei: bigint; minTopUp: bigint;
+  onSuccess?: () => Promise<void>;
+  denied: { claim: string; ip: string; budget: string };
+};
+
+/**
+ * The small, tightly limited top-ups (first-time setup, and paying for Pro). Each is exactly what the calls cost, one at
+ * a time per wallet, capped per network address, drawn from its own small daily pool, and, when Cloudflare Turnstile is
+ * set up, only for a visitor who passes the quick check. None of them can touch the normal fee budget.
+ */
+async function fundSmall(o: SmallTopUp): Promise<FundResult> {
   const client = pc();
-  const deny = (error: string, status = 429): FundResult => ({ ok: false, status, reason: "limit", error });
-  const drip = planDripKey(address);
-  // One top-up at a time per wallet: the next comes only after a verified Pro payment, or after a day.
-  const claimed = await cmd<string | null>(["SET", drip, String(Date.now()), "NX", "EX", 86_400]);
-  if (claimed !== "OK") return deny("You already have a network fee waiting for your Pro payment. Finish that payment, or you’ll pay the fee for this one.");
-  const release = () => cmd(["DEL", drip]).catch(() => undefined);
+  const deny = (error: string): FundResult => ({ ok: false, status: 429, reason: "limit", error });
+  if (o.human && !(await o.human())) return { ok: false, status: 428, reason: "human", error: "A quick check is needed first." };
 
-  if (ip && !(await underLimit("plan-drip-ip", ip, PLAN_IP_PER_DAY, 86_400))) { await release(); return deny("Too many fee top-ups from this network today. You’ll pay the fee for this one."); }
+  const claimed = await cmd<string | null>(["SET", o.oneAtATime, String(Date.now()), "NX", "EX", o.claimTtl]);
+  if (claimed !== "OK") return deny(o.denied.claim);
+  const release = () => cmd(["DEL", o.oneAtATime]).catch(() => undefined);
 
-  let amount = need - balance;
-  if (amount < PLAN_MIN_TOPUP) amount = PLAN_MIN_TOPUP;
+  if (o.ip && !(await underLimit(o.ipBucket, o.ip, o.ipLimit, 86_400))) { await release(); return deny(o.denied.ip); }
+
+  let amount = o.need - o.balance;
+  if (amount < o.minTopUp) amount = o.minTopUp;
   const units = Number((amount + UNIT - 1n) / UNIT);
-  const spent = await cmd<number>(["INCRBY", planBudgetKey(), units]);
-  if (spent === units) await cmd(["EXPIRE", planBudgetKey(), 172_800]);
-  const rollback = async () => { await release(); await cmd(["DECRBY", planBudgetKey(), units]).catch(() => undefined); };
-  if (BigInt(spent) * UNIT > PLAN_DAILY_BUDGET_WEI) { await rollback(); return { ok: false, status: 503, reason: "budget", error: "Fee top-ups for Pro payments are used up for today. You’ll pay the fee for this one." }; }
+  const spent = await cmd<number>(["INCRBY", o.budgetKey, units]);
+  if (spent === units) await cmd(["EXPIRE", o.budgetKey, 172_800]);
+  const rollback = async () => { await release(); await cmd(["DECRBY", o.budgetKey, units]).catch(() => undefined); };
+  if (BigInt(spent) * UNIT > o.budgetWei) { await rollback(); return { ok: false, status: 503, reason: "budget", error: o.denied.budget }; }
 
   try {
     const account = privateKeyToAccount(sponsorKey() as Hex);
     const have = await client.getBalance({ address: account.address });
     if (have < amount + parseEther("0.002")) { await rollback(); return { ok: false, status: 503, reason: "funds", error: "Free network fees are paused right now. You’ll pay the fee for this one." }; }
     const wallet = createWalletClient({ account, transport: http(rpc()) });
-    const hash = await wallet.sendTransaction({ to: address, value: amount, chain: null });
+    const hash = await wallet.sendTransaction({ to: o.address, value: amount, chain: null });
     await client.waitForTransactionReceipt({ hash, timeout: 30_000 });
-    console.info(JSON.stringify({ sponsor: "plan-fund", addr: `${address.slice(0, 6)}…${address.slice(-4)}`, calls: names, ok: true }));
+    await o.onSuccess?.().catch(() => undefined);
+    console.info(JSON.stringify({ sponsor: o.label, addr: `${o.address.slice(0, 6)}…${o.address.slice(-4)}`, calls: o.names, ok: true }));
     return { ok: true, covered: false, funded: true, hash, amount: formatEther(amount) };
   } catch {
     await rollback();
