@@ -32,7 +32,7 @@ Connect a browser wallet (MetaMask, Rabby, Coinbase Wallet) or, on a phone, use 
 
 ---
 
-## The Problem
+## The Privacy Problem with Onchain Payroll
 
 **The problem.** Payroll onchain is public: anyone can read a company wallet and learn salaries and payday timing. Teams that want an agent to run payouts also have to hand it a public budget.
 
