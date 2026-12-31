@@ -1,7 +1,10 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowRight, AtSign, BellRing, Check, Send, Users, Wallet } from "lucide-react";
+import { ArrowRight, AtSign, BellRing, Check, ReceiptText, RotateCw, Send, Users, Wallet } from "lucide-react";
+import { formatUnits } from "viem";
+import { SwipeRow } from "@/components/ui/swipe-row";
+import { TOKENS } from "@/lib/veil/config";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { button } from "@/components/ui/button";
@@ -179,7 +182,10 @@ export function LiveDashboard() {
         ) : recent.length ? (
           <ul>
             {recent.map((r) => (
-              <li key={r.key}>
+              <SwipeRow key={r.key} hint={r.key === recent[0]?.key} actions={[
+                { label: "Receipt", icon: ReceiptText, onSelect: () => setDetail(r.detail) },
+                ...("direct" in r.detail ? [{ label: "Send again", icon: RotateCw, href: `/payouts?prefill=${r.to}&repeat=${formatUnits(BigInt(r.detail.direct.units), TOKENS.decimals)}`, tone: "primary" as const }] : []),
+              ]}>
                 <button type="button" onClick={() => setDetail(r.detail)} className="flex w-full items-center gap-4 border-t border-border px-5 py-3.5 text-left transition hover:bg-muted/40 active:bg-muted/60 md:px-6">
                 <Avatar name={find(r.to)?.name} address={r.to} className="size-10 text-xs" />
                 <span className="min-w-0 flex-1">
@@ -188,7 +194,7 @@ export function LiveDashboard() {
                 </span>
                 <span className="flex flex-col items-end gap-1 text-sm">{r.amount}{r.status}</span>
                 </button>
-              </li>
+              </SwipeRow>
             ))}
           </ul>
         ) : (

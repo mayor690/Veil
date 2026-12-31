@@ -39,7 +39,6 @@ export const NAV = {
   insights: "Insights",
   earn: "Save & earn",
   goals: "Goals",
-  subscriptions: "Subscriptions",
   settings: "Settings",
   help: "Help",
   received: "Received",

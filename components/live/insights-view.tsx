@@ -11,6 +11,7 @@ import { useTokenState } from "@/lib/veil/token-state";
 import { useLive, usePayroll } from "@/lib/veil/use-live";
 import type { Ref } from "@/lib/veil/zama";
 import { DueRuns } from "./due-runs";
+import { RepeatingCosts } from "./repeating-costs";
 import { SpendSummary } from "./spend-summary";
 import { LimitsHealth } from "./limits-health";
 import { LiveSpend } from "./live-spend";
@@ -37,6 +38,7 @@ function LiveInsights() {
   return (
     <div className="space-y-6">
       <DueRuns owner={address} />
+      <RepeatingCosts owner={address} />
       <SpendSummary owner={address} payments={payments} policies={snap?.policies ?? []} />
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <div className="min-w-0 space-y-6">

@@ -1,0 +1,49 @@
+"use client";
+import Link from "next/link";
+import type { Address } from "viem";
+import { ArrowRight, Repeat } from "lucide-react";
+import { Veiled } from "@/components/privacy";
+import { Card } from "@/components/ui/card";
+import { CountUp } from "@/components/ui/count-up";
+import { formatDisplay } from "@/lib/currency-store";
+import { cn } from "@/lib/utils";
+import { monthlyCost, runTotal, upcoming, useRuns } from "@/lib/veil/runs";
+
+const WINDOW = 30;
+
+/** What your repeating Auto-pay schedules cost, and when each one goes out over the next 30 days. Hidden until you have one. */
+export function RepeatingCosts({ owner }: { owner: Address }) {
+  const { runs } = useRuns(owner);
+  const subs = runs.filter((r) => !r.done && r.cadence !== "once");
+  if (!subs.length) return null;
+  const month = subs.reduce((n, r) => n + monthlyCost(r), 0);
+  const events = upcoming(subs, WINDOW);
+  const week = events.filter((e) => e.days <= 7).reduce((n, e) => n + runTotal(e.run), 0);
+  const max = Math.max(1, ...events.map((e) => runTotal(e.run)));
+  return (
+    <Card className="overflow-hidden">
+      <div className="flex items-center justify-between px-5 pt-5 md:px-6">
+        <h2 className="flex items-center gap-2 font-medium"><Repeat className="size-4 text-primary" />Repeating payments</h2>
+        <Link href="/runs" className="flex items-center gap-1 text-xs text-muted-foreground transition hover:text-foreground">Auto-pay<ArrowRight className="size-3.5" /></Link>
+      </div>
+      <div className="mt-4 grid grid-cols-3 divide-x divide-border border-y border-border">
+        {([["Per month", month], ["Per year", month * 12], ["Next 7 days", week]] as const).map(([label, v]) => (
+          <div key={label} className="px-4 py-4 md:px-6">
+            <p className="text-xs text-muted-foreground">{label}</p>
+            <p className="mt-1 text-lg font-medium tabular-nums md:text-xl"><Veiled width="5ch"><CountUp value={v} format={(n) => formatDisplay(n, { digits: 0 })} /></Veiled></p>
+          </div>
+        ))}
+      </div>
+      <div className="px-5 py-5 md:px-6">
+        <div className="flex h-14 items-end gap-[3px]" role="img" aria-label={`${events.length} payments in the next ${WINDOW} days`}>
+          {Array.from({ length: WINDOW + 1 }, (_, d) => {
+            const today = events.filter((e) => e.days === d);
+            const size = today.reduce((n, e) => n + runTotal(e.run), 0);
+            return <span key={d} className={cn("flex-1 rounded-full transition-[height] duration-500", today.length ? "bg-primary" : "bg-muted")} style={{ height: today.length ? `${22 + (size / max) * 78}%` : "10%", transitionDelay: `${d * 12}ms` }} />;
+          })}
+        </div>
+        <div className="mt-2 flex justify-between text-[11px] text-muted-foreground"><span>Today</span><span>{events.length} {events.length === 1 ? "payment" : "payments"} in {WINDOW} days</span></div>
+      </div>
+    </Card>
+  );
+}

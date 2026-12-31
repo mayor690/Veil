@@ -20,10 +20,10 @@ export function UpcomingStrip({ owner }: { owner: Address }) {
   if (!next.length) return null;
   return (
     <Card lift className="min-w-0">
-      <Link href="/subscriptions" className="block p-5 md:p-6">
+      <Link href="/runs" className="block p-5 md:p-6">
         <div className="flex items-center justify-between">
           <h2 className="flex items-center gap-2 text-sm font-medium"><CalendarClock className="size-4 text-primary" />Coming up</h2>
-          <span className="flex items-center gap-1 text-xs text-muted-foreground">Subscriptions<ArrowRight className="size-3.5" /></span>
+          <span className="flex items-center gap-1 text-xs text-muted-foreground">Auto-pay<ArrowRight className="size-3.5" /></span>
         </div>
         <ul className="mt-3 space-y-2.5">
           {next.map((e) => (

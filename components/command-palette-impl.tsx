@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Bot, LifeBuoy, PiggyBank, Repeat, Target, CalendarClock, Copy, CornerDownLeft, Eye, LayoutGrid, Plus, Search, Send, Settings, ShieldCheck, Users, Activity, type LucideIcon } from "lucide-react";
+import { Bot, LifeBuoy, PiggyBank, Target, CalendarClock, Copy, CornerDownLeft, Eye, LayoutGrid, Plus, Search, Send, Settings, ShieldCheck, Users, Activity, type LucideIcon } from "lucide-react";
 import { usePrivacy } from "@/components/privacy";
 import { notify } from "@/lib/toast";
 import { isSelf } from "@/lib/veil/self";
@@ -86,7 +86,6 @@ export function CommandPaletteImpl() {
     { id: "activity", label: "Activity", icon: Activity, run: go("/activity") },
     { id: "settings", label: "Settings", icon: Settings, run: go("/settings") },
     { id: "goals", label: "Goals", hint: "Savings pots", icon: Target, run: go("/goals") },
-    { id: "subs", label: "Subscriptions", hint: "Repeating payments", icon: Repeat, run: go("/subscriptions") },
     { id: "earn", label: "Save & earn", hint: "Coming soon", icon: PiggyBank, run: go("/earn") },
     { id: "help", label: "Help", icon: LifeBuoy, run: go("/help") },
     { id: "reveal", label: revealed ? "Hide revealed values" : "Reveal sample values", hint: "Privacy", icon: Eye, run: toggle },

@@ -1,4 +1,5 @@
 "use client";
+import { StepCounter, useForwardStep } from "@/components/ui/step-counter";
 import { BuyPanel, useTransak } from "@/components/payouts/buy-panel";
 import { NairaPanel } from "@/components/payouts/naira-panel";
 import { useDaya } from "@/lib/veil/daya";
@@ -58,6 +59,8 @@ function Progress({ items }: { items: { label: string; state: "todo" | "active" 
     </ol>
   );
 }
+
+const WITHDRAW_STEPS = ["Start your withdrawal", "Wait for BNB Chain", "Move it to your public balance"];
 
 type Source = "wallet" | "receive" | "card" | "bridge";
 const SOURCES: { id: Source; label: string; icon: typeof Wallet; soon?: boolean }[] = [
@@ -247,6 +250,7 @@ export function AddMoneySheet({ address, run, busy, onClose }: { address: Addres
             size="lg"
             autoFocus
           />
+          {working && items.length > 1 && <StepCounter className="mt-5" labels={items.map((i) => i.label)} current={Math.max(0, items.findIndex((i) => i.state === "active"))} />}
           <Progress items={items} />
           <FeeChoice fee={feeChoice} address={address} kind="rare" className="mt-4" detail={units ? `You sign once to move ${money(units)} to your private balance. The Auto Pay Agent pays the network fee.` : undefined} />
         </>
@@ -274,6 +278,7 @@ export function WithdrawSheet({ address, run, busy, onClose, onSendOut, onCashOu
   const valid = !!units && units > 0n && hasPrivate && (balance === undefined || units <= balance);
   const over = balance !== undefined && !!units && units > balance;
   const working = busy === "withdraw";
+  const wStep = useForwardStep(working, stage?.kind === "finalizing" ? 2 : stage?.kind === "confirming" ? 1 : 0);
 
   const feeChoice = useFeeChoice(address);
   const submit = async () => {
@@ -320,6 +325,7 @@ export function WithdrawSheet({ address, run, busy, onClose, onSendOut, onCashOu
         </div>
       ) : (
         <>
+          {working && <StepCounter className="mb-4" labels={WITHDRAW_STEPS} current={wStep} />}
           <TokenPicker value={token} onChange={setToken} />
           <p className="text-sm text-muted-foreground">
             {COPY.privateBalance}:{" "}

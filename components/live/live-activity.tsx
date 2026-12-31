@@ -1,7 +1,8 @@
 "use client";
 import { RowsSkeleton } from "@/components/ui/skeleton";
 import { useEffect, useMemo, useState } from "react";
-import { Check, ChevronDown, Download, Link2, Loader2, ReceiptText, Search, ShieldQuestion, X } from "lucide-react";
+import { Check, ChevronDown, Download, Link2, ListTree, Loader2, ReceiptText, RotateCw, Search, ShieldQuestion, X } from "lucide-react";
+import { SwipeRow } from "@/components/ui/swipe-row";
 import { formatUnits, isAddress, type Address } from "viem";
 import { usePrivacy } from "@/components/privacy";
 import { COPY } from "@/lib/copy";
@@ -125,10 +126,10 @@ function ShareProof({ p, me, name, run, busy, slips }: { p: LivePayment; me: Add
   );
 }
 
-type RowProps = { p: LivePayment; policy?: LivePolicy; me: Address; name: string; named?: string; busy: string; run: Run; onError: (m: string) => void; open: boolean; onToggle: () => void; muted?: boolean; savedHeld: Set<number> };
+type RowProps = { p: LivePayment; policy?: LivePolicy; me: Address; name: string; named?: string; busy: string; run: Run; onError: (m: string) => void; open: boolean; onToggle: () => void; muted?: boolean; savedHeld: Set<number>; first?: boolean };
 
 /** One payment on one line. Tap to see its details and actions. */
-function Item({ p, policy, me, name, named, busy, run, onError, open, onToggle, muted, savedHeld }: RowProps) {
+function Item({ p, policy, me, name, named, busy, run, onError, open, onToggle, muted, savedHeld, first }: RowProps) {
   const clear = useRevealed();
   const { revealed, peeked } = usePrivacy();
   const peekKey = `pay-${p.id}`;
@@ -142,7 +143,11 @@ function Item({ p, policy, me, name, named, busy, run, onError, open, onToggle, 
   const byAgent = p.submitter.toLowerCase() !== me.toLowerCase();
 
   return (
-    <li className={cn("transition-colors", open && "bg-muted/50")}>
+    <SwipeRow hint={first} className="transition-colors" inner={open ? "bg-muted/50" : undefined} actions={[
+      { label: "Receipt", icon: ReceiptText, onSelect: () => setReceipt(true) },
+      ...(outcome === "paid" && known ? [{ label: "Send again", icon: RotateCw, href: `/payouts?prefill=${p.recipient}&repeat=${formatUnits(clear[p.sent], TOKENS.decimals)}`, tone: "primary" as const }] : []),
+      { label: open ? "Close" : "Details", icon: ListTree, onSelect: onToggle },
+    ]}>
       <div className="flex items-center">
       <button type="button" onClick={onToggle} aria-expanded={open} className="flex min-h-[4.25rem] min-w-0 flex-1 items-center gap-3.5 px-4 py-3 text-left md:px-5">
         <Avatar name={named} address={p.recipient} className={cn("size-10 text-xs", muted && "opacity-60")} />
@@ -188,7 +193,7 @@ function Item({ p, policy, me, name, named, busy, run, onError, open, onToggle, 
         </div>
       )}
       {receipt && <TransactionSheet owner={me} detail={{ payment: p }} policies={policy ? [policy] : []} onClose={() => setReceipt(false)} />}
-    </li>
+    </SwipeRow>
   );
 }
 
@@ -268,9 +273,10 @@ export function LiveActivity() {
     ]);
   };
 
+  const firstId = payments[0]?.id;
   const item = (p: LivePayment, muted = false) => (
     <Item key={p.id} p={p} policy={policyOf(p.policyId)} me={address} name={nameOf(p.recipient)} named={find(p.recipient)?.name} busy={busy} run={run} onError={setError}
-      open={openId === p.id} onToggle={() => setOpenId((c) => (c === p.id ? undefined : p.id))} muted={muted} savedHeld={savedHeld} />
+      open={openId === p.id} onToggle={() => setOpenId((c) => (c === p.id ? undefined : p.id))} muted={muted} savedHeld={savedHeld} first={firstId === p.id} />
   );
   const card = "divide-y divide-border overflow-hidden rounded-3xl border border-border bg-card shadow-[var(--shadow-soft)]";
 
