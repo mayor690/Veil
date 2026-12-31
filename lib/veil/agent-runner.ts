@@ -123,9 +123,10 @@ async function encryptBatchForAgent(
     import("@zama-fhe/sdk/web"),
     import("@zama-fhe/sdk/chains"),
   ]);
+  const { pickSepoliaRpc, withSepoliaNetwork } = await import("./sepolia-rpc");
   const sdk = new ZamaSDK(
     createConfig({
-      chains: [chain],
+      chains: [withSepoliaNetwork(chain, await pickSepoliaRpc())],
       publicClient: publicClient as never,
       walletClient: walletClient as never,
       relayers: { [chain.id]: web() },

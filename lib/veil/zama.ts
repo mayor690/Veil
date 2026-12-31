@@ -25,12 +25,15 @@ export function getSdk(account: Address): Promise<Sdk> {
       import("@zama-fhe/sdk/web"),
       import("@zama-fhe/sdk/chains"),
     ]);
+    const { withSepoliaNetwork } = await import("./sepolia-rpc");
+    // The key check reads Ethereum Sepolia. Go through our own endpoint so a blocked default can't stop every send.
+    const chain = withSepoliaNetwork(bscTestnet, `${window.location.origin}/api/rpc/sepolia`);
     return new ZamaSDK(
       createConfig({
-        chains: [bscTestnet],
+        chains: [chain],
         publicClient,
         walletClient: getWalletClient(account),
-        relayers: { [bscTestnet.id]: web() },
+        relayers: { [chain.id]: web() },
       }),
     );
   })(), 60_000, "The privacy network is taking too long to start. Check your connection and try again.");

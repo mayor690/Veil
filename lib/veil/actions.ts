@@ -21,6 +21,10 @@ export const NOT_READY = /readiness_check_timed_out|Ciphertext not ready|not rea
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export function friendlyError(e: unknown): string {
+  const raw = e instanceof Error ? `${e.message} ${(e as { shortMessage?: string }).shortMessage ?? ""}` : String(e);
+  if (!/user rejected|denied|4001/i.test(raw) && /RelayerRequestFailed|RELAYER_REQUEST_FAILED|HTTP request failed|Failed to fetch|Load failed|NetworkError/i.test(raw)) {
+    return "Veil couldn’t reach the privacy network just now. Check your connection (a VPN can get in the way), then try again.";
+  }
   if (e instanceof BaseError) {
     const reverted = e.walk((x) => x instanceof ContractFunctionRevertedError);
     if (reverted instanceof ContractFunctionRevertedError && reverted.data?.errorName) {
