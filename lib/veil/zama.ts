@@ -36,7 +36,7 @@ export function getSdk(account: Address): Promise<Sdk> {
         relayers: { [chain.id]: web() },
       }),
     );
-  })(), 60_000, "The privacy network is taking too long to start. Check your connection and try again.");
+  })(), 90_000, "The privacy network is taking too long to start. Check your connection and try again.");
   cached = { account: account.toLowerCase(), eth, sdk };
   sdk.catch(() => { cached = undefined; });
   return sdk;
@@ -44,15 +44,35 @@ export function getSdk(account: Address): Promise<Sdk> {
 
 export type EncryptedBatch = { handles: `0x${string}`[]; proof: `0x${string}` };
 
+/**
+ * The first encryption in a session also loads the privacy engine and its key, and the proof itself is heavy on a
+ * phone. On a mobile CPU that can pass a minute, so the ceiling is generous and the screen shows "encrypting" meanwhile.
+ */
+const ENCRYPT_MS = 240_000;
+const ENCRYPT_MSG = "Making your amount private took too long. Keep Veil open and try again. The second try is much faster.";
+
+/** The throwaway warm-up encryption in flight, so a real send waits for it instead of doing the same work twice. */
+let warming: Promise<void> | undefined;
+let warmedFor: string | undefined;
+
 /** Encrypt uint64 values for `contract`, bound to `user`. One proof covers the whole batch. */
 export async function encryptUint64(values: bigint[], contract: Address, user: Address): Promise<EncryptedBatch> {
-  const sdk = await getSdk(user);
-  const out = await withTimeout(sdk.encrypt({
-    values: values.map((value) => ({ value, type: "euint64" as const })),
-    contractAddress: contract,
-    userAddress: user,
-  }), 60_000, "Making your amount private took too long. Check your connection and try again.");
-  return { handles: out.encryptedValues.map((h) => toHex(h)), proof: toHex(out.inputProof) };
+  const started = Date.now();
+  try {
+    if (warming) await warming;
+    const sdk = await getSdk(user);
+    const left = Math.max(30_000, ENCRYPT_MS - (Date.now() - started));
+    const out = await withTimeout(sdk.encrypt({
+      values: values.map((value) => ({ value, type: "euint64" as const })),
+      contractAddress: contract,
+      userAddress: user,
+    }), left, ENCRYPT_MSG);
+    return { handles: out.encryptedValues.map((h) => toHex(h)), proof: toHex(out.inputProof) };
+  } catch (e) {
+    // Keep the real cause in the console: the message shown to people is deliberately plain.
+    console.warn("[veil] encrypt failed after", Date.now() - started, "ms", e);
+    throw e;
+  }
 }
 
 const ZERO_HANDLE = `0x${"0".repeat(64)}`;
@@ -88,6 +108,18 @@ function toHex(value: unknown): `0x${string}` {
 }
 
 /** Fetch the encryption code ahead of the first Decrypt or payout, so that first click is not the slow one. */
-export function warmZama() {
-  void Promise.all([import("@zama-fhe/sdk"), import("@zama-fhe/sdk/viem"), import("@zama-fhe/sdk/web"), import("@zama-fhe/sdk/chains")]).catch(() => {});
+export function warmZama(account?: Address) {
+  const loaded = Promise.all([import("@zama-fhe/sdk"), import("@zama-fhe/sdk/viem"), import("@zama-fhe/sdk/web"), import("@zama-fhe/sdk/chains")]);
+  void loaded.catch(() => {});
+  // With a wallet connected, also run one tiny throwaway encryption. It starts the engine, fetches the key and compiles
+  // the WASM now, in the background, so the first real send is not the slow one. Nothing is sent or stored.
+  if (!account || warmedFor === account.toLowerCase()) return;
+  warmedFor = account.toLowerCase();
+  const run = (async () => {
+    await loaded;
+    const sdk = await getSdk(account);
+    await withTimeout(sdk.encrypt({ values: [{ value: 1n, type: "euint64" }], contractAddress: account, userAddress: account }), 150_000, "warm-up timed out");
+  })();
+  const done = run.then(() => {}, () => { warmedFor = undefined; }).finally(() => { if (warming === done) warming = undefined; });
+  warming = done;
 }

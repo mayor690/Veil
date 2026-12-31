@@ -192,14 +192,15 @@ function BottomNav({ path }: { path: string }) {
 }
 
 function Warmup() {
-  const { live } = useLive();
+  const { live, address } = useLive();
   usePendingWatcher();
   useEffect(() => {
     if (!live) return;
+    const warm = () => warmZama(address);
     const idle = (window as unknown as { requestIdleCallback?: (cb: () => void) => number }).requestIdleCallback;
-    const id = idle ? idle(warmZama) : window.setTimeout(warmZama, 1500);
+    const id = idle ? idle(warm) : window.setTimeout(warm, 1500);
     return () => { if (!idle) clearTimeout(id); };
-  }, [live]);
+  }, [live, address]);
   return null;
 }
 
