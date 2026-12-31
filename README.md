@@ -139,9 +139,12 @@ After you connect your wallet and sign once, your private balance and recent amo
 
 Payee names, `@handles`, your display name and saved pay runs are stored **in your browser**, per wallet. They never go onchain. To keep them after clearing site data or on a new device, turn on the **encrypted backup** (below), or use Export and Import.
 
-### Connecting a wallet
+### Signing in
 
-Sign-in is one sheet. A wallet comes first: one list shows every wallet installed in your browser, plus WalletConnect and links into wallet apps. Below it, "Continue with Google or email" is the easier option (when `NEXT_PUBLIC_PRIVY_APP_ID` is set). **WalletConnect** is available for phones when `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` is set, and on a phone with no wallet the picker offers links that open Veil inside MetaMask, Trust Wallet, or Coinbase Wallet. Veil reconnects the wallet you last used and signs you out when you choose Sign out. Google and email sign-in creates an embedded wallet through Privy, so Privy links that account to the wallet and whoever can recover it can reach the wallet. It is easier but less private, and the app says so. Signed-in Google or email users get a "Recover your account" card with a private-key export. See the [privacy model](docs/PRIVACY_MODEL.md).
+Sign-in is one sheet. **Continue with Google or email** comes first (when `NEXT_PUBLIC_PRIVY_APP_ID` is set): it creates an embedded wallet through Privy, with nothing to install. Below it, **wallets are found automatically**, the way a desktop app does it. Installed wallets appear by name ("Detected in this browser"), and one **Connect a wallet** row uses **WalletConnect** (`NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID`) to reach any other wallet app, by QR code on a computer or a wallet picker on a phone. There is no long list of wallets you don't have. Only on a phone with no wallet detected and no WalletConnect does a small "Open in a wallet app" row appear. Veil reconnects the wallet you last used and signs you out when you choose Sign out.
+
+- **Google or email only.** Set `NEXT_PUBLIC_LOGIN_MODE=social` to hide the wallet section and offer only Google and email. It applies only when Google and email sign-in is set up.
+- **Privacy trade-off.** With your own wallet, nothing ties Veil to an email or Google account. Google and email sign-in is easier but less private: Privy links that account to the wallet, and whoever can recover the account can reach the wallet. The app says so. Signed-in Google or email users get a "Recover your account" card with a private-key export. See the [privacy model](docs/PRIVACY_MODEL.md).
 
 ### Adding and withdrawing money
 
@@ -463,6 +466,7 @@ Only a testnet is configured. Moving to a real-money network needs its own revie
 | `TRANSAK_API_KEY`, `TRANSAK_API_SECRET`, `TRANSAK_ENV`, `TRANSAK_REFERRER_DOMAIN` | Server | Optional. Turns on **Add money → Buy → Card or bank**. `TRANSAK_ENV` is `staging` (default) or `production`; the keys must match it. The referrer domain defaults to the site you are on |
 | `TRANSAK_SELL`, `TRANSAK_HIDE_COUNTRIES` | Server | Optional. `TRANSAK_SELL=off` hides **Withdraw → Sell**. `TRANSAK_HIDE_COUNTRIES` is a comma-separated list of country codes where Transak is hidden |
 | `DAYA_API_KEY`, `DAYA_ENV`, `DAYA_WEBHOOK_SECRET`, `DAYA_CUSTOMER_EMAIL_DOMAIN` | Server | Optional. Turns on **Withdraw → Naira bank** and **Add money → Buy → Naira transfer** (Nigeria). `DAYA_ENV` is `sandbox` (default) or `production`; with no setting the key decides. `DAYA_WEBHOOK_SECRET` is the signing secret of the webhook you add in Daya for that environment (optional, see Daya below). `DAYA_CUSTOMER_EMAIL_DOMAIN` is the domain of the placeholder email Daya asks for (default `customers.veil.app`) |
+| `NEXT_PUBLIC_LOGIN_MODE` | Public | Optional. `social` shows only Google and email on the sign-in sheet. Anything else shows both |
 | `SETUP_REQUIRE_SIGNIN` | Server | Optional. `true` limits the free setup top-up to Google or email sign-ins, one per account. Off by default |
 | `SETUP_GAS_BUDGET` | Server | Optional. Test BNB a day for first-time setup top-ups across everyone. Default 0.1 |
 | `TURNSTILE_SECRET_KEY`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Server, Public | Optional. Turns on the Cloudflare Turnstile check for the free setup and Pro-payment top-ups. Off unless both are set |

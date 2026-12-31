@@ -4,6 +4,8 @@ import { useSyncExternalStore } from "react";
 /** Email and Google sign-in is optional. It turns on only when an app ID is set. */
 export const PRIVY_APP_ID = process.env.NEXT_PUBLIC_PRIVY_APP_ID?.trim() ?? "";
 export const privyEnabled = PRIVY_APP_ID.length > 0;
+/** `NEXT_PUBLIC_LOGIN_MODE=social` limits sign-in to Google and email. It only applies when Google and email sign-in is set up. */
+export const socialOnly = privyEnabled && process.env.NEXT_PUBLIC_LOGIN_MODE?.trim().toLowerCase() === "social";
 
 // A Google sign-in leaves the page and comes back, so the intent is kept in sessionStorage.
 type Phase = "none" | "requested" | "launched";
