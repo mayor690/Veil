@@ -73,9 +73,11 @@ export function Sheet({
             type="button"
             aria-label="Close"
             onClick={onClose}
-            className="-mr-2 grid size-10 shrink-0 place-items-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground"
+            className="group relative -mr-2 grid size-10 shrink-0 place-items-center rounded-full border border-border-strong/70 bg-muted/50 text-muted-foreground transition hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:scale-90"
           >
-            <X className="size-4" />
+            {/* A soft ring that pulses twice when a sheet opens, so it is clear where to close it, then it is gone. */}
+            <span aria-hidden className="pointer-events-none absolute inset-0 rounded-full border-2 border-primary/60 opacity-0 motion-reduce:hidden animate-[sheet-ring_1.5s_ease-out_0.35s_2_both]" />
+            <X className="size-4 transition-transform group-hover:rotate-90" />
           </button>
         </header>
 

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { RECIPIENTS, type Policy } from "@/lib/policies";
 import { cn } from "@/lib/utils";
 
+import { LocalHint } from "@/components/ui/local-hint";
 const input = "field mt-2";
 
 function Field({ label, error, children }: { label: string; error?: string; children: React.ReactNode }) {
@@ -33,7 +34,7 @@ export function PolicyForm({ policy, onSave, onCancel, submitLabel, cancelLabel 
   const err = (k: keyof typeof errors) => (tried ? errors[k] : "");
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   const money = (k: "daily" | "weekly" | "threshold", label: string) => (
-    <Field label={label} error={err(k)}><input type="number" min="0" inputMode="decimal" className={input} value={f[k]} onChange={set(k)} /></Field>
+    <Field label={label} error={err(k)}><input type="number" min="0" inputMode="decimal" className={input} value={f[k]} onChange={set(k)} /><LocalHint usd={f[k]} className="mt-1.5 block" /></Field>
   );
 
   function submit(e: React.FormEvent) {

@@ -1,4 +1,5 @@
 "use client";
+import { localEquivalent, useCurrency } from "@/lib/currency-store";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -10,6 +11,9 @@ type Props = {
 
 /** Dollar amount field with optional quick-pick chips. Values are plain decimal strings. */
 export function AmountInput({ label, value, onChange, chips, error, hint, size = "md", autoFocus, id, disabled, symbol = "$", unit = "USDC" }: Props) {
+  useCurrency(); // re-render when the currency or the rates change
+  // A dollar field always shows what it is worth in your currency, unless the screen already gave its own hint.
+  const auto = !hint && !error && symbol === "$" ? localEquivalent(Number(value)) : undefined;
   const clean = (v: string) => v.replace(/[^0-9.]/g, "").replace(/^(\d*\.\d{0,6}).*$/, "$1").replace(/(\..*)\./g, "$1");
   return (
     <div>
@@ -37,7 +41,7 @@ export function AmountInput({ label, value, onChange, chips, error, hint, size =
           ))}
         </div>
       )}
-      {error ? <p role="alert" className="mt-2 text-xs text-warning">{error}</p> : hint ? <p className="mt-2 text-xs text-muted-foreground">{hint}</p> : null}
+      {error ? <p role="alert" className="mt-2 text-xs text-warning">{error}</p> : hint ? <p className="mt-2 text-xs text-muted-foreground">{hint}</p> : auto ? <p className="mt-2 text-xs tabular-nums text-muted-foreground" aria-live="polite">{auto}</p> : null}
     </div>
   );
 }

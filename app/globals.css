@@ -164,3 +164,9 @@ html[data-locked] #app-root { visibility: hidden; }
 .pro-frame { background-image: conic-gradient(from 210deg, #f7e7ae, #e8b84a, #b9812a, #fff1bf, #e8b84a, #f7e7ae); box-shadow: 0 0 0 1px rgb(185 129 42 / 0.35), 0 6px 18px -6px rgb(232 184 74 / 0.6); }
 @keyframes pro-sheen { 0%, 100% { background-position: 0% 0; } 50% { background-position: 100% 0; } }
 @media (prefers-reduced-motion: reduce) { .pro-gold { animation: none; } }
+
+/* The ring around a sheet's close button: it pulses outwards twice, then it is gone. */
+@keyframes sheet-ring {
+  0% { transform: scale(0.9); opacity: 0.7; }
+  100% { transform: scale(1.7); opacity: 0; }
+}

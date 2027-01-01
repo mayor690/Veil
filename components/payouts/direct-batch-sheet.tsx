@@ -28,7 +28,7 @@ const usd = (n: number) => formatDisplay(n);
  * Send to several people straight from your private balance, with no spending rule and no Auto Pay Agent. One tap
  * starts it. A wallet that can batch approves everyone at once, any other wallet asks once per person.
  */
-export function DirectBatchSheet({ owner, lines, refresh, onClose }: { owner: Address; lines: Line[]; refresh: () => Promise<void>; onClose: () => void }) {
+export function DirectBatchSheet({ owner, lines, refresh, onClose, onDone }: { owner: Address; lines: Line[]; refresh: () => Promise<void>; onClose: () => void; onDone?: () => void }) {
   const { nameOf, find } = usePayees(owner);
   const { add } = useDirectSends(owner);
   const stage = useStage();
@@ -42,6 +42,8 @@ export function DirectBatchSheet({ owner, lines, refresh, onClose }: { owner: Ad
   const total = useMemo(() => lines.reduce((n, l) => n + (Number(l.amount) || 0), 0), [lines]);
   const sentCount = results.filter((r) => r.state === "sent").length;
   const finished = sentCount === lines.length;
+  // Closing after everyone was paid also clears the form behind it, so the next payment starts fresh.
+  const close = () => { if (finished) onDone?.(); onClose(); };
   const failed = results.some((r) => r.state === "failed");
   const status = (to: Address) => results.find((r) => r.to.toLowerCase() === to.toLowerCase());
 
@@ -78,10 +80,10 @@ export function DirectBatchSheet({ owner, lines, refresh, onClose }: { owner: Ad
   }
 
   return (
-    <Sheet title={`Payment to ${lines.length} ${lines.length === 1 ? "person" : "people"}`} subtitle={`${usd(total)} · each one is private`} onClose={() => !running && onClose()}
+    <Sheet title={`Payment to ${lines.length} ${lines.length === 1 ? "person" : "people"}`} subtitle={`${usd(total)} · each one is private`} onClose={() => !running && close()}
       footer={
         <div className="pb-1">
-          {finished ? <button className={button("primary", "w-full py-3")} onClick={onClose}>Done</button> : (
+          {finished ? <button className={button("primary", "w-full py-3")} onClick={close}>Done</button> : (
             <button className={button("primary", "w-full py-3")} disabled={running} onClick={() => void start()}>
               {running ? <><Loader2 className="size-4 animate-spin" />{stage?.label ?? "Sending"}</> : failed ? "Retry the rest" : `Send · ${usd(total)}`}
             </button>

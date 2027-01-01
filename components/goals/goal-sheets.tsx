@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { Sheet } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
+import { LocalHint } from "@/components/ui/local-hint";
 import { formatDisplay } from "@/lib/currency-store";
 import { haptic, notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
@@ -30,8 +31,8 @@ export function NewGoalSheet({ free, onAdd, onClose }: { free?: number; onAdd: (
           </div>
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <div><label htmlFor="goal-target" className="text-sm font-medium">Target (USD)</label><input id="goal-target" className="field mt-2" inputMode="decimal" value={target} onChange={(e) => setTarget(e.target.value)} placeholder="2,000" /></div>
-          <div><label htmlFor="goal-start" className="text-sm font-medium">Set aside now</label><input id="goal-start" className="field mt-2" inputMode="decimal" value={start} onChange={(e) => setStart(e.target.value)} placeholder="Optional" /></div>
+          <div><label htmlFor="goal-target" className="text-sm font-medium">Target (USD)</label><input id="goal-target" className="field mt-2" inputMode="decimal" value={target} onChange={(e) => setTarget(e.target.value)} placeholder="2,000" /><LocalHint usd={t} className="mt-1.5 block" /></div>
+          <div><label htmlFor="goal-start" className="text-sm font-medium">Set aside now</label><input id="goal-start" className="field mt-2" inputMode="decimal" value={start} onChange={(e) => setStart(e.target.value)} placeholder="Optional" /><LocalHint usd={s} className="mt-1.5 block" /></div>
         </div>
         {tooMuch && <p className="text-xs text-warning">Only {formatDisplay(free!)} is free right now.</p>}
       </div>
@@ -54,6 +55,7 @@ export function AdjustSheet({ goal, mode, free, onApply, onClose }: { goal: Goal
         <div>
           <label htmlFor="goal-amount" className="text-sm font-medium">Amount (USD)</label>
           <input id="goal-amount" className="field mt-2 text-lg tabular-nums" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" autoFocus />
+          <LocalHint usd={n} className="mt-1.5 block" />
         </div>
         <div className="flex flex-wrap gap-2">
           {chips.map((v) => <button key={v} type="button" onClick={() => setAmount(String(v))} className="min-h-9 rounded-full border border-border px-3.5 text-xs tabular-nums text-muted-foreground transition hover:text-foreground active:scale-95">{v === left && mode === "add" ? `Finish · ${formatDisplay(v)}` : mode === "take" ? `All · ${formatDisplay(v)}` : formatDisplay(v)}</button>)}

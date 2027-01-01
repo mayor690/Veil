@@ -32,8 +32,10 @@ type Status = { state: "queued" | "active" | "done" | "failed"; hash?: `0x${stri
 const usd = (n: number) => formatDisplay(n);
 
 /** Sends each payment of a schedule in turn. Every payment is its own private transaction. */
-export function RunExecutor({ owner, run, policies, refresh, onClose, onComplete }: {
+export function RunExecutor({ owner, run, policies, refresh, onClose, onComplete, onDone }: {
   owner: Address; run: PayRun; policies: LivePolicy[]; refresh: () => Promise<void>; onClose: () => void; onComplete: (r: PayRun) => void;
+  /** Called when the sheet is closed after every payment went through. */
+  onDone?: () => void;
 }) {
   const { nameOf, find } = usePayees(owner);
   const { state: token, shielded } = useTokenState(owner);
@@ -85,6 +87,7 @@ export function RunExecutor({ owner, run, policies, refresh, onClose, onComplete
   const confirmNote = `${confirmations} wallet confirmation${confirmations === 1 ? "" : "s"}`;
   const doneCount = status.filter((s) => s.state === "done").length;
   const finished = doneCount === run.lines.length;
+  const close = () => { if (finished) onDone?.(); onClose(); };
   const failedAt = status.findIndex((s) => s.state === "failed");
 
   async function start() {
@@ -186,10 +189,10 @@ export function RunExecutor({ owner, run, policies, refresh, onClose, onComplete
   }
 
   return (
-    <Sheet title={run.name} subtitle={`${run.lines.length} payment${run.lines.length === 1 ? "" : "s"} · ${usd(total)} · each one is private`} onClose={() => !running && onClose()}
+    <Sheet title={run.name} subtitle={`${run.lines.length} payment${run.lines.length === 1 ? "" : "s"} · ${usd(total)} · each one is private`} onClose={() => !running && close()}
       footer={
         <div className="pb-1">
-          {finished ? <button className={button("primary", "w-full py-3")} onClick={onClose}>Done</button> : (
+          {finished ? <button className={button("primary", "w-full py-3")} onClick={close}>Done</button> : (
             <button className={button("primary", "w-full py-3")} disabled={running || problems.length > 0 || (via === "agent" && !agent.ready)} onClick={via === "agent" ? startAgent : start}>
               {running ? <><Loader2 className="size-4 animate-spin" />{via === "agent" ? "Auto-pay is sending" : `Sending ${doneCount + 1} of ${run.lines.length}`}</> : failedAt >= 0 || status.some((x) => x.state === "failed") ? "Retry the rest" : via === "agent" ? `Sign once and send · ${usd(total)}` : `Send · ${usd(total)}`}
             </button>

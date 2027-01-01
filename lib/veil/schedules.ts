@@ -46,6 +46,10 @@ export async function readSchedules(owner: Address): Promise<OnchainSchedule[]> 
   return out.filter((x): x is OnchainSchedule => !!x);
 }
 
+const REFRESH_EVENT = "veil:schedules";
+/** Tell every open list of schedules to read again, for example right after one was created. */
+export const invalidateSchedules = () => { if (typeof window !== "undefined") window.dispatchEvent(new Event(REFRESH_EVENT)); };
+
 export function useSchedules(owner?: Address) {
   const [state, setState] = useState<{ loading: boolean; schedules: OnchainSchedule[] }>({ loading: true, schedules: [] });
   const reload = useCallback(async () => {
@@ -53,6 +57,13 @@ export function useSchedules(owner?: Address) {
     try { setState({ loading: false, schedules: await readSchedules(owner) }); } catch { setState((s) => ({ ...s, loading: false })); }
   }, [owner]);
   useEffect(() => { void reload(); }, [reload]);
+  // A schedule made on this screen shows up straight away. The node can be a moment behind, so read once more shortly after.
+  useEffect(() => {
+    let later: ReturnType<typeof setTimeout> | undefined;
+    const on = () => { void reload(); clearTimeout(later); later = setTimeout(() => void reload(), 2500); };
+    window.addEventListener(REFRESH_EVENT, on);
+    return () => { window.removeEventListener(REFRESH_EVENT, on); clearTimeout(later); };
+  }, [reload]);
   return { ...state, reload };
 }
 
