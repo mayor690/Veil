@@ -1,16 +1,18 @@
 "use client";
 import { usePlan } from "@/lib/veil/plan";
 import { useEffect, useState } from "react";
-import { formatUnits, isAddress, parseAbi, parseEventLogs, parseUnits, type Address, type Hex } from "viem";
-import { cusdcAbi, usdcAbi } from "./abi";
-import { mintTestUsdc, send, friendlyError, WALLET_MS, WALLET_MSG, type BatchLineResult, type Tx } from "./actions";
+import { formatUnits, isAddress, parseAbi, parseEventLogs, parseUnits, type Abi, type Address, type Hex } from "viem";
+import { cusdcAbi, payrollAbi, usdcAbi } from "./abi";
+import { mintTestUsdc, noBatchSupport, send, friendlyError, walletCanBatch, WALLET_MS, WALLET_MSG, type BatchLineResult, type Tx } from "./actions";
 import { MAX_MINT_USDC, mintMessage, type MintRequest } from "./agent-auth";
 import { useAgentStatus } from "./agent-client";
 import { getWalletClient, publicClient } from "./clients";
-import { RELAY_ADDRESS, TOKENS } from "./config";
+import { PAYROLL_ADDRESS, RELAY_ADDRESS, TOKENS } from "./config";
 import { RELAY_SAFE_BATCH, RELAY_TTL_SEC, randomNonce, relayAbi, relayTypedData, type RelayAction, type RelayRequest } from "./relay";
 import { logSecurity, deviceName } from "./security-log";
 import { setStage } from "./stage";
+import { sponsorFor } from "./sponsor";
+import { invalidateAgent } from "./agent-client";
 import { withTimeout } from "./timeout";
 import { DEFAULT_TOKEN } from "./tokens";
 import { encryptUint64 } from "./zama";
@@ -290,4 +292,50 @@ export async function addMoneyViaRelay(owner: Address, amount: bigint, onStep?: 
   const tx = await relayShield(owner, amount);
   onStep?.("done");
   return tx;
+}
+
+
+/**
+ * Turn on everything the Auto Pay Agent needs in one go: allow the agent, allow sends you sign, allow adding money. Veil
+ * covers the small network fee for a new wallet in one top-up, and a wallet that can batch calls asks you once. Others
+ * ask once per step. Steps that are already on are skipped.
+ */
+export async function enableAutoPay(owner: Address, agent: Address, days = 30): Promise<{ steps: number; batched: boolean }> {
+  if (!RELAY_ADDRESS || !PAYROLL_ADDRESS) throw new Error("The Auto Pay Agent isn’t set up yet.");
+  const [allowed, operator, allowance] = await Promise.all([
+    publicClient.readContract({ address: PAYROLL_ADDRESS, abi: payrollAbi, functionName: "isAgent", args: [owner, agent] }).catch(() => false),
+    publicClient.readContract({ address: TOKENS.cusdc, abi: cusdcAbi, functionName: "isOperator", args: [owner, RELAY_ADDRESS] }).catch(() => false),
+    publicClient.readContract({ address: TOKENS.usdc, abi: usdcAbi, functionName: "allowance", args: [owner, RELAY_ADDRESS] }).catch(() => 0n),
+  ]);
+  const until = Math.floor(Date.now() / 1000) + days * 86_400;
+  type Step = { address: Address; abi: Abi; functionName: string; args: readonly unknown[] };
+  const all: (Step | false)[] = [
+    !allowed && { address: PAYROLL_ADDRESS, abi: payrollAbi as Abi, functionName: "setAgent", args: [agent, true] },
+    !operator && { address: TOKENS.cusdc, abi: cusdcAbi as Abi, functionName: "setOperator", args: [RELAY_ADDRESS, until] },
+    !(allowance as bigint) && { address: TOKENS.usdc, abi: usdcAbi as Abi, functionName: "approve", args: [RELAY_ADDRESS, parseUnits(RELAY_ALLOWANCE_USDC, TOKENS.decimals)] },
+  ];
+  const steps = all.filter((x): x is Step => !!x);
+  if (steps.length === 0) return { steps: 0, batched: false };
+
+  // One small top-up covers all of them, so a brand-new wallet doesn't need test BNB first.
+  await sponsorFor(owner, steps.map((s) => ({ to: s.address, abi: s.abi, fn: s.functionName })));
+
+  let batched = false;
+  const wallet = getWalletClient(owner);
+  if (steps.length > 1 && (await walletCanBatch(wallet, owner))) {
+    try {
+      setStage("signing");
+      const sent = (await withTimeout(wallet.sendCalls({ account: owner, chain: wallet.chain, calls: steps, forceAtomic: true } as never), WALLET_MS, WALLET_MSG)) as { id: string };
+      setStage("confirming");
+      const done = (await withTimeout(wallet.waitForCallsStatus({ id: sent.id, timeout: 110_000, pollingInterval: 1_000 } as never), 115_000, "BNB Chain is slow right now. Check again in a minute.")) as { status: string };
+      if (done.status !== "success") throw new Error("The setup didn’t go through. Nothing was changed.");
+      batched = true;
+    } catch (e) { if (!noBatchSupport(e)) { setStage(null); throw e; } }
+    finally { setStage(null); }
+  }
+  if (!batched) for (const s of steps) await send(owner, s as never);
+
+  logSecurity("permission-on", `Auto Pay Agent turned on · ${deviceName()}`);
+  refreshRelay(); invalidateAgent();
+  return { steps: steps.length, batched };
 }

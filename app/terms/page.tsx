@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { LegalPage } from "@/components/landing/legal-page";
-import { SITE } from "@/lib/site";
+import { SupportLine } from "@/components/landing/support-line";
 
 export const metadata: Metadata = { title: "Terms · Veil" };
 
@@ -23,7 +23,7 @@ export default function Terms() {
         </ul>
       </section>
       <section><h2>Not advice</h2><p>Nothing in Veil is financial, legal or tax advice.</p></section>
-      {SITE.email && <section><h2>Questions</h2><p>Write to <a href={`mailto:${SITE.email}`}>{SITE.email}</a>.</p></section>}
+      <SupportLine />
     </LegalPage>
   );
 }

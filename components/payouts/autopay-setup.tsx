@@ -6,7 +6,7 @@ import { button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import * as act from "@/lib/veil/actions";
 import { useAgentStatus } from "@/lib/veil/agent-client";
-import { disableRelaySending, enableRelaySending, refreshRelay, RELAY_ALLOWANCE_USDC, setRelayAllowance, useRelayState } from "@/lib/veil/relay-actions";
+import { disableRelaySending, enableAutoPay, enableRelaySending, refreshRelay, RELAY_ALLOWANCE_USDC, setRelayAllowance, useRelayState } from "@/lib/veil/relay-actions";
 import type { usePayroll } from "@/lib/veil/use-live";
 import { FeeNote } from "@/components/ui/fee-note";
 
@@ -42,7 +42,10 @@ export function AutopaySetup({ address, run, busy }: { address: Address; run: Ru
     { id: "allow", done: allowanceOk, title: "Allow adding money", note: `Up to ${Number(RELAY_ALLOWANCE_USDC).toLocaleString()} USDC, and only the exact amount you sign each time.`, on: () => setRelayAllowance(address), off: () => setRelayAllowance(address, "0") },
   ];
   const todo = steps.filter((s) => !s.done);
+  // One go: a wallet that can batch calls asks once, and a new wallet gets one small top-up for the whole setup.
   const turnOnAll = async () => {
+    if (!agent) return;
+    if (todo.length > 1) { await run("autopay-all", async () => { await enableAutoPay(address, agent); }, "Auto Pay Agent is on"); refreshRelay(); return; }
     for (const s of todo) {
       if (s.disabled) break;
       const ok = await run(`autopay-${s.id}`, async () => { const tx = await s.on(); refreshRelay(); return tx; }, `${s.title}: done`);

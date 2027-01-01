@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { LegalPage } from "@/components/landing/legal-page";
-import { SITE } from "@/lib/site";
+import { SupportLine } from "@/components/landing/support-line";
 
 export const metadata: Metadata = { title: "Privacy · Veil" };
 
@@ -25,7 +25,7 @@ export default function Privacy() {
         <p>Zama, for the encryption. Privy, if you sign in with Google or email. Cloudflare Turnstile, for a quick check that you are a person. Public BNB Chain and Ethereum Sepolia nodes, for reading the network. Transak and Daya, only if you choose to buy or cash out. Each has its own privacy notice.</p>
       </section>
       <section><h2>Your choices</h2><p>You can sign out and clear this site’s data in your browser at any time. Anything already recorded onchain stays there.</p></section>
-      {SITE.email && <section><h2>Questions</h2><p>Write to <a href={`mailto:${SITE.email}`}>{SITE.email}</a>.</p></section>}
+      <SupportLine />
     </LegalPage>
   );
 }

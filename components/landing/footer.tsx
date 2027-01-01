@@ -1,7 +1,8 @@
+"use client";
 import Link from "next/link";
 import { Instagram, Mail, Send } from "lucide-react";
 import { Logo } from "@/components/logo";
-import { SITE } from "@/lib/site";
+import { useSite } from "@/lib/site-client";
 
 const XMark = () => (
   <svg viewBox="0 0 24 24" aria-hidden className="size-[18px] fill-current"><path d="M17.53 3h3.06l-6.68 7.63L21.8 21h-6.16l-4.83-6.3L5.28 21H2.22l7.14-8.15L2 3h6.32l4.36 5.77L17.53 3Zm-1.07 16.2h1.7L7.42 4.7H5.6l10.86 14.5Z" /></svg>
@@ -11,6 +12,7 @@ type Item = { label: string; href: string; external?: boolean };
 
 /** The bottom of the landing page: a few calm link groups, the copyright line and social links. */
 export function SiteFooter() {
+  const SITE = useSite();
   const groups: { title: string; items: Item[] }[] = [
     { title: "Company", items: [{ label: "About", href: "/#how" }, ...(SITE.email ? [{ label: "Contact", href: `mailto:${SITE.email}`, external: true }] : [])] },
     { title: "Legal", items: [{ label: "Terms", href: "/terms" }, { label: "Privacy", href: "/privacy" }] },

@@ -57,8 +57,14 @@ export function Principles() {
 }
 
 export function Roadmap() {
-  const now = ["Private daily, weekly and approval limits, enforced by a smart contract", "Private payments in USDC, straight from your wallet to the recipient", "Hold, approve or decline payments above your limit", "Auto-pay that can send but can’t see your limits, plus Share proof for single payments"];
-  const next = ["Hide recipient addresses with stealth addresses", "Independent security audit before any mainnet use", "Fully hands-off recurring payments", "More networks"];
+  const now = [
+    "Private daily, weekly and approval limits, enforced by a smart contract",
+    "Private payments in USDC, straight from your wallet to the recipient",
+    "Hold, approve or decline payments above your limit",
+    "Recurring payments that run on their own, and sign-once sends, through the optional Auto Pay Agent",
+    "Share proof of a payment with an expiry you choose, one payment or a whole rule",
+  ];
+  const next = ["Hide recipient addresses with stealth addresses", "Independent security audit before any mainnet use", "More networks"];
   const List = ({ items, done }: { items: string[]; done?: boolean }) => (
     <ul className="mt-5 space-y-3">
       {items.map((t) => (

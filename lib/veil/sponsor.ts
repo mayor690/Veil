@@ -92,6 +92,14 @@ export async function asPlanPayment<T>(fn: () => Promise<T>): Promise<T> {
   try { return await fn(); } finally { purpose = undefined; }
 }
 
+/**
+ * "Get me a little test BNB for fees": the same safe path as every other top-up (one sign-in, the quick person check,
+ * one small top-up). Asks for the cover of a first-time setup step, so it is sized to get a new wallet going.
+ */
+export function topUpForFees(account: Address): Promise<SponsorOutcome> {
+  return sponsorFor(account, [{ to: DEFAULT_TOKEN.underlying, abi: usdcAbi as Abi, fn: "approve" }]);
+}
+
 let reason: string | undefined;
 /** Why the last attempt to cover a network fee did not work, in plain words. */
 export const sponsorReason = () => reason;
