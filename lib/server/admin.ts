@@ -72,8 +72,10 @@ async function lastKeeperRun() {
   try {
     const raw = await cmd<string | null>(["GET", "veil:keeper:last"]);
     if (!raw) return null;
-    const k = JSON.parse(raw) as { at: number; ok: boolean; scanned: number; due: number; ran: number; failed: number; skipped: number; reason?: string };
-    return { at: k.at, ok: k.ok, scanned: k.scanned, due: k.due, ran: k.ran, failed: k.failed, skipped: k.skipped, reason: k.reason ?? null };
+    const k = JSON.parse(raw) as { at: number; ok: boolean; scanned: number; due: number; ran: number; failed: number; skipped: number; reason?: string; runs?: { id: number; status: string; calls: number; reason?: string }[] };
+    // Schedule numbers and why they didn't run. No wallet addresses, no amounts.
+    const problems = (k.runs ?? []).filter((r) => r.status !== "ran").slice(0, 6).map((r) => ({ id: r.id, status: r.status, reason: r.reason ?? null }));
+    return { at: k.at, ok: k.ok, scanned: k.scanned, due: k.due, ran: k.ran, failed: k.failed, skipped: k.skipped, reason: k.reason ?? null, problems };
   } catch { return null; }
 }
 

@@ -77,6 +77,19 @@ export function AdminView() {
     finally { setBusy(""); }
   }
 
+  async function runNow() {
+    if (!token) return;
+    setBusy("keeper");
+    try {
+      const res = await fetch("/api/admin/keeper", { method: "POST", headers: { Authorization: `Bearer ${token}` } });
+      const d = (await res.json().catch(() => ({}))) as { ran?: number; failed?: number; skipped?: number; due?: number; error?: string };
+      if (!res.ok) throw new Error(d.error ?? "The run didn’t finish.");
+      notify({ tone: d.failed ? "error" : "success", title: "Automatic payments checked", body: `${d.due ?? 0} due, ${d.ran ?? 0} ran, ${d.failed ?? 0} failed, ${d.skipped ?? 0} skipped` });
+      await load();
+    } catch (e) { notify({ tone: "error", title: "Couldn’t run them", body: e instanceof Error ? e.message : undefined }); }
+    finally { setBusy(""); }
+  }
+
   const s = data?.status;
   const running = (id: FlagId) => !s?.flags[id];
 
@@ -173,6 +186,14 @@ export function AdminView() {
                 {`${s.keeper.last.ran} ran, ${s.keeper.last.failed} failed, ${s.keeper.last.skipped} skipped`}
               </Line>
             )}
+            {s.keeper.last?.problems?.map((p) => (
+              <Line key={p.id} title={`Schedule #${p.id} ${p.status}`} note={p.reason ?? undefined} />
+            ))}
+            <Line title="Run them now" note="The contract decides what is due. Nothing that isn't due is sent.">
+              <button type="button" className={button("secondary", "px-3 py-1.5 text-xs")} disabled={!!busy} onClick={() => void runNow()}>
+                {busy === "keeper" && <Loader2 className="size-3.5 animate-spin" />}Run now
+              </button>
+            </Line>
           </Section>
 
           <Section title="Recent owner activity">

@@ -6,6 +6,8 @@ import { RELAY_ADDRESS, RELAY_VERSION } from "./config";
  * signature itself, so what is signed here is exactly what can happen onchain, and nothing else.
  */
 export const RELAY_MAX_BATCH = 10;
+/** People per signature the app uses. The privacy network limits how much one transaction may compute, so stay well under the contract's 10. */
+export const RELAY_SAFE_BATCH = 6;
 /** How long a signed request stays valid. The contract allows at most one hour. */
 export const RELAY_TTL_SEC = 10 * 60;
 
