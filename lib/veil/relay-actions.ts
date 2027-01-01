@@ -14,6 +14,7 @@ import { setStage } from "./stage";
 import { withTimeout } from "./timeout";
 import { DEFAULT_TOKEN } from "./tokens";
 import { encryptUint64 } from "./zama";
+import { FEE_CHUNK, grossFor, readQuickFeeBps } from "./quick-fee";
 import { fetchProof, finishWithAgent, forgetWithdrawal, rememberWithdrawal } from "./pending-unshield";
 import { createLocalStore } from "@/lib/local-store";
 import { isSelf, SELF_MESSAGE } from "@/lib/veil/self";
@@ -120,6 +121,7 @@ async function signAndRelay(owner: Address, action: RelayAction): Promise<Hex> {
 
 // ------------------------------------------------------------------ the actions
 
+<<<<<<< HEAD
 /**
  * Send private money to up to 6 people per signature (the privacy network limits how much one transaction may compute). The amounts are encrypted here for the relay, so the server never
  * sees them. One signature covers a whole group of up to 6, and the Auto Pay Agent pays the network fee.
@@ -131,16 +133,40 @@ export async function relaySend(owner: Address, lines: { to: Address; amount: bi
   const publish = () => onUpdate?.(results.map((r) => ({ ...r })));
   for (let i = 0; i < lines.length; i += RELAY_SAFE_BATCH) {
     const chunk = lines.slice(i, i + RELAY_SAFE_BATCH);
+=======
+/** Turn the relay's logs into one result per person. With a fee, the owner's own record is the pull into the relay. */
+function sendResults(receipt: { logs: readonly { address: string; topics: readonly string[]; data: string }[] }, owner: Address, chunk: { to: Address }[], bps: number, hash: Hex): BatchLineResult[] {
+  const logs = parseEventLogs({ abi: transferEvent, eventName: "ConfidentialTransfer", logs: receipt.logs as never });
+  const mine = (a?: string) => a?.toLowerCase() === owner.toLowerCase();
+  // With a fee, the token moves each amount from you to the relay first, and you can read that one. Without one, straight to the person.
+  const pulls = bps > 0 ? logs.filter((x) => mine(x.args.from) && x.args.to?.toLowerCase() === RELAY_ADDRESS?.toLowerCase()) : [];
+  return chunk.map((l, k) => {
+    const log = bps > 0 ? pulls[k] : logs.find((x) => mine(x.args.from) && x.args.to?.toLowerCase() === l.to.toLowerCase());
+    return { to: l.to, state: "sent" as const, hash, handle: log?.args.amount as Hex | undefined };
+  });
+}
+
+type Submit = (owner: Address, chunk: { to: Address }[], handles: Hex[], proof: Hex, bps: number) => Promise<Hex>;
+
+/** Shared by both ways of sending through the relay: check, encrypt (amount plus fee), submit, then read what happened. */
+async function relayChunks(owner: Address, lines: { to: Address; amount: bigint }[], onUpdate: ((r: BatchLineResult[]) => void) | undefined, submit: Submit): Promise<{ results: BatchLineResult[] }> {
+  if (!RELAY_ADDRESS) throw new Error("Sending through Veil isn’t set up yet.");
+  for (const l of lines) { if (!isAddress(l.to)) throw new Error("Enter a valid wallet address."); if (isSelf(l.to, owner)) throw new Error(SELF_MESSAGE); if (l.amount <= 0n) throw new Error("Enter an amount above $0."); }
+  const results: BatchLineResult[] = lines.map((l) => ({ to: l.to, state: "queued" }));
+  const publish = () => onUpdate?.(results.map((r) => ({ ...r })));
+  // Read the rate fresh, and never guess: if it can't be read, nothing is sent.
+  const bps = await readQuickFeeBps();
+  const size = bps > 0 ? FEE_CHUNK : RELAY_MAX_BATCH;
+  for (let i = 0; i < lines.length; i += size) {
+    const chunk = lines.slice(i, i + size);
+>>>>>>> origin/main
     try {
-      const enc = await encryptUint64(chunk.map((l) => l.amount), DEFAULT_TOKEN.confidential, RELAY_ADDRESS);
-      const hash = await signAndRelay(owner, { kind: "send", recipients: chunk.map((l) => l.to), amounts: enc.handles, inputProof: enc.proof });
-      // The server already waited for this transaction on its own node. Ours can be a moment behind, so wait, not just ask.
+      // The fee comes out of what is pulled, so pull the amount plus the fee. The person gets the amount that was typed.
+      const enc = await encryptUint64(chunk.map((l) => grossFor(l.amount, bps)), DEFAULT_TOKEN.confidential, RELAY_ADDRESS);
+      const hash = await submit(owner, chunk, enc.handles, enc.proof, bps);
+      // Our node can be a moment behind, so wait for the transaction rather than just asking for it.
       const receipt = await publicClient.waitForTransactionReceipt({ hash, timeout: 30_000, pollingInterval: 400 });
-      const logs = parseEventLogs({ abi: transferEvent, eventName: "ConfidentialTransfer", logs: receipt.logs });
-      chunk.forEach((l, k) => {
-        const log = logs.find((x) => x.args.from?.toLowerCase() === owner.toLowerCase() && x.args.to?.toLowerCase() === l.to.toLowerCase());
-        results[i + k] = { to: l.to, state: "sent", hash, handle: log?.args.amount as Hex | undefined };
-      });
+      sendResults(receipt, owner, chunk, bps, hash).forEach((r, k) => { results[i + k] = r; });
     } catch (e) {
       const message = e instanceof Error ? e.message : friendlyError(e);
       for (let k = i; k < lines.length; k++) results[k] = { to: lines[k].to, state: "failed", error: message };
@@ -151,6 +177,25 @@ export async function relaySend(owner: Address, lines: { to: Address; amount: bi
   }
   return { results };
 }
+
+/**
+ * Send private money through the relay with one signature per group. The amounts are encrypted here for the relay, so the
+ * server never sees them, and the Auto Pay Agent pays the network fee.
+ */
+export const relaySend = (owner: Address, lines: { to: Address; amount: bigint }[], onUpdate?: (r: BatchLineResult[]) => void) =>
+  relayChunks(owner, lines, onUpdate, (o, chunk, handles, proof, bps) => signAndRelay(o, { kind: "send", recipients: chunk.map((l) => l.to), amounts: handles, inputProof: proof, maxFeeBps: bps }));
+
+/**
+ * The same send, paid for by your own wallet: one confirmation per group, no signature step. The relay takes the platform
+ * fee the same way, so it costs the same whoever pays the network fee. The first time, it asks once to allow the relay.
+ */
+export const relaySendSelf = (owner: Address, lines: { to: Address; amount: bigint }[], onUpdate?: (r: BatchLineResult[]) => void) =>
+  relayChunks(owner, lines, onUpdate, async (o, chunk, handles, proof, bps) => {
+    const allowed = await publicClient.readContract({ address: TOKENS.cusdc, abi: cusdcAbi, functionName: "isOperator", args: [o, RELAY_ADDRESS!] }).catch(() => false);
+    if (!allowed) await enableRelaySending(o, 90);
+    const tx = await send(o, { address: RELAY_ADDRESS!, abi: relayAbi, functionName: "sendDirect", args: [chunk.map((l) => l.to), handles, proof, bps] });
+    return tx.hash as Hex;
+  });
 
 /** Move public USDC into the private balance. You sign the exact amount, the Auto Pay Agent pays the network fee. */
 export async function relayShield(owner: Address, amount: bigint): Promise<Tx> {

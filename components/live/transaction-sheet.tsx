@@ -75,6 +75,7 @@ export function TransactionSheet({ owner, detail, policies, onClose }: { owner: 
             ["To", <span key="to">{name}<span className="ml-1.5 font-mono text-xs text-muted-foreground">{shortAddress(to)}</span></span>],
             ["From", COPY.privateBalance],
             [isDirect ? "Type" : COPY.rule, kind],
+            ...(isDirect && detail.direct.fee ? ([["Veil fee", <Veiled key="fee" width="5ch" peekKey={peekKey}>{usdMoney(BigInt(detail.direct.fee))}</Veiled>]] as [string, React.ReactNode][]) : []),
             ["Date", when(at)],
             ["Reference", reference],
             ...(units !== undefined ? ([["Exact amount", <Veiled key="exact" width="6ch" peekKey={peekKey}>{usdMoney(units)}</Veiled>]] as [string, React.ReactNode][]) : []),

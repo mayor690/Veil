@@ -1,7 +1,8 @@
-import { parseAbiItem, type Address } from "viem";
+import { parseAbiItem, parseEventLogs, type Address } from "viem";
 import { payrollAbi, cusdcAbi, usdcAbi } from "./abi";
 import { logsClient, publicClient } from "./clients";
-import { PAYROLL_ADDRESS, PREVIOUS_PAYROLL_ADDRESS, TOKENS } from "./config";
+import { PAYROLL_ADDRESS, PREVIOUS_PAYROLL_ADDRESS, RELAY_ADDRESS, TOKENS } from "./config";
+import { relayAbi } from "./relay";
 import { DEFAULT_TOKEN, type VeilToken } from "./tokens";
 
 export type Handle = `0x${string}`;
@@ -250,7 +251,17 @@ export async function loadInboundDirect(me: Address): Promise<InboundDirect[]> {
     logs.map(async (l) => {
       const [tx, block] = await Promise.all([logsClient.getTransaction({ hash: l.transactionHash! }), logsClient.getBlock({ blockNumber: l.blockNumber! })]);
       if (payrollAddr && tx.to?.toLowerCase() === payrollAddr) return undefined;
-      return { hash: l.transactionHash!, from: l.args.from!, handle: l.args.amount as Handle, at: Number(block.timestamp) * 1000 } satisfies InboundDirect;
+      let from = l.args.from!;
+      // Through the fee-taking relay the token sees the relay as the sender. The relay's own event says who really sent it.
+      if (RELAY_ADDRESS && from.toLowerCase() === RELAY_ADDRESS.toLowerCase()) {
+        try {
+          const receipt = await logsClient.getTransactionReceipt({ hash: l.transactionHash! });
+          const sent = parseEventLogs({ abi: relayAbi, eventName: "Sent", logs: receipt.logs }).find((x) => x.address.toLowerCase() === RELAY_ADDRESS!.toLowerCase());
+          const owner = sent?.args.owner;
+          if (owner) from = owner;
+        } catch { /* keep the relay address: better than nothing */ }
+      }
+      return { hash: l.transactionHash!, from, handle: l.args.amount as Handle, at: Number(block.timestamp) * 1000 } satisfies InboundDirect;
     }),
   );
   return out.filter((x): x is InboundDirect => !!x);

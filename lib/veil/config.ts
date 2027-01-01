@@ -13,6 +13,17 @@ const relayRaw = process.env.NEXT_PUBLIC_VEIL_RELAY_ADDRESS ?? "";
  */
 export const RELAY_ADDRESS = (/^0x[0-9a-fA-F]{40}$/.test(relayRaw) ? relayRaw : undefined) as `0x${string}` | undefined;
 
+const vaultRaw = process.env.NEXT_PUBLIC_VEIL_FEE_VAULT_ADDRESS ?? "";
+
+/** The VeilFeeVault that collects the platform fee on quick sends and holds its rate. Only used with relay version 2. */
+export const FEE_VAULT_ADDRESS = (/^0x[0-9a-fA-F]{40}$/.test(vaultRaw) ? vaultRaw : undefined) as `0x${string}` | undefined;
+
+/**
+ * Which relay contract `NEXT_PUBLIC_VEIL_RELAY_ADDRESS` points at. "2" is the relay that takes the platform fee on quick
+ * sends. Leave it unset (version 1) until the new relay and the fee vault are deployed and the vault is bound to it.
+ */
+export const RELAY_VERSION: "1" | "2" = process.env.NEXT_PUBLIC_VEIL_RELAY_VERSION === "2" ? "2" : "1";
+
 const V1_PAYROLL = "0xfF2AF9cece22cb658d1B626c9024588DF2E301C8";
 const V2_PAYROLL = "0x94B9548861De13e4781101Eb89Ec08015478b0b4";
 const prevRaw = process.env.NEXT_PUBLIC_VEIL_PREVIOUS_PAYROLL_ADDRESS ?? "";

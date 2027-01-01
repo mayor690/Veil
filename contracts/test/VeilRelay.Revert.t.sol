@@ -421,7 +421,7 @@ contract VeilRelayRevertTest is VeilRelayBase {
     function test_Shield_RevertsIfUnderlyingChargesFee() public {
         FeeUnderlying fee = new FeeUnderlying();
         token = new MockVeilWrapper(address(fee), 1);
-        relay = new VeilRelay(address(token));
+        _deployStack(address(token));
         usdc = fee;
         _fund(owner);
         ShieldReq memory r = _shieldReq(100, 1);

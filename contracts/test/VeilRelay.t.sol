@@ -3,6 +3,7 @@ pragma solidity ^0.8.24;
 
 import {VeilRelayBase} from "./VeilRelay.Base.t.sol";
 import {VeilRelay} from "../src/VeilRelay.sol";
+import {VeilFeeVault} from "../src/VeilFeeVault.sol";
 import {MockVeilWrapper} from "./mocks/MockVeilWrapper.sol";
 import {MockUnderlying} from "./mocks/MockUnderlying.sol";
 import {MockERC1271Wallet} from "./mocks/MockERC1271Wallet.sol";
@@ -14,30 +15,33 @@ contract VeilRelayTest is VeilRelayBase {
     function test_Constructor_StoresTokenAndUnderlying() public view {
         assertEq(relay.TOKEN(), address(token));
         assertEq(relay.UNDERLYING(), address(usdc));
+        assertEq(relay.VAULT(), address(vault));
         assertEq(relay.MAX_BATCH(), 10);
         assertEq(relay.MAX_TTL(), 1 hours);
     }
 
     function test_Constructor_RevertsOnZeroToken() public {
         vm.expectRevert(abi.encodeWithSelector(VeilRelay.InvalidToken.selector, address(0)));
-        new VeilRelay(address(0));
+        new VeilRelay(address(0), address(vault));
     }
 
     function test_Constructor_RevertsOnTokenWithoutCode() public {
         vm.expectRevert(abi.encodeWithSelector(VeilRelay.InvalidToken.selector, stranger));
-        new VeilRelay(stranger);
+        new VeilRelay(stranger, address(vault));
     }
 
     function test_Constructor_RevertsOnZeroUnderlying() public {
         MockVeilWrapper t = new MockVeilWrapper(address(0), 1);
+        VeilFeeVault v = _newVault(address(t));
         vm.expectRevert(abi.encodeWithSelector(VeilRelay.InvalidUnderlying.selector, address(0)));
-        new VeilRelay(address(t));
+        new VeilRelay(address(t), address(v));
     }
 
     function test_Constructor_RevertsOnUnderlyingWithoutCode() public {
         MockVeilWrapper t = new MockVeilWrapper(stranger, 1);
+        VeilFeeVault v = _newVault(address(t));
         vm.expectRevert(abi.encodeWithSelector(VeilRelay.InvalidUnderlying.selector, stranger));
-        new VeilRelay(address(t));
+        new VeilRelay(address(t), address(v));
     }
 
     function test_DomainSeparator_MatchesIndependentComputation() public view {
@@ -57,7 +61,7 @@ contract VeilRelayTest is VeilRelayBase {
         bytes memory sig = _signSend(ownerPk, r);
 
         vm.expectEmit(true, true, false, true, address(relay));
-        emit VeilRelay.Sent(owner, 42, 1);
+        emit VeilRelay.Sent(owner, 42, 1, 0);
         _sendWith(r, sig);
 
         assertTrue(relay.usedNonce(owner, 42));
@@ -77,7 +81,7 @@ contract VeilRelayTest is VeilRelayBase {
         bytes memory sig = _signSend(ownerPk, r);
 
         vm.expectEmit(true, true, false, true, address(relay));
-        emit VeilRelay.Sent(owner, 7, 10);
+        emit VeilRelay.Sent(owner, 7, 10, 0);
         _sendWith(r, sig);
 
         assertEq(token.transferCount(), 10);
@@ -192,7 +196,7 @@ contract VeilRelayTest is VeilRelayBase {
 
         address[3] memory who = [stranger, alice, address(0xBEEF)];
         vm.prank(who[0]);
-        relay.send(s.owner, s.recipients, s.amounts, s.proof, s.nonce, s.deadline, ss);
+        relay.send(s.owner, s.recipients, s.amounts, s.proof, s.maxFeeBps, s.nonce, s.deadline, ss);
         vm.prank(who[1]);
         relay.shield(h.owner, h.amount, h.nonce, h.deadline, hs);
         vm.prank(who[2]);
