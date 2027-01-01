@@ -1,12 +1,13 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, Copy, ExternalLink, Loader2, Lock, LogOut, RefreshCw, Settings, Wallet } from "lucide-react";
+import { AlertTriangle, ChevronDown, Copy, ExternalLink, Loader2, Lock, LogOut, RefreshCw, Settings, Wallet } from "lucide-react";
 import { lockNow, useLockConfig } from "@/lib/veil/app-lock";
 import { Avatar } from "@/components/ui/avatar";
 import { Mark } from "@/components/logo";
 import { notify } from "@/lib/toast";
 import { button } from "@/components/ui/button";
+import { StatusCard } from "@/components/ui/status-card";
 import { ACTIVE_NETWORK } from "@/lib/chains";
 import { useWallet } from "@/lib/use-wallet";
 import type { Address } from "viem";
@@ -130,28 +131,12 @@ export function WalletButton() {
 /** Shown under the header when the wallet is on the wrong network or a connection failed. Low fees have their own card. */
 export function WalletNotice() {
   const w = useWallet();
-  const wrong = w.live && w.chainId !== null && !w.onNetwork;
-  if (!wrong && !w.error) return null;
+  // A wrong network is handled by the page itself (a calm "one quick switch" card), so only a failed connection shows here.
+  if (!w.error) return null;
   return (
-    <div
-      role="alert"
-      className="flex flex-wrap items-center justify-between gap-3 border-b border-warning/20 bg-warning/[0.06] px-4 py-3 text-sm text-warning md:px-10"
-    >
-      <span>
-        {wrong
-          ? `Your wallet is on another network. Veil runs on ${ACTIVE_NETWORK.name}.`
-          : w.error}
-      </span>
-      {wrong && (
-        <button type="button" onClick={w.switchNetwork} className={button("danger", "px-3 py-1.5")}>
-          Switch network
-        </button>
-      )}
-      {!wrong && w.error && !w.address && (
-        <button type="button" onClick={w.connect} disabled={w.busy} className={button("danger", "px-3 py-1.5")}>
-          {w.busy ? "Connecting" : "Try again"}
-        </button>
-      )}
+    <div className="px-4 pt-4 md:px-10">
+      <StatusCard icon={AlertTriangle} tone="warning" title="Couldn’t connect" body={w.error}
+        actions={!w.address ? <button type="button" onClick={w.connect} disabled={w.busy} className={button("primary", "px-4 py-2")}>{w.busy ? "Connecting" : "Try again"}</button> : undefined} />
     </div>
   );
 }
