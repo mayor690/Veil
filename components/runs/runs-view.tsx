@@ -103,12 +103,13 @@ function RunCard({
         <button
           type="button"
           className={button("secondary", "flex-1")}
-          onClick={exportPack}
-          disabled={!!exportBlock}
-          title={exportBlock ?? "Download files to run this schedule on your own server"}
+          onClick={locked ? openUpgrade : exportPack}
+          disabled={!locked && !!exportBlock}
+          title={locked ? "Running your own agent is part of Veil Pro" : exportBlock ?? "Download files to run this schedule on your own server"}
         >
           <Download className="size-4" />
           Export
+          {locked && <ProBadge label={null} className="ml-1 pr-1.5" />}
         </button>
         <button type="button" aria-label="Edit schedule" className={button("ghost", "px-3")} onClick={onEdit} disabled={!!run.scheduleId} title={run.scheduleId ? "Delete the automatic payment first to change who gets paid" : undefined}>
           <Pencil className="size-4" />

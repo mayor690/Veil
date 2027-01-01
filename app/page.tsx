@@ -5,6 +5,7 @@ import { ChainBadge } from "@/components/chain-badge";
 import { DemoButton } from "@/components/landing/demo-button";
 import { HeroArt } from "@/components/landing/hero-art";
 import { Preview } from "@/components/landing/preview";
+import { AgentSection } from "@/components/landing/agent-section";
 import { ShareProof } from "@/components/landing/share-proof";
 import { HowItWorks, Principles, Roadmap } from "@/components/landing/sections";
 import { ClosingBand, TrustStrip, UseCases } from "@/components/landing/story";
@@ -14,7 +15,7 @@ import { button } from "@/components/ui/button";
 const primary = button("primary", "px-6 py-3.5 text-base max-sm:w-full");
 const secondary = button("secondary", "px-6 py-3.5 text-base max-sm:w-full");
 const onGradient = button("secondary", "border-0 bg-white px-6 py-3.5 text-base text-[#2b2250] hover:bg-white/90 max-sm:w-full");
-const links = [["#people", "Who it’s for"], ["#how", "How it works"], ["#proof", "Share proof"], ["#privacy", "Privacy"], ["#roadmap", "Status"]];
+const links = [["#people", "Who it’s for"], ["#how", "How it works"], ["#proof", "Share proof"], ["#agent", "Auto-pay"], ["#privacy", "Privacy"], ["#roadmap", "Status"]];
 
 export default function Landing() {
   return (
@@ -66,6 +67,7 @@ export default function Landing() {
         <UseCases />
         <HowItWorks />
         <ShareProof />
+        <AgentSection />
         <Principles />
         <Roadmap />
         <ClosingBand>
