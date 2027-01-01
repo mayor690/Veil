@@ -12,6 +12,7 @@ import { dueLabel, isDueSoon, runTotal, useRuns } from "./runs";
 import { usePendingApprovals } from "./pending";
 import { useLive } from "./use-live";
 import { timeLeft, useExpiringShares } from "./proofs";
+import { daysUntil, dueState, useMyRequests } from "./requests";
 
 export type Notice = { id: string; kind: "approval" | "due" | "short" | "incoming" | "proof"; title: string; body: string; href: string; at?: number };
 
@@ -31,6 +32,7 @@ export function useNotices(): Notice[] {
   const { runs } = useRuns(address);
   const { recent } = useIncoming(address);
   const { nameOf } = usePayees(address);
+  const { requests } = useMyRequests(address);
   const expiring = useExpiringShares(address);
   const { state: token } = useTokenState(address);
   const clear = useRevealed();
@@ -67,6 +69,17 @@ export function useNotices(): Notice[] {
         at: i.at,
       });
     }
+    // Requests you made that are unpaid and due within two days, or late.
+    for (const q of requests.filter((x) => x.status === "open" && x.due && daysUntil(x.due) <= 2).slice(0, 3)) {
+      const st = dueState(q.due)!;
+      out.push({
+        id: `req:${q.id}:${st.text}`,
+        kind: "due",
+        title: `${q.amount ? `$${Number(q.amount).toLocaleString()}` : "A payment"} you asked for: ${st.text.toLowerCase()}`,
+        body: `${q.memo ? `${q.memo}. ` : ""}Tap to remind them or mark it paid.`,
+        href: "/activity?view=received",
+      });
+    }
     for (const r of runs.filter((x) => !x.done && isDueSoon(x)).sort((a, b) => a.nextDue.localeCompare(b.nextDue))) {
       // If your balance is known and is less than what is due, say so before the run, not during it.
       if (balance !== undefined && balance < runTotal(r)) {
@@ -87,5 +100,5 @@ export function useNotices(): Notice[] {
       });
     }
     return out;
-  }, [live, held, runs, recent, nameOf, balance, expiring]);
+  }, [live, held, runs, recent, nameOf, balance, expiring, requests]);
 }

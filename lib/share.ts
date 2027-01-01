@@ -10,7 +10,16 @@ export function shareBase(): string {
 }
 
 /** `handle` is only for display. The link always carries the address, and the app checks the two agree before you pay. */
-export type PayRequest = { to: Address; amount?: string; memo?: string; handle?: string };
+export type PayRequest = { to: Address; amount?: string; memo?: string; handle?: string; /** A due date, as YYYY-MM-DD. Shown to the person paying. It is a reminder, not a rule. */ due?: string };
+
+/** A due date as YYYY-MM-DD within a sensible window, or undefined. Never trusts what a link says. */
+export function cleanDue(value: string | null | undefined, now = Date.now()): string | undefined {
+  const v = (value ?? "").trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return undefined;
+  const t = Date.parse(`${v}T00:00:00Z`);
+  if (!Number.isFinite(t) || new Date(t).toISOString().slice(0, 10) !== v) return undefined;
+  return Math.abs(t - now) <= 2 * 366 * 86_400_000 ? v : undefined;
+}
 const MAX_MEMO = 80;
 const clean = (s: string) => s.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, MAX_MEMO);
 
@@ -21,6 +30,8 @@ export function buildRequestLink(r: PayRequest): string {
   const memo = r.memo ? clean(r.memo) : "";
   if (memo) q.set("memo", memo);
   if (r.handle && !handleProblem(normalizePublicHandle(r.handle))) q.set("h", normalizePublicHandle(r.handle));
+  const due = cleanDue(r.due);
+  if (due) q.set("due", due);
   return `${shareBase()}/payouts?${q.toString()}`;
 }
 
@@ -34,6 +45,7 @@ export const requestToQuery = (r: PayRequest) => {
   if (r.amount) q.set("amount", r.amount);
   if (r.memo) q.set("memo", r.memo);
   if (r.handle) q.set("h", r.handle);
+  if (r.due) q.set("due", r.due);
   return q.toString();
 };
 
@@ -65,6 +77,8 @@ export function readRequest(search: string): PayRequest | undefined {
   if (memo) out.memo = memo;
   const h = normalizePublicHandle(q.get("h") ?? "");
   if (h && !handleProblem(h)) out.handle = h;
+  const due = cleanDue(q.get("due"));
+  if (due) out.due = due;
   return out;
 }
 

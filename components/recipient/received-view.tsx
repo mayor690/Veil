@@ -4,7 +4,7 @@ import { Inbox, Loader2, RefreshCw } from "lucide-react";
 import type { Address } from "viem";
 import { PeekButton, RevealButton, Secret } from "@/components/live/secret";
 import { usePrivacy } from "@/components/privacy";
-import { RequestCard } from "./request-card";
+import { MyRequests, RequestCard } from "./request-card";
 import { Badge } from "@/components/ui/badge";
 import { button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -167,6 +167,7 @@ export function ReceivedPanel({ address }: { address: Address }) {
   return (
     <div className="max-w-3xl">
       <RequestCard address={address} />
+      <MyRequests address={address} />
       <div className="h-2" />
       <InboundList address={address} />
       <DirectInbound address={address} />

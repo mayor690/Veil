@@ -1,7 +1,7 @@
 "use client";
 import { formatDisplay } from "@/lib/currency-store";
 import { useMemo, useState } from "react";
-import { Download, KeyRound, Loader2, Printer } from "lucide-react";
+import { Copy, Download, KeyRound, Loader2, Printer } from "lucide-react";
 import { formatUnits, type Address } from "viem";
 import { button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
@@ -12,6 +12,7 @@ import { PAYROLL_ADDRESS, TOKENS } from "@/lib/veil/config";
 import type { LivePayment, LivePolicy } from "@/lib/veil/reads";
 import { revealNow, useRevealed } from "@/lib/veil/revealed";
 import { useDirectSends } from "@/lib/veil/direct-sends";
+import { notify } from "@/lib/toast";
 
 const usd = (n: number) => formatDisplay(n);
 const monthKey = (t: number) => { const d = new Date(t * 1000); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
@@ -31,6 +32,8 @@ export function StatementSheet({ owner, payments, policies, onClose }: { owner: 
   // Quick sends (no spending rule) are listed too. You typed those amounts, so they are always known.
   const quick = useMemo(() => sends.filter((d) => monthKey(d.at / 1000) === month).sort((a, b) => a.at - b.at), [sends, month]);
   const quickAmount = (d: { units: string }) => Number(formatUnits(BigInt(d.units), TOKENS.decimals));
+  const quickFee = (d: { fee?: string }) => (d.fee ? Number(formatUnits(BigInt(d.fee), TOKENS.decimals)) : 0);
+  const feeTotal = quick.reduce((n, d) => n + quickFee(d), 0);
   const known = rows.every((p) => p.sent in clear);
   const amount = (p: LivePayment) => Number(formatUnits(clear[p.sent] ?? 0n, TOKENS.decimals));
   const total = rows.reduce((n, p) => n + (known ? amount(p) : 0), 0) + quick.reduce((n, d) => n + quickAmount(d), 0);
@@ -50,11 +53,17 @@ export function StatementSheet({ owner, payments, policies, onClose }: { owner: 
     finally { setBusy(false); }
   }
 
+  // For an accountant: one row per payment, the fee on its own column, and a totals row at the end.
   const csv = () => downloadCsv(`veil-statement-${month}.csv`, [
-    ["payment", "date", "payee", "address", "spending_rule", "paid_usdc"],
-    ...rows.map((p) => [p.id, new Date(p.submittedAt * 1000).toISOString().slice(0, 10), nameOf(p.recipient), p.recipient, policyLabel(p.policyId), amount(p)]),
-    ...quick.map((d) => [d.hash.slice(0, 10), new Date(d.at).toISOString().slice(0, 10), nameOf(d.to), d.to, "Quick send", quickAmount(d)]),
+    ["type", "reference", "date", "payee", "address", "spending_rule", "paid_usdc", "veil_fee_usdc", "from_balance_usdc", "transaction"],
+    ...rows.map((p) => ["Rule payment", `#${p.id}`, new Date(p.submittedAt * 1000).toISOString().slice(0, 10), nameOf(p.recipient), p.recipient, policyLabel(p.policyId), amount(p), "", amount(p), ""]),
+    ...quick.map((d) => ["Quick send", d.hash.slice(0, 10), new Date(d.at).toISOString().slice(0, 10), nameOf(d.to), d.to, "", quickAmount(d), quickFee(d) || "", +(quickAmount(d) + quickFee(d)).toFixed(6), d.hash]),
+    ["Total", `${count} payments`, month, "", "", "", +total.toFixed(6), +feeTotal.toFixed(6), +(total + feeTotal).toFixed(6), ""],
   ]);
+  const summary = () => {
+    const lines = [`Veil statement · ${monthLabel(month)}`, `Owner ${owner}`, `${count} payment${count === 1 ? "" : "s"} · ${usd(total)} sent${feeTotal > 0 ? ` · ${usd(feeTotal)} in Veil fees` : ""}`, "", ...group((p) => nameOf(p.recipient)).map(([k, v]) => `${k}: ${usd(v)}`)];
+    navigator.clipboard.writeText(lines.join("\n")).then(() => notify({ tone: "success", title: "Summary copied" }), () => notify({ tone: "error", title: "Couldn’t copy" }));
+  };
 
   return (
     <Sheet title="Monthly statement" subtitle="Built on your device. Nothing is uploaded." onClose={onClose}
@@ -62,6 +71,7 @@ export function StatementSheet({ owner, payments, policies, onClose }: { owner: 
         <div className="grid grid-cols-2 gap-2 pb-1">
           <button type="button" className={button("primary", "py-3")} onClick={() => window.print()}><Printer className="size-4" />Print or save PDF</button>
           <button type="button" className={button("secondary", "py-3")} onClick={csv}><Download className="size-4" />Spreadsheet</button>
+          <button type="button" className={button("ghost", "col-span-2 py-2.5")} onClick={summary}><Copy className="size-4" />Copy a short summary</button>
         </div>
       ) : undefined}>
       {months.length === 0 ? (
@@ -87,7 +97,7 @@ export function StatementSheet({ owner, payments, policies, onClose }: { owner: 
               <h3 className="text-base font-medium">Veil statement · {monthLabel(month)}</h3>
               <p className="mt-1 text-xs text-muted-foreground">Owner {owner} · BNB Chain Testnet</p>
               <p className="mt-4 text-3xl font-medium tabular-nums">{usd(total)}</p>
-              <p className="text-xs text-muted-foreground">{count} payment{count === 1 ? "" : "s"} sent</p>
+              <p className="text-xs text-muted-foreground">{count} payment{count === 1 ? "" : "s"} sent{feeTotal > 0 ? ` · plus ${usd(feeTotal)} in Veil fees` : ""}</p>
 
               <h4 className="mt-5 text-xs uppercase tracking-wide text-muted-foreground">By spending rule</h4>
               <ul className="mt-2 divide-y divide-border text-sm">
@@ -108,7 +118,7 @@ export function StatementSheet({ owner, payments, policies, onClose }: { owner: 
                 {quick.map((d) => (
                   <li key={d.hash} className="flex justify-between gap-3 py-2">
                     <span className="min-w-0 truncate">Quick send · {new Date(d.at).toLocaleDateString()} · {nameOf(d.to)}</span>
-                    <span className="tabular-nums">{usd(quickAmount(d))}</span>
+                    <span className="tabular-nums">{usd(quickAmount(d))}{quickFee(d) > 0 ? <span className="ml-1 text-xs text-muted-foreground">+ {usd(quickFee(d))} fee</span> : null}</span>
                   </li>
                 ))}
               </ul>

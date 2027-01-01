@@ -14,6 +14,7 @@ import { usePayees } from "@/lib/veil/book";
 import { MAX_AMOUNT, TOKENS } from "@/lib/veil/config";
 import type { LivePayment, LivePolicy } from "@/lib/veil/reads";
 import { NewPayeeNotice } from "./new-payee-notice";
+import { useFirstPaymentWait } from "@/lib/veil/new-payee";
 import { useIsNewPayee, useNewPayeeSettings } from "@/lib/veil/new-payee";
 import { toISODate, useRuns, type PayRun } from "@/lib/veil/runs";
 import { cn } from "@/lib/utils";
@@ -113,6 +114,7 @@ export function MultiPayout({ owner, payments = [], policy, ready, onAddFunds, r
   const isNew = useIsNewPayee(owner, payments);
   const fresh = guard.on ? lines.filter((l) => isNew(l.to)) : [];
   const freshOver = fresh.some((l) => Number(l.amount) > guard.limit);
+  const wait = useFirstPaymentWait(owner, fresh.filter((l) => Number(l.amount) > guard.limit).map((l) => l.to), freshOver);
   const [trusted, setTrusted] = useState(false);
   const freshKey = fresh.map((l) => l.to.toLowerCase()).join(",") + (freshOver ? "!" : "");
   useEffect(() => { setTrusted(false); }, [freshKey]);
@@ -202,7 +204,7 @@ export function MultiPayout({ owner, payments = [], policy, ready, onAddFunds, r
         </>
       )}
 
-      {valid && fresh.length > 0 && <NewPayeeNotice names={fresh.map((l) => nameOf(l.to))} over={freshOver} limit={guard.limit} trusted={trusted} onTrust={setTrusted} />}
+      {valid && fresh.length > 0 && <NewPayeeNotice names={fresh.map((l) => nameOf(l.to))} over={freshOver} limit={guard.limit} trusted={trusted} onTrust={setTrusted} wait={{ hours: wait.hours, status: wait.status, readyAt: wait.readyAt, onStart: wait.start }} />}
       {valid && policy && <ContractFeeNote total={feeTotal} />}
       {valid && !policy && <QuickFeeNote total={quickTotal} />}
       {tooMuch && <p role="alert" className="rounded-2xl bg-warning/10 p-3.5 text-sm text-warning">That is more than your private balance.</p>}
@@ -210,7 +212,7 @@ export function MultiPayout({ owner, payments = [], policy, ready, onAddFunds, r
       {!ready && <p className="rounded-2xl bg-warning/10 p-3.5 text-sm text-warning">Add money first so you can send. <button type="button" onClick={onAddFunds} className="font-medium underline">Add money</button></p>}
 
       <div>
-        <button type="button" className={button("primary", "w-full py-3.5 text-base")} disabled={!valid || !ready || tooMuch || (freshOver && !trusted)} onClick={() => setRunning(true)}>
+        <button type="button" className={button("primary", "w-full py-3.5 text-base")} disabled={!valid || !ready || tooMuch || (freshOver && !trusted) || (freshOver && wait.blocked)} onClick={() => setRunning(true)}>
           <Users className="size-4" />
           {overCap ? `Free sends to ${cap} people at a time` : valid ? `Review and send to ${lines.length} ${lines.length === 1 ? "person" : "people"} · ${usd(total)}` : sel.length ? "Enter an amount for everyone" : "Choose who to pay"}
         </button>

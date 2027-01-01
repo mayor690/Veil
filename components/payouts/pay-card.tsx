@@ -6,6 +6,8 @@ import { FeeChoice } from "@/components/ui/fee-choice";
 import { relaySend, relaySendSelf, useFeeChoice } from "@/lib/veil/relay-actions";
 import { QuickFeeNote, useQuickFee } from "@/components/ui/quick-fee";
 import { quickFeeFor, readQuickFeeBps } from "@/lib/veil/quick-fee";
+import { dueDate, dueState } from "@/lib/veil/requests";
+import { useFirstPaymentWait } from "@/lib/veil/new-payee";
 import { ContractFeeNote, useContractFee } from "@/components/ui/contract-fee";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Loader2, Lock, User, Users, X } from "lucide-react";
@@ -253,6 +255,7 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
   const overLimit = firstTime && !!amount && Number(amount) > guard.limit;
   const [trusted, setTrusted] = useState(false);
   useEffect(() => { setTrusted(false); }, [to, overLimit]);
+  const wait = useFirstPaymentWait(address, to ? [to] : [], overLimit);
   const valid = !!to && !selfPick && !!units && units > 0n && units <= MAX_AMOUNT;
 
   const shielded = !!t && !!t.cusdcHandle && !/^0x0+$/.test(t.cusdcHandle);
@@ -375,6 +378,7 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
                   {request.amount ? <> for <span className="text-foreground">${Number(request.amount).toLocaleString()}</span></> : null}
                   {request.memo ? <> · “{request.memo}”</> : null}
                 </span>
+                {request.due && (() => { const st = dueState(request.due); return st ? <span className={cn("mt-1 block text-xs", st.tone === "late" ? "text-warning" : "text-muted-foreground")}>{st.text} · {dueDate(request.due)}</span> : null; })()}
               </p>
               <button type="button" aria-label="Remove this request" className="-mr-1.5 -mt-1.5 grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground transition hover:bg-background/60" onClick={() => { setRequest(undefined); setRecipient(""); setAmount(""); setHandleCheck(""); requestApplied.current = false; }}><X className="size-4" /></button>
             </div>
@@ -414,7 +418,7 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
           )}
         </RuleSwitch>
 
-        {firstTime && valid && <NewPayeeNotice names={[nameOf(to)]} over={overLimit} limit={guard.limit} trusted={trusted} onTrust={setTrusted} />}
+        {firstTime && valid && <NewPayeeNotice names={[nameOf(to)]} over={overLimit} limit={guard.limit} trusted={trusted} onTrust={setTrusted} wait={{ hours: wait.hours, status: wait.status, readyAt: wait.readyAt, onStart: wait.start }} />}
         {useRule && <ContractFeeNote units={units} className="mt-4" />}
         {!useRule && token.id === DEFAULT_TOKEN.id && <QuickFeeNote units={units} className="mt-4" />}
         {tooMuch && <p role="alert" className="mt-4 text-sm text-warning">{ruleFee + quickFee > 0n ? "More than your private balance, with the Veil fee." : "More than your private balance."}</p>}
@@ -432,7 +436,7 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
             <div className="flex items-center justify-between gap-3 px-4 py-3"><dt className="text-muted-foreground">Privacy</dt><dd className="flex items-center gap-1.5"><Lock className="size-3.5 text-primary" />Amount stays private</dd></div>
           </dl>
         )}
-        <button type="submit" className={button("primary", "mt-4 w-full py-3.5 text-base")} disabled={!valid || !!busy || !canSend || tooMuch || (overLimit && !trusted)}>
+        <button type="submit" className={button("primary", "mt-4 w-full py-3.5 text-base")} disabled={!valid || !!busy || !canSend || tooMuch || (overLimit && !trusted) || (overLimit && wait.blocked)}>
           {busy === "pay" ? <Loader2 className="size-4 animate-spin" /> : <Lock className="size-4" />}
           {busy === "pay" ? phase || "Sending" : valid ? `Send $${Number(amount).toLocaleString()} to ${nameOf(to)}` : "Choose who and how much"}
         </button>

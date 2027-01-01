@@ -1,5 +1,5 @@
 "use client";
-import { ArrowDownLeft, KeyRound, LogIn, LogOut, ShieldCheck, ShieldOff, Smartphone } from "lucide-react";
+import { ArrowDownLeft, Bot, KeyRound, Lock, LogIn, LogOut, ShieldCheck, ShieldOff, Smartphone } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { deviceName, useSecurityLog, type SecurityKind } from "@/lib/veil/security-log";
 
@@ -9,6 +9,9 @@ const COPYBOOK: Record<SecurityKind, { label: string; icon: typeof LogIn }> = {
   "permission-on": { label: "Sending permission turned on", icon: ShieldCheck },
   "permission-off": { label: "Sending permission turned off", icon: ShieldOff },
   "proof-shared": { label: "Proof shared", icon: KeyRound },
+  "agent-on": { label: "Auto Pay Agent allowed", icon: Bot },
+  "agent-off": { label: "Auto Pay Agent turned off", icon: Bot },
+  lockdown: { label: "Everything turned off", icon: Lock },
 };
 
 const when = (ms: number) => new Date(ms).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
@@ -28,7 +31,7 @@ export function SecurityCard() {
         <p className="rounded-2xl bg-muted/50 p-4 text-sm text-muted-foreground">Nothing yet. New sign-ins and changes will show up here.</p>
       ) : (
         <ul className="divide-y divide-border">
-          {log.slice(0, 8).map((e) => {
+          {log.slice(0, 10).map((e) => {
             const { label, icon: Icon } = COPYBOOK[e.kind];
             return (
               <li key={e.id} className="flex items-center gap-3 py-3">

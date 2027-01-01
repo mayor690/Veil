@@ -8,7 +8,8 @@
     "typecheck": "tsc --noEmit",
     "deploy:bsc": "forge script contracts/script/Deploy.s.sol --rpc-url bsc_testnet --broadcast --private-key $PRIVATE_KEY",
     "test:contracts": "forge test",
-    "build:contracts": "forge build"
+    "build:contracts": "forge build",
+    "test:app": "bun test tests"
   },
   "dependencies": {
     "@farcaster/mini-app-solana": "^1.1.3",
