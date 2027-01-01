@@ -14,10 +14,22 @@ const SETTINGS_KEY = "veil:plan:settings";
 const PRO_SET = "veil:plan:pros";
 const planKey = (a: string) => `veil:plan:of:${a.toLowerCase()}`;
 const txKey = (h: string) => `veil:plan:tx:${h.toLowerCase()}`;
+/** Set while a wallet has a Pro-payment fee top-up it has not yet used for a verified payment. See the sponsor. */
+export const planDripKey = (a: string) => `veil:plan:drip:${a.toLowerCase()}`;
 
 type Stored = { validUntil: number };
 
+let settingsCache: { at: number; value: PlanSettings } | undefined;
+const SETTINGS_TTL_MS = 10_000;
+
 export async function readSettings(): Promise<PlanSettings> {
+  if (settingsCache && Date.now() - settingsCache.at < SETTINGS_TTL_MS) return settingsCache.value;
+  const value = await readSettingsFresh();
+  settingsCache = { at: Date.now(), value };
+  return value;
+}
+
+async function readSettingsFresh(): Promise<PlanSettings> {
   try {
     const raw = await cmd<string | null>(["GET", SETTINGS_KEY]);
     return { ...DEFAULT_PLAN_SETTINGS, ...(raw ? (JSON.parse(raw) as Partial<PlanSettings>) : {}) };
@@ -45,6 +57,7 @@ export async function saveSettings(patch: { treasury?: string; monthlyUsd?: numb
   if (patch.monthlyUsd !== undefined) { const p = price(patch.monthlyUsd); if (p === undefined) return "Enter a monthly price between $0.01 and $10,000."; next.monthlyUsd = p; }
   if (patch.yearlyUsd !== undefined) { const p = price(patch.yearlyUsd); if (p === undefined) return "Enter a yearly price between $0.01 and $10,000."; next.yearlyUsd = p; }
   await cmd(["SET", SETTINGS_KEY, JSON.stringify(next)]);
+  settingsCache = undefined;
   const bits = [patch.treasury !== undefined && `treasury ${next.treasury ?? "cleared"}`, patch.monthlyUsd !== undefined && `monthly $${next.monthlyUsd}`, patch.yearlyUsd !== undefined && `yearly $${next.yearlyUsd}`].filter(Boolean).join(", ");
   await logAdmin(by, `Plan settings: ${bits}`);
   return undefined;
@@ -55,6 +68,17 @@ export async function validUntilOf(address: string): Promise<number> {
     const raw = await cmd<string | null>(["GET", planKey(address)]);
     return raw ? (JSON.parse(raw) as Stored).validUntil : 0;
   } catch { return 0; }
+}
+
+/** Plans are on once an owner has set a treasury. Until then nothing is gated, and a store that can't be read gates nothing. */
+export async function plansOn(): Promise<boolean> {
+  try { return bookConfigured() && !!(await readSettings()).treasury; } catch { return false; }
+}
+
+/** True when plans are on and this wallet is on Free. The server uses it to keep Pro-only paid features for Pro. */
+export async function needsPro(address: string): Promise<boolean> {
+  if (!(await plansOn())) return false;
+  return !(await isPro(address));
 }
 
 /** Is this wallet on Pro right now? Fails closed to Free if the store can't be read. */
@@ -119,6 +143,8 @@ export async function creditPayment(hash: `0x${string}`): Promise<Credit> {
   }
   try {
     const validUntil = await extend(payer, PERIOD_DAYS[period]);
+    // A verified payment settles the fee top-up, so the wallet can get another for its next renewal.
+    await cmd(["DEL", planDripKey(payer)]).catch(() => undefined);
     return { ok: true, wallet: payer, days: PERIOD_DAYS[period], period, validUntil };
   } catch {
     await cmd(["DEL", txKey(hash)]).catch(() => {});

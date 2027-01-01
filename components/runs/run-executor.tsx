@@ -1,4 +1,5 @@
 "use client";
+import { openUpgrade, useProLocked } from "@/lib/veil/plan";
 import { formatDisplay } from "@/lib/currency-store";
 import { isSelf } from "@/lib/veil/self";
 import { useEffect, useMemo, useState } from "react";
@@ -40,11 +41,12 @@ export function RunExecutor({ owner, run, policies, refresh, onClose, onComplete
   const [status, setStatus] = useState<Status[]>(() => run.lines.map(() => ({ state: "queued" })));
   const [running, setRunning] = useState(false);
   const agent = useAgentStatus(owner);
+  const locked = useProLocked();
   const [via, setVia] = useState<"wallet" | "agent">("wallet");
   const [agentError, setAgentError] = useState("");
   const [chose, setChose] = useState(false);
   // With several payments, one signature beats one confirmation each, so lead with it when the agent can do it.
-  useEffect(() => { if (agent.ready && !chose && run.lines.length > 1) setVia("agent"); }, [agent.ready, chose, run.lines.length]);
+  useEffect(() => { if (agent.ready && !locked && !chose && run.lines.length > 1) setVia("agent"); }, [agent.ready, locked, chose, run.lines.length]);
 
   const { settings: contractSettings } = useContractSettings();
   const v2 = usePayrollV2();
@@ -229,8 +231,8 @@ export function RunExecutor({ owner, run, policies, refresh, onClose, onComplete
       )}
       {!finished && (
         <div className="mt-2 grid grid-cols-2 gap-2" role="group" aria-label="How to send">
-          {([["wallet", "Use my wallet", confirmNote, Wallet], ["agent", "Sign once", agent.ready ? "Auto-pay sends them" : "Auto-pay not ready", Bot]] as const).map(([id, label, note, Icon]) => (
-            <button key={id} type="button" disabled={running} aria-pressed={via === id} onClick={() => { setVia(id); setChose(true); }}
+          {([["wallet", "Use my wallet", confirmNote, Wallet], ["agent", "Sign once", locked ? "Part of Pro" : agent.ready ? "Auto-pay sends them" : "Auto-pay not ready", Bot]] as const).map(([id, label, note, Icon]) => (
+            <button key={id} type="button" disabled={running} aria-pressed={via === id} onClick={() => { if (id === "agent" && locked) { openUpgrade(); return; } setVia(id); setChose(true); }}
               className={cn("rounded-2xl border p-3.5 text-left transition", via === id ? "border-primary bg-primary/10" : "border-border hover:bg-muted", running && "opacity-60")}>
               <Icon className={cn("size-4", via === id ? "text-primary" : "text-muted-foreground")} />
               <span className="mt-2 block text-sm">{label}</span>

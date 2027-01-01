@@ -1,11 +1,14 @@
 "use client";
+import { FeeNote } from "@/components/ui/fee-note";
+import { asPlanPayment, prefundPlanPayment } from "@/lib/veil/sponsor";
 import { useState } from "react";
 import { formatUnits, type Address } from "viem";
-import { Check, Crown, Download, FileImage, Loader2, Repeat, Target, Zap } from "lucide-react";
+import { Check, Crown, Download, Loader2 } from "lucide-react";
+import { PlanCards } from "@/components/plan/plan-cards";
 import { Sheet } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { ProBadge } from "@/components/ui/pro-badge";
-import { FREE_GOAL_LIMIT, RELAY_PER_DAY, usdToUnits, yearlySaving, type Period } from "@/lib/plan-shared";
+import { usdToUnits, yearlySaving, type Period } from "@/lib/plan-shared";
 import { haptic, notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import * as act from "@/lib/veil/actions";
@@ -17,12 +20,6 @@ import { useStage } from "@/lib/veil/stage";
 const usd = (n: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: n % 1 ? 2 : 0 }).format(n);
 const date = (ms: number) => new Date(ms).toLocaleDateString(undefined, { dateStyle: "long" });
 
-const PERKS = [
-  [Target, `Unlimited goals (Free has ${FREE_GOAL_LIMIT})`],
-  [Repeat, "Repeating-payments costs and 30-day timeline in Insights"],
-  [FileImage, "Save any receipt as an image"],
-  [Zap, `More Auto Pay Agent sends a day (${RELAY_PER_DAY.pro} instead of ${RELAY_PER_DAY.free})`],
-] as const;
 
 /** Veil Pro. Everything that was free before stays free. Pro adds the extras below. */
 export function UpgradeSheet({ address, onClose }: { address: Address; onClose: () => void }) {
@@ -45,7 +42,9 @@ export function UpgradeSheet({ address, onClose }: { address: Address; onClose: 
     setBusy(true);
     try {
       // On a test network there is free test money, so top up first if the public balance is short.
-      if (short && info.testnet) await act.mintTestUsdc(address, units - have + 1_000_000n);
+      // One small top-up for the whole payment, if the wallet is low on test BNB.
+      await prefundPlanPayment(address, short && info.testnet);
+      if (short && info.testnet) await asPlanPayment(() => act.mintTestUsdc(address, units - have + 1_000_000n));
       else if (short) throw new Error("Your public balance is too low. Add USDC to your wallet first.");
       const out = await payForPlan(address, period, info);
       haptic("success");
@@ -80,14 +79,13 @@ export function UpgradeSheet({ address, onClose }: { address: Address; onClose: 
               </button>
             ))}
           </div>
-          <ul className="space-y-3">
-            {PERKS.map(([Icon, text]) => <li key={text} className="flex items-start gap-3 text-sm"><span className="grid size-7 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><Icon className="size-3.5" strokeWidth={1.8} /></span><span className="pt-0.5">{text}</span></li>)}
-          </ul>
+          <PlanCards prices={info.prices} period={period} current={pro ? "pro" : "free"} className="md:grid-cols-1" proFirst />
           <p className="rounded-2xl bg-muted p-3.5 text-xs leading-relaxed text-muted-foreground">
-            Everything Veil does today stays free. You pay once for {period === "month" ? "30 days" : "a year"}, from your public balance, with a payment anyone can verify. It never renews on its own.
+            You pay once for {period === "month" ? "30 days" : "a year"}, from your public balance, with a payment anyone can verify. It never renews on its own.
             {short && info.testnet && <span className="mt-1.5 flex items-center gap-1.5 text-foreground"><Download className="size-3.5" />Your public balance is short, so Veil will get you free test money first.</span>}
             {short && !info.testnet && <span className="mt-1.5 block text-warning">You have {usd(Number(formatUnits(have, info.token.decimals)))} in your public balance. Add USDC to pay.</span>}
           </p>
+          {!busy && <FeeNote address={address} kind="plan" className="justify-center" />}
           {busy && <p className="flex items-center gap-2 text-xs text-muted-foreground" role="status"><Loader2 className="size-3.5 animate-spin" />{stage?.label ?? "Checking your payment"}</p>}
         </div>
       )}

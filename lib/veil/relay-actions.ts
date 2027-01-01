@@ -1,4 +1,5 @@
 "use client";
+import { usePlan } from "@/lib/veil/plan";
 import { useEffect, useState } from "react";
 import { formatUnits, isAddress, parseAbi, parseEventLogs, parseUnits, type Address, type Hex } from "viem";
 import { cusdcAbi, usdcAbi } from "./abi";
@@ -84,8 +85,11 @@ export function useFeeChoice(owner?: Address, need: { operator?: boolean; allowa
   const operatorOk = need.operator === false || relay.operator;
   const allowanceOk = need.allowance === undefined || relay.allowance >= need.allowance;
   const relayOk = need.relay === false || relay.deployed;
-  const available = relayOk && relay.agentReady && operatorOk;
-  return { relay, mode, setMode: (m: FeeMode) => setMode(() => m), available, auto: available && mode === "agent", needsAllowance: available && !allowanceOk };
+  // The Auto Pay Agent is a Pro feature. While plans are on and this wallet is on Free, it is offered but locked.
+  const { gated, pro } = usePlan(owner);
+  const locked = gated && !pro;
+  const available = !locked && relayOk && relay.agentReady && operatorOk;
+  return { relay, mode, setMode: (m: FeeMode) => setMode(() => m), available, locked, auto: available && mode === "agent", needsAllowance: available && !allowanceOk };
 }
 
 // ------------------------------------------------------------------ signing and handing over

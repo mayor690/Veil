@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { Bot, Check, ChevronDown, Copy, Fuel, KeyRound, Loader2, PauseCircle, PlayCircle, ShieldCheck, X } from "lucide-react";
+import { Bot, Check, ChevronDown, Copy, Crown, Fuel, KeyRound, Loader2, PauseCircle, PlayCircle, ShieldCheck, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -10,6 +10,8 @@ import { AutopaySetup, CAN, CANNOT } from "@/components/payouts/autopay-setup";
 import { notify } from "@/lib/toast";
 import * as act from "@/lib/veil/actions";
 import { useAgentStatus } from "@/lib/veil/agent-client";
+import { ProBadge } from "@/components/ui/pro-badge";
+import { openUpgrade, usePlan } from "@/lib/veil/plan";
 import { useRelayState } from "@/lib/veil/relay-actions";
 import { useLive, usePayroll } from "@/lib/veil/use-live";
 import { shortAddress } from "@/lib/wallet";
@@ -36,6 +38,8 @@ function AgentPanel() {
   const { address, snap, run, busy } = usePayroll();
   const server = useAgentStatus(address);
   const relay = useRelayState(address);
+  const plan = usePlan(address);
+  const locked = plan.gated && !plan.pro;
   const [copied, setCopied] = useState(false);
   const paused = snap?.paused ?? false;
   const agent = server.status?.agent;
@@ -55,11 +59,11 @@ function AgentPanel() {
           <div className="flex items-center gap-3.5">
             <span className="grid size-12 place-items-center rounded-2xl bg-primary/12"><Bot className="size-6 text-primary" strokeWidth={1.5} /></span>
             <div>
-              <h2 className="text-lg font-medium">{state === "on" ? "Auto-pay is on" : state === "paused" ? "Payments are paused" : "Auto-pay is off"}</h2>
-              <p className="text-xs text-muted-foreground">{state === "on" ? "Scheduled payments run inside your spending rules." : state === "paused" ? "Nothing is sent until you resume." : "Turn it on below. It is optional."}</p>
+              <h2 className="text-lg font-medium">{locked && state === "off" ? "Part of Veil Pro" : state === "on" ? "Auto-pay is on" : state === "paused" ? "Payments are paused" : "Auto-pay is off"}</h2>
+              <p className="text-xs text-muted-foreground">{locked ? "Schedule payroll and let it pay your network fees." : state === "on" ? "Scheduled payments run inside your spending rules." : state === "paused" ? "Nothing is sent until you resume." : "Turn it on below. It is optional."}</p>
             </div>
           </div>
-          <Badge tone={state === "on" ? "success" : state === "paused" ? "warning" : "neutral"}>{state === "on" ? "Active" : state === "paused" ? "Paused" : "Not set up"}</Badge>
+          {locked ? <ProBadge /> : <Badge tone={state === "on" ? "success" : state === "paused" ? "warning" : "neutral"}>{state === "on" ? "Active" : state === "paused" ? "Paused" : "Not set up"}</Badge>}
         </div>
 
         <div className="relative mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
@@ -80,7 +84,15 @@ function AgentPanel() {
         </div>
       </Card>
 
-      <div className="mt-6"><AutopaySetup address={address} run={run} busy={busy} /></div>
+      <div className="mt-6">
+        {locked ? (
+          <Card className="p-5 md:p-6">
+            <h3 className="flex items-center gap-2 text-sm font-medium"><Crown className="size-4 text-[#d29a32]" strokeWidth={2} />The Auto Pay Agent is part of Pro</h3>
+            <p className="mt-1.5 text-sm text-muted-foreground">With Pro, you sign once and the Auto Pay Agent sends scheduled payroll and pays your network fees. You keep every decision. Free sends by hand, with your own wallet.</p>
+            <button type="button" className={button("primary", "mt-4 w-full py-3")} onClick={openUpgrade}><Crown className="size-4" />See Pro</button>
+          </Card>
+        ) : <AutopaySetup address={address} run={run} busy={busy} />}
+      </div>
 
       <div className="mt-6 grid gap-4 md:grid-cols-2">
         <Card className="p-5">
@@ -107,13 +119,13 @@ function AgentPanel() {
         </div>
       </Card>
 
-      <details className="group mt-6 rounded-3xl border border-border bg-card">
+      {!locked && <details className="group mt-6 rounded-3xl border border-border bg-card">
         <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-5 marker:hidden">
           <span className="text-sm font-medium">Advanced: use your own Auto Pay Agent</span>
           <ChevronDown className="size-4 text-muted-foreground transition group-open:rotate-180" />
         </summary>
         <div className="border-t border-border"><AgentCard address={address} paused={paused} run={run} busy={busy} bare compact /></div>
-      </details>
+      </details>}
     </>
   );
 }

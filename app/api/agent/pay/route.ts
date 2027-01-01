@@ -5,6 +5,7 @@ import { MAX_AGENT_LINES, MAX_REQUEST_TTL_MS, runMessage, type AgentRunRequest }
 import { payrollAbi } from "@/lib/veil/abi";
 import { runAgentPayroll } from "@/lib/veil/agent-runner";
 import { TOKENS } from "@/lib/veil/config";
+import { needsPro } from "@/lib/server/plan";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -39,6 +40,7 @@ export async function POST(req: Request) {
   try { signer = await recoverMessageAddress({ message: runMessage(request), signature }); } catch { return fail(401, "That signature is not valid."); }
   if (signer.toLowerCase() !== owner.toLowerCase()) return fail(401, "The signature is not from the owner wallet.");
 
+  if (await needsPro(owner)) return fail(402, "Sending through the Auto Pay Agent is part of Veil Pro. You can send with your own wallet.");
   if (!process.env.AGENT_PRIVATE_KEY?.trim()) return fail(503, "The agent is not set up on this server.", "not-configured");
 
   const payroll = (process.env.VEIL_PAYROLL_ADDRESS || process.env.NEXT_PUBLIC_VEIL_PAYROLL_ADDRESS) as Address | undefined;

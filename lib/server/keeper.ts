@@ -4,6 +4,7 @@ import { ACTIVE_NETWORK } from "@/lib/chains";
 import { payrollAbi } from "@/lib/veil/abi";
 import { agentChain } from "@/lib/server/agent-chain";
 import { bookConfigured, cmd } from "@/lib/server/book-store";
+import { needsPro } from "@/lib/server/plan";
 
 /**
  * Runs automatic payments. For every schedule that is due and whose owner approved the Auto Pay Agent, it sends
@@ -83,6 +84,7 @@ export async function runKeeper(): Promise<KeeperSummary> {
   const members = (await discover(payroll, deadline)).slice(0, MAX_SCHEDULES_PER_TICK * 4);
   summary.scanned = members.length;
   const agentOk = new Map<string, boolean>();
+  const proNeeded = new Map<string, boolean>();
   let handled = 0;
 
   for (const m of members) {
@@ -99,6 +101,8 @@ export async function runKeeper(): Promise<KeeperSummary> {
       summary.due++;
       if (!agentOk.has(ownerRaw)) agentOk.set(ownerRaw, await publicClient.readContract({ address: payroll, abi: payrollAbi, functionName: "isAgent", args: [owner, agent] }));
       if (!agentOk.get(ownerRaw)) { summary.skipped++; summary.runs.push({ owner: ownerRaw, id: Number(id), status: "skipped", calls: 0, reason: "The owner hasn’t allowed the Auto Pay Agent." }); continue; }
+      if (!proNeeded.has(ownerRaw)) proNeeded.set(ownerRaw, await needsPro(ownerRaw));
+      if (proNeeded.get(ownerRaw)) { summary.skipped++; summary.runs.push({ owner: ownerRaw, id: Number(id), status: "skipped", calls: 0, reason: "Automatic payments are part of Veil Pro." }); continue; }
 
       let calls = 0;
       let failure: string | undefined;

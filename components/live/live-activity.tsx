@@ -1,4 +1,6 @@
 "use client";
+import { ProBadge } from "@/components/ui/pro-badge";
+import { openUpgrade, useProLocked } from "@/lib/veil/plan";
 import { RowsSkeleton } from "@/components/ui/skeleton";
 import { useEffect, useMemo, useState } from "react";
 import { Check, ChevronDown, Download, Link2, ListTree, Loader2, ReceiptText, RotateCw, Search, ShieldQuestion, X } from "lucide-react";
@@ -78,9 +80,12 @@ function ShareProof({ p, me, name, run, busy, slips }: { p: LivePayment; me: Add
     const l = expiryLabel(expiries[who.toLowerCase()]);
     return <span key={who} className="block max-w-full rounded-2xl bg-success/10 px-3.5 py-2 text-xs leading-snug text-success"><span className="block break-words">Already shared with {shown}</span>{l && <span className="block opacity-80">{l}</span>}</span>;
   };
+  const proLocked = useProLocked();
   const [expiry, setExpiry] = useState<ExpiryId>("never");
+  // Free proofs end within a week. Pro can pick no expiry or 30 days.
+  const pickedExpiry: ExpiryId = proLocked ? "7" : expiry;
   // The v2 contract records an expiry that Veil enforces. The older contract has no way to carry one.
-  const share = (who: string) => (v2 ? (feeChoice.auto ? act.shareViaAgent(me, [p.id], who, expiresAtFor(expiry)) : act.grantPaymentAudits(me, [p.id], who, undefined, expiresAtFor(expiry))) : act.grantPaymentAudit(me, p.id, who));
+  const share = (who: string) => (v2 ? (feeChoice.auto ? act.shareViaAgent(me, [p.id], who, expiresAtFor(pickedExpiry)) : act.grantPaymentAudits(me, [p.id], who, undefined, expiresAtFor(pickedExpiry))) : act.grantPaymentAudit(me, p.id, who));
   if (!open) {
     return <button className={button("ghost", "px-3 py-2")} onClick={() => setOpen(true)}><ShieldQuestion className="size-3.5" />{COPY.shareProof}</button>;
   }
@@ -98,8 +103,8 @@ function ShareProof({ p, me, name, run, busy, slips }: { p: LivePayment; me: Add
           <p className="text-xs text-muted-foreground">Proof expires</p>
           <div className="flex flex-wrap gap-2">
             {EXPIRIES.map(([id, label]) => (
-              <button key={id} type="button" aria-pressed={expiry === id} onClick={() => setExpiry(id)}
-                className={cn("min-h-9 rounded-full border px-3.5 text-xs transition", expiry === id ? "border-primary bg-primary/12 text-foreground" : "border-border text-muted-foreground hover:text-foreground")}>{label}</button>
+              <button key={id} type="button" aria-pressed={pickedExpiry === id} onClick={() => (proLocked && id !== "7" ? openUpgrade() : setExpiry(id))}
+                className={cn("inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3.5 text-xs transition", pickedExpiry === id ? "border-primary bg-primary/12 text-foreground" : "border-border text-muted-foreground hover:text-foreground")}>{label}{proLocked && id !== "7" && <ProBadge label={null} className="pr-1.5" />}</button>
             ))}
           </div>
         </div>

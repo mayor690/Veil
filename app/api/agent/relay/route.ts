@@ -1,4 +1,4 @@
-import { isPro } from "@/lib/server/plan";
+import { isPro, needsPro } from "@/lib/server/plan";
 import { RELAY_PER_DAY } from "@/lib/plan-shared";
 import { NextResponse } from "next/server";
 import { isAddress, type Address, type Hex } from "viem";
@@ -54,6 +54,7 @@ export async function POST(req: Request) {
     if (paused) return fail("Auto-pay is paused for your wallet.", 403);
   } catch { return fail("Couldn’t reach the network. Try again.", 502); }
 
+  if (await needsPro(owner)) return fail("The Auto Pay Agent is part of Veil Pro. Upgrade to use it, or pay the network fee yourself.", 402);
   if (handlesConfigured()) {
     try { if (!(await underLimit("relay-day", owner.toLowerCase(), (await isPro(owner)) ? RELAY_PER_DAY.pro : RELAY_PER_DAY.free, 86_400))) return fail("You’ve reached today’s limit for auto-pay sends. You can still send with your own wallet.", 429); } catch { /* a bonus, not a blocker */ }
   }

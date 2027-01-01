@@ -139,9 +139,16 @@ After you connect your wallet and sign once, your private balance and recent amo
 
 Payee names, `@handles`, your display name and saved pay runs are stored **in your browser**, per wallet. They never go onchain. To keep them after clearing site data or on a new device, turn on the **encrypted backup** (below), or use Export and Import.
 
-### Connecting a wallet
+### Demo mode, and never mixing it with a real wallet
 
-Sign-in is one sheet. A wallet comes first: one list shows every wallet installed in your browser, plus WalletConnect and links into wallet apps. Below it, "Continue with Google or email" is the easier option (when `NEXT_PUBLIC_PRIVY_APP_ID` is set). **WalletConnect** is available for phones when `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` is set, and on a phone with no wallet the picker offers links that open Veil inside MetaMask, Trust Wallet, or Coinbase Wallet. Veil reconnects the wallet you last used and signs you out when you choose Sign out. Google and email sign-in creates an embedded wallet through Privy, so Privy links that account to the wallet and whoever can recover it can reach the wallet. It is easier but less private, and the app says so. Signed-in Google or email users get a "Recover your account" card with a private-key export. See the [privacy model](docs/PRIVACY_MODEL.md).
+Sample data appears only when someone chooses it ("View demo" on the landing page, or "Explore with sample data" on the welcome screen). A small banner says so, and signing in switches it off. Anyone else without a wallet is sent to the sign-in welcome, and a connected wallet always sees its own data: a loader while it arrives, or a plain message with a way forward ("Switch to BNB Smart Chain Testnet", or "Couldn't reach the network. Try again"), never sample data. One pure rule (`lib/veil/app-mode.ts`) decides this and a single gate in the app layout enforces it, so a page cannot show sample data to a signed-in person by accident.
+
+### Signing in
+
+Sign-in is one sheet. **Continue with Google or email** comes first (when `NEXT_PUBLIC_PRIVY_APP_ID` is set): it creates an embedded wallet through Privy, with nothing to install. Below it, **wallets are found automatically**, the way a desktop app does it. Installed wallets appear by name ("Detected in this browser"), and one **Connect a wallet** row uses **WalletConnect** (`NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID`) to reach any other wallet app, by QR code on a computer or a wallet picker on a phone. There is no long list of wallets you don't have. Only on a phone with no wallet detected and no WalletConnect does a small "Open in a wallet app" row appear. Veil reconnects the wallet you last used and signs you out when you choose Sign out.
+
+- **Google or email only.** Set `NEXT_PUBLIC_LOGIN_MODE=social` to hide the wallet section and offer only Google and email. It applies only when Google and email sign-in is set up.
+- **Privacy trade-off.** With your own wallet, nothing ties Veil to an email or Google account. Google and email sign-in is easier but less private: Privy links that account to the wallet, and whoever can recover the account can reach the wallet. The app says so. Signed-in Google or email users get a "Recover your account" card with a private-key export. See the [privacy model](docs/PRIVACY_MODEL.md).
 
 ### Adding and withdrawing money
 
@@ -154,7 +161,7 @@ Sign-in is one sheet. A wallet comes first: one list shows every wallet installe
 ### Paying people
 
 - **One person (quick send).** Sends straight from your private balance with a confidential token transfer. No spending rule is involved. Turn on "Use a spending rule" to send under a rule instead, which adds limits and asks for your OK on big payments. If you have no rule yet, an "Everyday spending" rule is created (up to $10,000 a day, $25,000 a week, your OK above $5,000). Quick sends are labelled **Sent** (payments under a rule or Auto-pay are **Paid**) and are listed in Activity and on Home, and show up under "Quick sends to you" for the person paid.
-- **Several people.** Optional, like quick send: no spending rule is needed. Pick people from your saved payees (or search a name, `@username` or address), then give everyone the same amount, split a total equally, or set custom amounts. Import rows from a spreadsheet (`@handle, amount` or `0x…, amount`). Everyone is paid straight from your private balance. A wallet that can approve several calls together (batched calls) asks you once for everyone, and any other wallet asks once per person. Turn on **Spending rule** to pay under a rule's limits instead, and to save the list as a schedule.
+- **Several people.** Optional, like quick send: no spending rule is needed. The page reads in three numbered steps. **1. Who are you paying?** Search a name, `@username` or wallet address, import a spreadsheet (the small file button), or tap people from your saved payees (a tidy grid with a tick on the ones you picked). **2. How much?** Pick **Same for all**, **Split a total** or **Custom**. **3. Check and send** lists everyone with an editable amount, the total, and who is included. Free is limited to 3 people, and tapping a fourth shows what Pro adds. Everyone is paid straight from your private balance. A wallet that can approve several calls together (batched calls) asks you once for everyone, and any other wallet asks once per person. Turn on **Spending rule** to pay under a rule's limits instead, and to save the list as a schedule.
 - **How it is sent.** Every payment is its own private transfer. Without a rule, one tap sends them all and your wallet confirms once if it supports batched calls, otherwise once per person. Under a rule on the v2 contract, up to 5 people go in one confirmation, and anyone not yet on the rule takes one extra confirmation each. **Sign once** (rule payments only): you sign one free message and the Auto Pay Agent sends them all and pays the network fee.
 - **Needs your OK.** Payments above your limit wait for you in Activity.
 - **Display currency.** Pick a currency with a flag (for example EUR, BRL, CNY, NGN, GHS). Balances and amounts are shown converted. Money and typed amounts stay USDC. Rates come from Chainlink FX price feeds (Ethereum mainnet), ECB reference rates via Frankfurter, and CoinGecko for currencies the other two do not cover, and are approximate.
@@ -163,7 +170,9 @@ Sign-in is one sheet. A wallet comes first: one list shows every wallet installe
 
 On the test network Veil can top up a wallet with test BNB so a brand-new wallet (a Google or email wallet starts with none) can get going. It is deliberately narrow now:
 
-- **One setup top-up.** The first time a wallet needs it, Veil sends enough test BNB for the whole first-time setup (allow the Auto Pay Agent, allow sends, allow shielding, get test money, shield). It happens once per wallet.
+- **One small setup top-up.** The first time a wallet needs it, Veil sends exactly what the whole first-time setup costs (allow the Auto Pay Agent, allow sends, allow shielding, get test money, shield): a few hundredths of a cent of test BNB, never a round number. It happens once per wallet.
+- **One per account, not per wallet.** For Google and email sign-ins, Veil checks the sign-in token on its server (no extra package) and gives each account one setup top-up, however many wallets it makes. A new wallet is free to make, a new Google account is not. Set `SETUP_REQUIRE_SIGNIN=true` for strict mode, where only Google and email sign-ins get the free setup top-up and wallet-only visitors bring their own test BNB. Wallets without a sign-in still get it by default, behind the limits below.
+- **Hard to farm.** The setup and Pro-payment top-ups each have their own small daily pool (`SETUP_GAS_BUDGET`, default 0.1 test BNB; `PLAN_GAS_BUDGET`, default 0.05), a few per network address a day, and one at a time per wallet. Optionally add a free **Cloudflare Turnstile** check (`TURNSTILE_SECRET_KEY` and `NEXT_PUBLIC_TURNSTILE_SITE_KEY`): it is invisible for most people, shows a small puzzle only to visitors who look automated, and is asked only when a top-up would really be sent.
 - **After that, only two things.** Getting money in (test money, the allowance, Shield) and renewing sending permission, which only your own wallet can do. Everything else is paid by the Auto Pay Agent (see below) or by you.
 - **You still sign every transaction.** The top-up only sends test BNB to the wallet that asked, from a separate key that can do nothing else. Wallets with 0.02 test BNB or more are never topped up. Past a limit, or if anything fails, the app carries on and you pay the fee.
 - **Kill switch.** `SPONSORSHIP_ENABLED=false` turns it off. `SPONSOR_PRIVATE_KEY` (a dedicated test wallet), `SPONSORSHIP_DAILY_TX_LIMIT` (default 12) and `SPONSORSHIP_DAILY_GAS_BUDGET` (default 0.5) control it. It needs the same storage keys as contact backups.
@@ -185,6 +194,26 @@ After clearing your browser or signing in on a new phone, Veil brings your thing
 ### Showing one amount on its own
 
 Each card in Activity, Received and Quick sends has a small eye. It shows that one amount, and hides it again, while the eye in the header stays off. Nothing else is revealed. The header eye still shows or hides everything, and turning it off puts single amounts away too, as does leaving the app.
+
+### Plans: Free and Pro
+
+Two plans, no contract involved. They are switched on only when an owner sets a **treasury wallet** in the owner panel (Plans). Until then, or if the storage is unavailable, **nothing is gated** and every feature works for everyone. Clear the treasury and the app goes back to normal at once.
+
+| | Free ($0) | Pro ($5 a month, or $48 a year by default) |
+| --- | --- | --- |
+| Private balance and transfers | Yes, one person, or up to **3 people** at a time | Up to **25 people** at a time |
+| Spending rules and limits | Yes | Yes |
+| Who pays the network fee | You, from your own wallet. For now Veil still tops up setup and getting money in | The **Auto Pay Agent** can ("Sign once") and pays your fees up to a daily cap |
+| Automatic payments and schedules | No | Yes, run by the Auto Pay Agent |
+| Share proof | One payment at a time, up to **7 days** | Whole rule at once, 30 days or no expiry |
+| Savings goals, repeating-cost insights, receipt images | 3 goals | Unlimited, plus the rest |
+| Stealth Addresses | | Early access (when it ships) |
+
+- **Paying.** Pro is paid with a public token transfer to the treasury. The server reads the transaction from the chain, so a made-up hash does nothing, and each transaction counts once. Pro lasts 30 days or a year and never renews by itself. On the test network it costs free test USDC.
+- **Network fees when buying Pro.** Anyone buying or renewing Pro gets the network fee for that payment covered (getting test money and the one transfer), even on Free. It is built to be worth nothing to a spammer: the top-up is only what those two calls cost, a wallet gets one at a time and the next only after a payment the server verified on the chain (or 24 hours), each network address gets a few a day, and it draws on its own small daily pool (`PLAN_GAS_BUDGET`, default 0.05 test BNB) that can never use up the normal fee budget.
+- **What stays free for everyone.** The first-time setup top-up and, for now, the ongoing top-ups for getting money in and renewing permission; getting test money with your own wallet, spending rules, quick sends, Share proof for one payment, and every safety control (pause, end access, withdraw). Later, set `PLAN_PRO_ONLY_GAS=true` to make ongoing top-ups a Pro extra: Free wallets then see a prompt to upgrade instead.
+- **Where it is enforced.** On the server: the Auto Pay Agent (sign-once sends, shares and test money through it, signed runs and the scheduled keeper). In the app: the number of people per send and the proof choices, which are direct wallet actions a server can't see. A Free wallet sees locked items with a small Pro mark that open the plan sheet.
+- **Owner tools.** Set the treasury and prices, give a wallet Pro time for testing, or end it (Owner panel, Plans).
 
 ### Owner panel
 
@@ -441,6 +470,12 @@ Only a testnet is configured. Moving to a real-money network needs its own revie
 | `TRANSAK_API_KEY`, `TRANSAK_API_SECRET`, `TRANSAK_ENV`, `TRANSAK_REFERRER_DOMAIN` | Server | Optional. Turns on **Add money → Buy → Card or bank**. `TRANSAK_ENV` is `staging` (default) or `production`; the keys must match it. The referrer domain defaults to the site you are on |
 | `TRANSAK_SELL`, `TRANSAK_HIDE_COUNTRIES` | Server | Optional. `TRANSAK_SELL=off` hides **Withdraw → Sell**. `TRANSAK_HIDE_COUNTRIES` is a comma-separated list of country codes where Transak is hidden |
 | `DAYA_API_KEY`, `DAYA_ENV`, `DAYA_WEBHOOK_SECRET`, `DAYA_CUSTOMER_EMAIL_DOMAIN` | Server | Optional. Turns on **Withdraw → Naira bank** and **Add money → Buy → Naira transfer** (Nigeria). `DAYA_ENV` is `sandbox` (default) or `production`; with no setting the key decides. `DAYA_WEBHOOK_SECRET` is the signing secret of the webhook you add in Daya for that environment (optional, see Daya below). `DAYA_CUSTOMER_EMAIL_DOMAIN` is the domain of the placeholder email Daya asks for (default `customers.veil.app`) |
+| `NEXT_PUBLIC_LOGIN_MODE` | Public | Optional. `social` shows only Google and email on the sign-in sheet. Anything else shows both |
+| `SETUP_REQUIRE_SIGNIN` | Server | Optional. `true` limits the free setup top-up to Google or email sign-ins, one per account. Off by default |
+| `SETUP_GAS_BUDGET` | Server | Optional. Test BNB a day for first-time setup top-ups across everyone. Default 0.1 |
+| `TURNSTILE_SECRET_KEY`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Server, Public | Optional. Turns on the Cloudflare Turnstile check for the free setup and Pro-payment top-ups. Off unless both are set |
+| `PLAN_GAS_BUDGET` | Server | Optional. Test BNB a day for Pro-payment fee top-ups across everyone. Default 0.05 |
+| `PLAN_PRO_ONLY_GAS` | Server | Optional. `true` makes ongoing fee top-ups a Pro extra. Off by default. The top-up for buying Pro and the first-time setup stay free either way |
 | `VEIL_FEE_PERCENT` | Server | Optional. Veil's own fee on **Daya** cash outs and naira top-ups, a percent between `0.1` and `0.25`. Anything else leaves the fee off, with the reason in the owner panel. Empty or `0` means no fee |
 | `TRANSAK_PARTNER_FEE_PERCENT` | Server | Optional. The Veil fee you set in the Transak dashboard (Products, Partner fee), `0.1` to `0.25`. Veil can't set it for you. This only lets the app tell people the total includes it |
 | `ADMIN_ADDRESSES` | Server | Optional. Comma-separated owner wallets allowed to open `/admin`. `OWNER_ADDRESS` is also accepted |

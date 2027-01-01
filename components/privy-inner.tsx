@@ -4,7 +4,7 @@ import { PrivyProvider, useExportWallet, useLogin, usePrivy, useWallets } from "
 import { bscTestnet } from "viem/chains";
 import { notify } from "@/lib/toast";
 import { useStore } from "@/lib/store";
-import { PRIVY_APP_ID, clearPrivyRequest, getPrivyPhase, markPrivyLaunched, setPrivySession, usePrivyRequested } from "@/lib/privy-ui";
+import { PRIVY_APP_ID, clearPrivyRequest, getPrivyPhase, markPrivyLaunched, setPrivySession, setPrivyTokenGetter, usePrivyRequested } from "@/lib/privy-ui";
 import { attachWalletListeners, refreshWallet } from "@/lib/use-wallet";
 import { disconnectWallet, rememberedWalletId, setActiveProvider, setSignOutHook, type Eth } from "@/lib/wallet";
 import { invalidateTokens } from "@/lib/veil/token-state";
@@ -13,7 +13,7 @@ import { deviceName, logSecurity } from "@/lib/veil/security-log";
 
 /** Connects the signed-in Privy wallet to the rest of the app, and brings it back after a reload. */
 function Bridge() {
-  const { ready, authenticated, logout } = usePrivy();
+  const { ready, authenticated, logout, getAccessToken } = usePrivy();
   const { wallets, ready: walletsReady } = useWallets();
   const wanted = usePrivyRequested();
   const [, update] = useStore();
@@ -25,6 +25,11 @@ function Bridge() {
     },
   });
   const { exportWallet } = useExportWallet();
+
+  useEffect(() => {
+    setPrivyTokenGetter(authenticated ? getAccessToken : undefined);
+    return () => setPrivyTokenGetter(undefined);
+  }, [authenticated, getAccessToken]);
 
   useEffect(() => {
     setSignOutHook(() => { void logout(); done.current = ""; setPrivySession(false); });

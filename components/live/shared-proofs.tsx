@@ -1,4 +1,6 @@
 "use client";
+import { ProBadge } from "@/components/ui/pro-badge";
+import { openUpgrade, useProLocked } from "@/lib/veil/plan";
 import { useEffect, useMemo, useState } from "react";
 import { ChevronDown, Loader2 } from "lucide-react";
 import { getAddress, type Address } from "viem";
@@ -33,6 +35,7 @@ export function SharedProofs({ me }: { me: Address }) {
   useEffect(() => { if (new URLSearchParams(window.location.search).get("open") === "shared-proofs") openFold("shared-proofs"); }, []);
   const [sure, setSure] = useState<string>();
   const feeChoice = useFeeChoice(me, { relay: false, operator: false });
+  const proLocked = useProLocked();
   const [open, setOpen] = useState<string>();
   const [expiry, setExpiry] = useState<Record<string, Record<number, number>>>({});
 
@@ -128,7 +131,7 @@ export function SharedProofs({ me }: { me: Address }) {
                     <button type="button" className={button("secondary", "min-h-9 px-3 text-xs")} disabled={!!busy || finiteIds.length === 0} onClick={() => void change(g, finiteIds, at(7), "extend", "Extended by 7 days")}>
                       {working && <Loader2 className="size-3.5 animate-spin" />}+7 days
                     </button>
-                    <button type="button" className={button("secondary", "min-h-9 px-3 text-xs")} disabled={!!busy || finiteIds.length === 0} onClick={() => void change(g, finiteIds, at(30), "extend", "Extended by 30 days")}>+30 days</button>
+                    <button type="button" className={button("secondary", "min-h-9 px-3 text-xs")} disabled={!!busy || finiteIds.length === 0} onClick={() => (proLocked ? openUpgrade() : void change(g, finiteIds, at(30), "extend", "Extended by 30 days"))}>+30 days{proLocked && <ProBadge label={null} className="ml-1 pr-1.5" />}</button>
                     <button type="button" className={button("secondary", "min-h-9 px-3 text-xs text-warning")} disabled={!!busy || liveIds.length === 0}
                       onClick={() => (sure === k ? void change(g, liveIds, Math.floor(Date.now() / 1000) - 1, "end", "Access ended") : setSure(k))}>
                       {sure === k ? "Tap again to end access" : "End access now"}

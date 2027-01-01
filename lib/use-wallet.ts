@@ -125,6 +125,10 @@ export function useWallet() {
   }, [privyPending]);
   const signingIn = privyPending && !live && !pendingGaveUp;
   const resolving = (live && chainId === null && !gaveUp) || signingIn;
+  /** A wallet is connected, but the network never answered. Never sample data: say so and offer to retry. */
+  const unreachable = live && chainId === null && gaveUp;
+  // A real wallet always shows its own data, so leaving demo happens the moment one connects.
+  useEffect(() => { if (live && state?.demo) update({ demo: false }); }, [live, state?.demo, update]);
 
   // On load, quietly bring back the wallet the user last connected. Never connects a wallet they did not pick.
   useEffect(() => {
@@ -176,10 +180,13 @@ export function useWallet() {
     ready: !!state,
     /** True while a saved wallet is still reconnecting. */
     resolving,
+    unreachable,
     signingIn,
     address,
     live,
     demo: !!address && !live,
+    /** Someone chose to look around with sample data. */
+    isDemo: !live && !!state?.demo,
     chainId,
     onNetwork: chainId === ACTIVE_NETWORK.id,
     balance,

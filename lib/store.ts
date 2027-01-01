@@ -7,6 +7,8 @@ const KEY = "veil:v1";
 export type Decision = "approved" | "declined";
 const defaults = {
   policies: [] as Policy[], onboarded: false, wallet: "",
+  /** True only when someone chose to look around with sample data. A connected wallet always sees its own data. */
+  demo: false,
   decisions: {} as Record<string, Decision>,
   agent: { name: "Veil agent", description: "Pays salaries and invoices within policy.", paused: false },
   privacy: { hideWhenAway: false, proofAmount: false },

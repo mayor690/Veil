@@ -13,6 +13,8 @@ import { notify } from "@/lib/toast";
 import { usePayees } from "@/lib/veil/book";
 import { downloadAutomationPack, validateRunForExport } from "@/lib/veil/export-pack";
 import { dueLabel, runTotal, useRuns, type PayRun } from "@/lib/veil/runs";
+import { ProBadge } from "@/components/ui/pro-badge";
+import { openUpgrade, useProLocked } from "@/lib/veil/plan";
 import { usePayroll, useLive } from "@/lib/veil/use-live";
 import { cn } from "@/lib/utils";
 import { usePayrollV2 } from "@/lib/veil/version";
@@ -40,6 +42,7 @@ function RunCard({
   onDelete: () => void;
 }) {
   const { find, nameOf } = usePayees(owner);
+  const locked = useProLocked();
   const { settings } = useContractSettings();
   const creationPaused = !!settings?.schedulesPaused;
   const due = dueLabel(run);
@@ -91,9 +94,10 @@ function RunCard({
           {run.done ? "Completed" : "Run now"}
         </button>
         {onAutomate && !run.done && !run.scheduleId && (
-          <button type="button" className={button("secondary", "flex-1")} onClick={onAutomate} disabled={creationPaused} title={creationPaused ? "Creating new automatic payments is paused for now." : undefined}>
+          <button type="button" className={button("secondary", "flex-1")} onClick={locked ? openUpgrade : onAutomate} disabled={creationPaused && !locked} title={creationPaused ? "Creating new automatic payments is paused for now." : locked ? "Automatic payments are part of Veil Pro." : undefined}>
             <Zap className="size-4" />
             Automatic
+            {locked && <ProBadge label={null} className="ml-1 pr-1.5" />}
           </button>
         )}
         <button

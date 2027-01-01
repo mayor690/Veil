@@ -1,4 +1,6 @@
 "use client";
+import { ProBadge } from "@/components/ui/pro-badge";
+import { openUpgrade, useProLocked } from "@/lib/veil/plan";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { FileUp, Loader2, Pause, Pencil, Play, Plus, ReceiptText, Send, ShieldCheck, Trash2, UserPlus, X } from "lucide-react";
@@ -102,6 +104,7 @@ function PolicyCard({ p, ctx, onEdit }: { p: LivePolicy; ctx: Ctx; onEdit: () =>
   const clear = useRevealed();
   const [open, setOpen] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const locked = useProLocked();
   const h = p.handles;
   const dayStale = p.dayIndex < ctx.window.day, weekStale = p.weekIndex < ctx.window.week;
   const spentDay = dayStale ? 0n : clear[h.spentDay], spentWeek = weekStale ? 0n : clear[h.spentWeek];
@@ -139,7 +142,7 @@ function PolicyCard({ p, ctx, onEdit }: { p: LivePolicy; ctx: Ctx; onEdit: () =>
       <div className="mt-5 flex flex-wrap items-center gap-2">
         <Link href={`/payouts?policy=${p.id}`} className={button("primary", "px-3.5 py-1.5")} aria-disabled={!p.active}><Send className="size-3.5" />Send</Link>
         <RevealButton user={ctx.address} contract={PAYROLL_ADDRESS!} handles={Object.values(h)} label={COPY.showAmounts} onError={ctx.onError} />
-        <button className={button("ghost", "px-2.5 py-1.5")} onClick={() => setSharing(true)}><ReceiptText className="size-3.5" />{COPY.shareProof}</button>
+        <button className={button("ghost", "px-2.5 py-1.5")} onClick={() => (locked ? openUpgrade() : setSharing(true))} title={locked ? "Sharing a whole rule at once is part of Veil Pro." : undefined}><ReceiptText className="size-3.5" />{COPY.shareProof}{locked && <ProBadge label={null} className="ml-1 pr-1.5" />}</button>
         <button className={button("ghost", "ml-auto px-2.5 py-1.5")} aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Done" : "Manage"}</button>
       </div>
 

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { createPublicClient, createWalletClient, formatEther, getAbiItem, getAddress, http, isAddress, parseAbi, parseEther, toFunctionSelector, type Abi, type AbiFunction, type Address, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { ACTIVE_NETWORK } from "@/lib/chains";
@@ -7,6 +8,8 @@ import { TOKEN_LIST } from "@/lib/veil/tokens";
 import type { WireIntent } from "@/lib/sponsor-shared";
 import { bookConfigured, cmd, macFor } from "@/lib/server/book-store";
 import { appFee } from "@/lib/server/fee";
+import { needsPro, planDripKey, plansOn } from "@/lib/server/plan";
+import { underLimit } from "@/lib/server/handle-store";
 
 /**
  * Network-fee sponsorship, testnet only.
@@ -104,7 +107,7 @@ export async function quota(address: string): Promise<{ limit: number; used: num
 
 export type FundResult =
   | { ok: true; covered: boolean; funded: boolean; hash?: Hex; amount?: string }
-  | { ok: false; status: number; error: string; reason: "limit" | "budget" | "funds" | "error" };
+  | { ok: false; status: number; error: string; reason: "limit" | "budget" | "funds" | "error" | "human" };
 
 /**
  * Veil covers network fees in two narrow cases, and nothing else. Everything else is paid by the optional auto-pay
@@ -116,26 +119,80 @@ export type FundResult =
  */
 export const RARE_FUNCTIONS = ["mint", "approve", "wrap", "setOperator"];
 export const SETUP_FUNCTIONS = [...RARE_FUNCTIONS, "setAgent"];
-const SETUP_BUNDLE_CAP = 6n * LIGHT + HEAVY;
+/**
+ * What the whole first-time setup costs, with room to spare: allow the Auto Pay Agent, allow sends, allow shielding, get
+ * test money and shield it. Measured calls are well under this. The top-up is only this, never a round number.
+ */
+const SETUP_BUNDLE_GAS = 1_800_000n;
+const SETUP_MIN_TOPUP = parseEther("0.0002");
+const SETUP_IP_PER_DAY = 5;
+/** Strict mode: only Google or email sign-ins get the free setup top-up, one per account. Off by default. */
+const setupNeedsSignin = () => process.env.SETUP_REQUIRE_SIGNIN?.trim().toLowerCase() === "true";
+const SETUP_DAILY_BUDGET_WEI = parseEther(process.env.SETUP_GAS_BUDGET?.trim() || "0.1");
+const setupBudgetKey = () => `veil:sp:setupbudget:${day()}`;
 const setupKey = (a: string) => `veil:sp:setup:${a.toLowerCase()}`;
 export async function setupDone(address: string): Promise<boolean> {
   try { return (await cmd<string | null>(["GET", setupKey(address)])) !== null; } catch { return false; }
 }
 
-export async function fund(addressRaw: string, intents: Checked & { ok: true }): Promise<FundResult> {
+/**
+ * Anyone buying (or renewing) Pro gets the network fee for that payment covered, whenever they ask, even on Free and
+ * even after the first-time setup. A server only sees which contract and function a top-up is for, never where the
+ * money goes next, so this is built to be worth nothing to a spammer:
+ *  - the top-up is exactly what a mint and one transfer cost, a few hundredths of a cent;
+ *  - a wallet gets one at a time, and the next only after the first was used for a payment the server verified on the
+ *    chain (or after 24 hours);
+ *  - each network address gets a handful a day;
+ *  - it draws on its own small daily pool, so it can never use up the normal fee budget.
+ */
+export const PLAN_FUNCTIONS = ["mint", "transfer"];
+const PLAN_MIN_TOPUP = parseEther("0.0001");
+const PLAN_IP_PER_DAY = 6;
+const PLAN_DAILY_BUDGET_WEI = parseEther(process.env.PLAN_GAS_BUDGET?.trim() || "0.05");
+const planBudgetKey = () => `veil:sp:planbudget:${day()}`;
+
+/**
+ * Whether ongoing top-ups are kept for Pro. Off for now, so Free keeps the ongoing fee support. Set
+ * `PLAN_PRO_ONLY_GAS=true` later to turn it into a Pro extra, and the app starts prompting Free wallets to upgrade.
+ */
+export const proOnlyGas = () => process.env.PLAN_PRO_ONLY_GAS?.trim().toLowerCase() === "true";
+
+export async function fund(addressRaw: string, intents: Checked & { ok: true }, purpose?: "plan", ip?: string, human?: () => Promise<boolean>, identity?: () => Promise<string | undefined>): Promise<FundResult> {
   const address = getAddress(addressRaw) as Address;
   const client = pc();
   const gasPrice = await client.getGasPrice();
   const first = !(await setupDone(address));
-  const allowed = first ? SETUP_FUNCTIONS : RARE_FUNCTIONS;
-  if (!intents.names.every((n) => allowed.includes(n))) {
-    return { ok: false, status: 403, reason: "limit", error: "Veil covers network fees for first-time setup, and for getting money into your private balance and renewing sending permission. You’ll pay the fee for this one." };
+  const forPlan = purpose === "plan";
+  if (forPlan) {
+    if (!(await plansOn()) || intents.names.length > 2 || !intents.names.every((n) => PLAN_FUNCTIONS.includes(n))) {
+      return { ok: false, status: 403, reason: "limit", error: "Veil covers the network fee for a Pro payment only. You’ll pay the fee for this one." };
+    }
+  } else {
+    // Later this becomes a Pro extra (PLAN_PRO_ONLY_GAS). The first-time setup top-up stays free for everyone.
+    if (!first && proOnlyGas() && (await needsPro(address))) {
+      return { ok: false, status: 403, reason: "limit", error: "Ongoing network fees are covered for Pro. Upgrade, or you’ll pay the fee for this one." };
+    }
+    const allowed = first ? SETUP_FUNCTIONS : RARE_FUNCTIONS;
+    if (!intents.names.every((n) => allowed.includes(n))) {
+      return { ok: false, status: 403, reason: "limit", error: "Veil covers network fees for first-time setup, and for getting money into your private balance and renewing sending permission. You’ll pay the fee for this one." };
+    }
   }
-  // The first time, size the top-up for the whole setup so one drip is enough. Later, just for what is being signed.
-  const cap = first ? (SETUP_BUNDLE_CAP > intents.cap ? SETUP_BUNDLE_CAP : intents.cap) : intents.cap;
-  const need = (cap * gasPrice * MARGIN_NUM) / MARGIN_DEN + appFee([]);
+  // The first time, size the top-up for the whole setup so one small drip is enough. Later, just for what is being signed.
+  const gas = !forPlan && first ? (SETUP_BUNDLE_GAS > intents.cap ? SETUP_BUNDLE_GAS : intents.cap) : intents.cap;
+  const need = (gas * gasPrice * MARGIN_NUM) / MARGIN_DEN + appFee([]);
   const balance = await client.getBalance({ address });
   if (balance >= need) return { ok: true, covered: true, funded: false };
+
+  if (forPlan) {
+    return fundSmall({ address, need, balance, names: intents.names, ip, human, label: "plan-fund", oneAtATime: planDripKey(address), claimTtl: 86_400, ipBucket: "plan-drip-ip", ipLimit: PLAN_IP_PER_DAY, budgetKey: planBudgetKey(), budgetWei: PLAN_DAILY_BUDGET_WEI, minTopUp: PLAN_MIN_TOPUP,
+      denied: { claim: "You already have a network fee waiting for your Pro payment. Finish that payment, or you’ll pay the fee for this one.", ip: "Too many fee top-ups from this network today. You’ll pay the fee for this one.", budget: "Fee top-ups for Pro payments are used up for today. You’ll pay the fee for this one." } });
+  }
+  if (first) {
+    return fundSmall({ address, need, balance, names: intents.names, ip, human, label: "setup-fund", oneAtATime: `veil:sp:setupclaim:${address.toLowerCase()}`, claimTtl: 600, ipBucket: "setup-drip-ip", ipLimit: SETUP_IP_PER_DAY, budgetKey: setupBudgetKey(), budgetWei: SETUP_DAILY_BUDGET_WEI, minTopUp: SETUP_MIN_TOPUP,
+      onSuccess: () => cmd(["SET", setupKey(address), String(Date.now())]).then(() => undefined),
+      identity: { get: identity, required: setupNeedsSignin() },
+      denied: { claim: "Your setup top-up is already on its way. Give it a moment.", ip: "Too many new wallets from this network today. You’ll pay the fee for this one.", budget: "Free setup top-ups are used up for today. You’ll pay the fee for this one." } });
+  }
 
   const n = intents.names.length;
   const k = addrKey(address);
@@ -158,12 +215,80 @@ export async function fund(addressRaw: string, intents: Checked & { ok: true }):
     const wallet = createWalletClient({ account, transport: http(rpc()) });
     const hash = await wallet.sendTransaction({ to: address, value: amount, chain: null });
     await client.waitForTransactionReceipt({ hash, timeout: 30_000 });
-    if (first) await cmd(["SET", setupKey(address), String(Date.now())]).catch(() => undefined);
     console.info(JSON.stringify({ sponsor: "fund", addr: `${address.slice(0, 6)}…${address.slice(-4)}`, calls: intents.names, ok: true }));
     return { ok: true, covered: false, funded: true, hash, amount: formatEther(amount) };
   } catch {
     await rollback();
     console.info(JSON.stringify({ sponsor: "fund", addr: `${address.slice(0, 6)}…${address.slice(-4)}`, calls: intents.names, ok: false }));
+    return { ok: false, status: 502, reason: "error", error: "Couldn’t cover the network fee this time. You’ll pay the fee for this one." };
+  }
+}
+
+type SmallTopUp = {
+  address: Address; need: bigint; balance: bigint; names: string[]; ip?: string; human?: () => Promise<boolean>; label: string;
+  /** A key set for one top-up at a time. It is released if the top-up fails. */
+  oneAtATime: string; claimTtl: number;
+  ipBucket: string; ipLimit: number;
+  budgetKey: string; budgetWei: bigint; minTopUp: bigint;
+  onSuccess?: () => Promise<void>;
+  /** For the setup top-up: one per signed-in account (Privy user), however many wallets it makes. */
+  identity?: { get?: () => Promise<string | undefined>; required: boolean };
+  denied: { claim: string; ip: string; budget: string };
+};
+
+/**
+ * The small, tightly limited top-ups (first-time setup, and paying for Pro). Each is exactly what the calls cost, one at
+ * a time per wallet, capped per network address, drawn from its own small daily pool, and, when Cloudflare Turnstile is
+ * set up, only for a visitor who passes the quick check. None of them can touch the normal fee budget.
+ */
+async function fundSmall(o: SmallTopUp): Promise<FundResult> {
+  const client = pc();
+  const deny = (error: string): FundResult => ({ ok: false, status: 429, reason: "limit", error });
+  if (o.human && !(await o.human())) return { ok: false, status: 428, reason: "human", error: "A quick check is needed first." };
+
+  // One setup top-up per signed-in account. A new wallet is free to make; a new Google account is not.
+  let idKey: string | undefined;
+  if (o.identity) {
+    const did = await o.identity.get?.();
+    if (!did && o.identity.required) return deny("Sign in with Google or email to get the free setup top-up. You’ll pay the fee for this one.");
+    if (did) {
+      idKey = `veil:sp:id:${createHash("sha256").update(did).digest("hex")}`;
+      const mine = o.address.toLowerCase();
+      const set = await cmd<string | null>(["SET", idKey, mine, "NX"]);
+      if (set !== "OK") {
+        if ((await cmd<string | null>(["GET", idKey])) !== mine) return deny("This account already got its free setup top-up. You’ll pay the fee for this one.");
+        idKey = undefined; // the same wallet asking again: nothing new was claimed
+      }
+    }
+  }
+  const dropId = () => (idKey ? cmd(["DEL", idKey]).catch(() => undefined) : Promise.resolve());
+
+  const claimed = await cmd<string | null>(["SET", o.oneAtATime, String(Date.now()), "NX", "EX", o.claimTtl]);
+  if (claimed !== "OK") { await dropId(); return deny(o.denied.claim); }
+  const release = async () => { await cmd(["DEL", o.oneAtATime]).catch(() => undefined); await dropId(); };
+
+  if (o.ip && !(await underLimit(o.ipBucket, o.ip, o.ipLimit, 86_400))) { await release(); return deny(o.denied.ip); }
+
+  let amount = o.need - o.balance;
+  if (amount < o.minTopUp) amount = o.minTopUp;
+  const units = Number((amount + UNIT - 1n) / UNIT);
+  const spent = await cmd<number>(["INCRBY", o.budgetKey, units]);
+  if (spent === units) await cmd(["EXPIRE", o.budgetKey, 172_800]);
+  const rollback = async () => { await release(); await cmd(["DECRBY", o.budgetKey, units]).catch(() => undefined); };
+  if (BigInt(spent) * UNIT > o.budgetWei) { await rollback(); return { ok: false, status: 503, reason: "budget", error: o.denied.budget }; }
+
+  try {
+    const account = privateKeyToAccount(sponsorKey() as Hex);
+    const have = await client.getBalance({ address: account.address });
+    if (have < amount + parseEther("0.002")) { await rollback(); return { ok: false, status: 503, reason: "funds", error: "Free network fees are paused right now. You’ll pay the fee for this one." }; }
+    const wallet = createWalletClient({ account, transport: http(rpc()) });
+    const hash = await wallet.sendTransaction({ to: o.address, value: amount, chain: null });
+    await client.waitForTransactionReceipt({ hash, timeout: 30_000 });
+    await o.onSuccess?.().catch(() => undefined);
+    console.info(JSON.stringify({ sponsor: o.label, addr: `${o.address.slice(0, 6)}…${o.address.slice(-4)}`, calls: o.names, ok: true }));
+    return { ok: true, covered: false, funded: true, hash, amount: formatEther(amount) };
+  } catch {
+    await rollback();
     return { ok: false, status: 502, reason: "error", error: "Couldn’t cover the network fee this time. You’ll pay the fee for this one." };
   }
 }

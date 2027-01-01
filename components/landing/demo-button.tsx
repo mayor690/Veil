@@ -9,7 +9,8 @@ export function DemoButton({ className }: { className: string }) {
   const router = useRouter();
   return (
     <button className={className} disabled={!state} onClick={() => {
-      if (!state!.policies.length && !state!.onboarded) update({ policies: mockPolicies, onboarded: true });
+      // Looking around is a choice: it switches sample data on, and a real sign-in switches it off again.
+      update({ ...(!state!.policies.length && !state!.onboarded ? { policies: mockPolicies } : {}), onboarded: true, demo: true });
       router.push("/dashboard");
     }}>View demo</button>
   );

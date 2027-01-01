@@ -228,7 +228,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             </nav>
             <div className="mt-auto space-y-3">
               <SideWallet />
-              <p className="px-1 text-[11px] leading-relaxed text-muted-foreground">{isTestnet ? COPY.testnet : "Real money. Transactions can’t be undone."} Sample data shows until you connect a wallet.</p>
+              <p className="px-1 text-[11px] leading-relaxed text-muted-foreground">{isTestnet ? COPY.testnet : "Real money. Transactions can’t be undone."}</p>
             </div>
           </aside>
           <div className="min-w-0">

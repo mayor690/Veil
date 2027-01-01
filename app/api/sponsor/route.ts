@@ -1,8 +1,11 @@
 import { NextResponse } from "next/server";
 import { flagOff } from "@/lib/server/admin";
 import { isAddress } from "viem";
-import { checkIntents, fund, quota, readSponsorToken, setupDone, sponsorshipEnabled, DAILY_TX_LIMIT } from "@/lib/server/sponsor";
+import { checkIntents, fund, proOnlyGas, quota, readSponsorToken, setupDone, sponsorshipEnabled, DAILY_TX_LIMIT } from "@/lib/server/sponsor";
 import { clientIp, fail, guard, noStore } from "@/lib/server/handle-http";
+import { clientIpOf } from "@/lib/server/ip";
+import { humanCheckOn, turnstileSiteKey, verifyHuman } from "@/lib/server/human";
+import { verifyPrivyToken } from "@/lib/server/privy-auth";
 
 export const runtime = "nodejs";
 export const maxDuration = 45;
@@ -14,7 +17,7 @@ export async function GET(req: Request) {
   let remaining: number | undefined;
   let done: boolean | undefined;
   if (address && isAddress(address)) { try { remaining = (await quota(address)).remaining; done = await setupDone(address); } catch { /* store down: treat as unknown */ } }
-  return NextResponse.json({ enabled: true, limit: DAILY_TX_LIMIT, remaining, setupDone: done }, { headers: noStore });
+  return NextResponse.json({ enabled: true, limit: DAILY_TX_LIMIT, remaining, setupDone: done, proOnlyGas: proOnlyGas(), human: humanCheckOn() ? turnstileSiteKey() : undefined }, { headers: noStore });
 }
 
 /** Top a wallet up with just enough test BNB for the actions it is about to sign. Needs a signed-in session. */
@@ -24,11 +27,13 @@ export async function POST(req: Request) {
   if (limited) return limited;
   const owner = readSponsorToken(req.headers.get("authorization"));
   if (!owner) return fail("Sign in again to cover network fees.", 401);
-  const body = (await req.json().catch(() => null)) as { intents?: unknown } | null;
+  const body = (await req.json().catch(() => null)) as { intents?: unknown; purpose?: unknown; human?: unknown; identity?: unknown } | null;
   const checked = checkIntents(body?.intents);
   if (!checked.ok) return fail(checked.error, 400);
   try {
-    const res = await fund(owner, checked);
+    const ip = clientIpOf(req);
+    // Asked only when a top-up would really be sent, so a wallet that already has enough never sees a check.
+    const res = await fund(owner, checked, body?.purpose === "plan" ? "plan" : undefined, ip, humanCheckOn() ? () => verifyHuman(body?.human, ip) : undefined, body?.identity ? () => verifyPrivyToken(body.identity) : undefined);
     if (!res.ok) return NextResponse.json({ error: res.error, reason: res.reason }, { status: res.status, headers: noStore });
     return NextResponse.json({ covered: res.covered, funded: res.funded, hash: res.hash, amount: res.amount }, { headers: noStore });
   } catch {
