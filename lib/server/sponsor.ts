@@ -128,7 +128,8 @@ export const SETUP_FUNCTIONS = [...RARE_FUNCTIONS, "setAgent"];
  * test money and shield it. Measured calls are well under this. The top-up is only this, never a round number.
  */
 const SETUP_BUNDLE_GAS = 1_800_000n;
-const SETUP_MIN_TOPUP = parseEther("0.0002");
+// A floor only. The real top-up is what the setup calls cost, and it is never below this.
+const SETUP_MIN_TOPUP = parseEther("0.00003");
 const SETUP_IP_PER_DAY = 5;
 /** Strict mode: only Google or email sign-ins get the free setup top-up, one per account. Off by default. */
 const setupNeedsSignin = () => process.env.SETUP_REQUIRE_SIGNIN?.trim().toLowerCase() === "true";
