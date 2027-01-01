@@ -26,8 +26,7 @@ export function SiteFooter() {
   ].filter((s): s is { label: string; href: string; icon: React.ReactElement } => !!s);
 
   return (
-    <footer className="relative mt-4 overflow-hidden rounded-t-[2rem] border-x border-t border-border bg-gradient-to-br from-card via-card to-primary/[0.08] px-6 py-10 md:px-10 md:py-12">
-      <span aria-hidden className="pointer-events-none absolute -bottom-24 -right-16 size-72 rounded-full bg-primary/15 blur-3xl" />
+    <footer className="relative mt-4 border-t border-border pb-[calc(2.5rem+env(safe-area-inset-bottom))] pt-10 md:pt-12">
       <div className="relative grid gap-10 md:grid-cols-[1.3fr_repeat(3,1fr)]">
         <div className="max-w-xs">
           <Link href="/" aria-label="Veil home"><Logo /></Link>
