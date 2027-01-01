@@ -37,6 +37,13 @@ export const LAST_KEY = "veil:keeper:last";
 
 const scheduleCreated = parseAbiItem("event ScheduleCreated(address indexed owner, uint256 indexed id, uint256 indexed policyId, uint8 cadence, uint64 nextDue)");
 
+/**
+ * The run is already finished or was finished by someone else. The node that answers our reads can be a block behind the
+ * node that mined our last call, so right after a finishing call it may still say "due" and the next call reverts with
+ * one of these. That is a finished run, not a failure.
+ */
+export const alreadyDone = (e: unknown) => /NothingToDo|ScheduleInactive|ScheduleNotDue/.test(e instanceof Error ? e.message : String(e));
+
 const short = (e: unknown) => {
   const t = e instanceof Error ? e.message : String(e);
   if (/HCUTransactionDepthLimitExceeded|0xfc344870/.test(t)) return "Too many people in one call for the privacy network";
@@ -110,10 +117,13 @@ export async function runKeeper(): Promise<KeeperSummary> {
       if (proNeeded.get(ownerRaw)) { summary.skipped++; summary.runs.push({ owner: ownerRaw, id: Number(id), status: "skipped", calls: 0, reason: "Automatic payments are part of Veil Pro." }); continue; }
 
       let calls = 0;
+      let nothing = false;
       let failure: string | undefined;
       let size = CHUNK_LINES;
+      let lastBlock: bigint | undefined;
       while (calls < MAX_CALLS_PER_SCHEDULE && Date.now() < deadline) {
-        const stillDue = calls === 0 ? true : await publicClient.readContract({ address: payroll, abi: payrollAbi, functionName: "isScheduleDue", args: [owner, id] });
+        // Ask again from the block our last call landed in, so a node that is a moment behind can't say "still due".
+        const stillDue = calls === 0 ? true : await publicClient.readContract({ address: payroll, abi: payrollAbi, functionName: "isScheduleDue", args: [owner, id], ...(lastBlock ? { blockNumber: lastBlock } : {}) }).catch(() => publicClient.readContract({ address: payroll, abi: payrollAbi, functionName: "isScheduleDue", args: [owner, id] }));
         if (!stillDue) break;
         try {
           const { request } = await publicClient.simulateContract({ address: payroll, abi: payrollAbi, functionName: "executeSchedule", args: [owner, id, BigInt(size)], account });
@@ -121,13 +131,17 @@ export async function runKeeper(): Promise<KeeperSummary> {
           const receipt = await publicClient.waitForTransactionReceipt({ hash, timeout: 60_000, pollingInterval: 1_000 });
           if (receipt.status !== "success") throw new Error("failed");
           calls++;
+          lastBlock = receipt.blockNumber;
         } catch (e) {
           // Too much for the network in one call: try again with fewer people.
           if (size > 1 && /HCUTransactionDepthLimitExceeded|0xfc344870/.test(e instanceof Error ? e.message : String(e))) { size = Math.max(1, Math.floor(size / 2)); continue; }
+          // Finished between our check and our call: that is success if we ran at least one chunk, and nothing to do if not.
+          if (alreadyDone(e)) { if (calls === 0) nothing = true; break; }
           failure = short(e); break;
         }
       }
       if (failure) { summary.failed++; summary.runs.push({ owner: ownerRaw, id: Number(id), status: "failed", calls, reason: failure }); }
+      else if (nothing) { summary.skipped++; summary.runs.push({ owner: ownerRaw, id: Number(id), status: "skipped", calls, reason: "Already finished." }); }
       else { summary.ran++; summary.runs.push({ owner: ownerRaw, id: Number(id), status: "ran", calls }); }
     } catch (e) {
       // Deleted schedules revert on read. Forget them.

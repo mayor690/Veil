@@ -22,3 +22,11 @@ describe("network address", () => {
     assert.equal(networkKey(undefined), undefined);
   });
 });
+
+describe("automatic payments", async () => {
+  const { alreadyDone } = await import("@/lib/server/keeper");
+  it("treats a run that just finished as done, not failed", () => {
+    for (const m of ["reverted with NothingToDo()", "Error: ScheduleInactive()", "ScheduleNotDue"]) assert.equal(alreadyDone(new Error(m)), true, m);
+    for (const m of ["OwnerPaused()", "NotOperator()", "HCUTransactionDepthLimitExceeded", "insufficient funds"]) assert.equal(alreadyDone(new Error(m)), false, m);
+  });
+});
