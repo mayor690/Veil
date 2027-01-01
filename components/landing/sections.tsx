@@ -12,7 +12,7 @@ export function HowItWorks() {
     [FileCheck2, "Share proof", "Show one payment to someone you choose, like an accountant. They see that payment and nothing else."],
   ] as const;
   return (
-    <section id="how" className="scroll-mt-24 border-t border-border py-16 md:py-24">
+    <section id="how" className="scroll-mt-28 max-md:scroll-mt-36 border-t border-border py-16 md:py-24">
       <p className="text-xs uppercase tracking-[0.1em] text-primary">How it works</p>
       <h2 className={`mt-3 max-w-xl ${heading}`}>Three steps to private payments.</h2>
       <ol className="mt-10 grid gap-4 md:grid-cols-3">
@@ -41,7 +41,7 @@ export function Principles() {
     [FileCheck2, "Share only what’s needed", "Share proof of one payment. They see exactly that, and nothing else."],
   ] as const;
   return (
-    <section id="privacy" className="scroll-mt-24 border-t border-border py-16 md:py-24">
+    <section id="privacy" className="scroll-mt-28 max-md:scroll-mt-36 border-t border-border py-16 md:py-24">
       <p className="text-xs uppercase tracking-[0.1em] text-primary">Built around control</p>
       <h2 className={`mt-3 max-w-xl ${heading}`}>Only you know your balance.</h2>
       <div className="mt-10 grid gap-x-10 gap-y-8 sm:grid-cols-2">
@@ -70,7 +70,7 @@ export function Roadmap() {
     </ul>
   );
   return (
-    <section id="roadmap" className="scroll-mt-24 border-t border-border py-16 md:py-24">
+    <section id="roadmap" className="scroll-mt-28 max-md:scroll-mt-36 border-t border-border py-16 md:py-24">
       <p className="text-xs uppercase tracking-[0.1em] text-primary">Status</p>
       <h2 className={`mt-3 max-w-xl ${heading}`}>What works today, and what doesn’t.</h2>
       <p className="mt-3 max-w-xl text-sm text-muted-foreground">Veil runs on BNB Chain Testnet with test tokens only. Until you sign in, the app shows labelled sample data.</p>

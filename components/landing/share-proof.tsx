@@ -23,7 +23,7 @@ export function ShareProof() {
   return (
     <MotionConfig reducedMotion="user">
       <LazyMotion features={loadFeatures}>
-        <section id="proof" className="scroll-mt-24 border-t border-border py-16 md:py-24">
+        <section id="proof" className="scroll-mt-28 max-md:scroll-mt-36 border-t border-border py-16 md:py-24">
           <m.div {...rise} transition={{ duration: 0.5 }}>
             <p className="text-xs font-medium uppercase tracking-[0.1em] text-primary">Share proof</p>
             <h2 className={`mt-3 max-w-2xl text-pretty ${heading} md:leading-[1.15]`}>Show one payment. Then close the door.</h2>

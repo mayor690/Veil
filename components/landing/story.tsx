@@ -36,7 +36,7 @@ export function UseCases() {
     { photo: "/people/accountant.jpg", alt: "A smiling man in a grey suit seated at a conference table", role: "Accountant", title: "See exactly what you need", body: "Your client shares proof of one payment with you. You see that payment and nothing else of their finances.", focus: "object-[74%_42%]" },
   ];
   return (
-    <section id="people" className="scroll-mt-24 py-16 md:py-24">
+    <section id="people" className="scroll-mt-28 max-md:scroll-mt-36 py-16 md:py-24">
       <p className="text-xs font-medium uppercase tracking-[0.1em] text-primary">Made for real life</p>
       <h2 className={`mt-3 max-w-xl ${heading}`}>Simple enough for everyone. Private enough for anyone.</h2>
       <ul className="mt-10 grid gap-4 md:grid-cols-3">
