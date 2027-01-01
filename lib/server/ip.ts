@@ -37,5 +37,23 @@ export function canonicalIp(raw: string | null | undefined): string | undefined 
 export const countryOf = (req: Request): string =>
   (req.headers.get("x-vercel-ip-country") ?? req.headers.get("cf-ipcountry") ?? "").trim().toUpperCase().slice(0, 2);
 
+/**
+ * The visitor's network address, from the headers the hosting platform sets itself. Headers a visitor can send freely
+ * (`True-Client-IP`, `CF-Connecting-IP`) are never trusted here: a farmer would use them to look like a new network on
+ * every request and walk around the per-network limits.
+ */
 export const clientIpOf = (req: Request) =>
-  canonicalIp(req.headers.get("true-client-ip") ?? req.headers.get("x-vercel-forwarded-for") ?? req.headers.get("x-forwarded-for") ?? req.headers.get("x-real-ip"));
+  canonicalIp(req.headers.get("x-vercel-forwarded-for") ?? req.headers.get("x-real-ip") ?? req.headers.get("x-forwarded-for"));
+
+/**
+ * What a limit should count. One home or phone connection usually gets a whole IPv6 /64, so counting full IPv6 addresses
+ * would let one connection look like billions of networks. IPv4 stays as it is.
+ */
+export function networkKey(ip: string | undefined): string | undefined {
+  if (!ip || !ip.includes(":")) return ip;
+  let head = ip, tail = "";
+  if (ip.includes("::")) [head, tail] = ip.split("::");
+  const a = head ? head.split(":") : [], b = tail ? tail.split(":") : [];
+  const groups = ip.includes("::") ? [...a, ...Array(Math.max(0, 8 - a.length - b.length)).fill("0"), ...b] : a;
+  return `${groups.slice(0, 4).map((g) => (parseInt(g, 16) || 0).toString(16)).join(":")}::/64`;
+}

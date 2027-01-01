@@ -10,6 +10,7 @@ import { bookConfigured, cmd, macFor } from "@/lib/server/book-store";
 import { appFee } from "@/lib/server/fee";
 import { needsPro, planDripKey, plansOn } from "@/lib/server/plan";
 import { underLimit } from "@/lib/server/handle-store";
+import { networkKey } from "@/lib/server/ip";
 
 /**
  * Network-fee sponsorship, testnet only.
@@ -27,7 +28,10 @@ export const sponsorshipEnabled = () =>
 export const DAILY_TX_LIMIT = Math.max(1, Number(process.env.SPONSORSHIP_DAILY_TX_LIMIT ?? 12));
 const DAILY_BUDGET_WEI = parseEther(process.env.SPONSORSHIP_DAILY_GAS_BUDGET?.trim() || "0.5");
 const MARGIN_NUM = 3n, MARGIN_DEN = 2n; // 1.5x
-const MIN_TOPUP = parseEther("0.0005");
+// Only a little above what the calls cost, so a top-up is worth almost nothing to someone farming them.
+const MIN_TOPUP = parseEther("0.00005");
+/** Ongoing top-ups across every wallet on one network connection in a day. One person needs a handful. */
+const ONGOING_NET_PER_DAY = 40;
 const MAX_INTENTS = 25; // a full batch of direct sends (the app caps those at 25)
 const rpc = () => process.env.RPC_URL?.trim() || ACTIVE_NETWORK.rpc[0];
 const pc = () => createPublicClient({ transport: http(rpc()) });
@@ -194,6 +198,11 @@ export async function fund(addressRaw: string, intents: Checked & { ok: true }, 
       denied: { claim: "Your setup top-up is already on its way. Give it a moment.", ip: "Too many new wallets from this network today. You’ll pay the fee for this one.", budget: "Free setup top-ups are used up for today. You’ll pay the fee for this one." } });
   }
 
+  // Ongoing top-ups get the same guards as the others: the quick check when it is switched on, and a cap per network
+  // connection. A new wallet is free to make, so a per-wallet limit alone would not stop someone making many.
+  if (human && !(await human())) return { ok: false, status: 428, reason: "human", error: "A quick check is needed first." };
+  if (ip && !(await underLimit("ongoing-drip-net", networkKey(ip) ?? ip, ONGOING_NET_PER_DAY, 86_400))) return { ok: false, status: 429, reason: "limit", error: "Too many fee top-ups from this network today. You’ll pay the fee for this one." };
+
   const n = intents.names.length;
   const k = addrKey(address);
   const used = await cmd<number>(["INCRBY", k, n]);
@@ -267,7 +276,7 @@ async function fundSmall(o: SmallTopUp): Promise<FundResult> {
   if (claimed !== "OK") { await dropId(); return deny(o.denied.claim); }
   const release = async () => { await cmd(["DEL", o.oneAtATime]).catch(() => undefined); await dropId(); };
 
-  if (o.ip && !(await underLimit(o.ipBucket, o.ip, o.ipLimit, 86_400))) { await release(); return deny(o.denied.ip); }
+  if (o.ip && !(await underLimit(o.ipBucket, networkKey(o.ip) ?? o.ip, o.ipLimit, 86_400))) { await release(); return deny(o.denied.ip); }
 
   let amount = o.need - o.balance;
   if (amount < o.minTopUp) amount = o.minTopUp;
