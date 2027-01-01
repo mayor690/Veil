@@ -3,6 +3,7 @@ import { RELAY_PER_DAY } from "@/lib/plan-shared";
 import { NextResponse } from "next/server";
 import { isAddress, type Address, type Hex } from "viem";
 import { payrollAbi } from "@/lib/veil/abi";
+import { RELAY_VERSION } from "@/lib/veil/config";
 import { RELAY_MAX_BATCH, relayAbi, type RelayRequest } from "@/lib/veil/relay";
 import { agentChain } from "@/lib/server/agent-chain";
 import { flagOff } from "@/lib/server/admin";
@@ -62,7 +63,11 @@ export async function POST(req: Request) {
     const { recipients, amounts, inputProof } = body;
     if (!Array.isArray(recipients) || !Array.isArray(amounts) || recipients.length < 1 || recipients.length > RELAY_MAX_BATCH || recipients.length !== amounts.length) return fail("Send to 1 to 10 people at a time.", 400);
     if (!recipients.every((r) => typeof r === "string" && isAddress(r)) || !amounts.every(handle) || !hex(inputProof) || inputProof.length < 4) return fail("Invalid request.", 400);
-    call = { functionName: "send", args: [owner, recipients, amounts, inputProof, nonce, BigInt(deadline), signature] };
+    if (RELAY_VERSION === "2") {
+      const cap = body.maxFeeBps;
+      if (typeof cap !== "number" || !Number.isInteger(cap) || cap < 0 || cap > 100) return fail("Invalid request.", 400);
+      call = { functionName: "send", args: [owner, recipients, amounts, inputProof, cap, nonce, BigInt(deadline), signature] };
+    } else call = { functionName: "send", args: [owner, recipients, amounts, inputProof, nonce, BigInt(deadline), signature] };
   } else if (body.kind === "shield") {
     if (typeof body.amount !== "string" || !/^\d{1,30}$/.test(body.amount) || BigInt(body.amount) <= 0n) return fail("Invalid amount.", 400);
     call = { functionName: "shield", args: [owner, BigInt(body.amount), nonce, BigInt(deadline), signature] };
@@ -85,6 +90,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ hash }, { headers: noStore });
   } catch (e) {
     const text = e instanceof Error ? e.message : String(e);
+    if (/FeeCapExceeded/.test(text)) return fail("The fee changed while you were sending. Try again.", 409);
     if (/InvalidSignature/.test(text)) return fail("The request couldn’t be verified. Try again.", 400);
     if (/DeadlineExpired/.test(text)) return fail("That request expired. Try again.", 400);
     if (/NonceUsed/.test(text)) return fail("That request was already used. Try again.", 409);

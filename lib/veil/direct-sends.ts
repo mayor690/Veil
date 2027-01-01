@@ -14,6 +14,8 @@ export type DirectSend = {
   handle?: string;
   /** Which private token it was. Missing means the default one. */
   token?: string;
+  /** The Veil fee paid on top of `units`, in base units, when the fee was on. */
+  fee?: string;
 };
 
 const store = createLocalStore<DirectSend[]>("veil:direct-sends", []);

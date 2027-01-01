@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 
-import {VeilRelayBase} from "./VeilRelay.Base.t.sol";
+import {VeilRelayBase, VeilRelayHelpers} from "./VeilRelay.Base.t.sol";
 import {VeilRelay} from "../src/VeilRelay.sol";
 import {MockUnderlying} from "./mocks/MockUnderlying.sol";
 import {MockVeilWrapper} from "./mocks/MockVeilWrapper.sol";
 
 /// @dev Drives bounded relay actions as arbitrary submitters. Reuses the base digest helpers;
 /// its inherited setUp is excluded from fuzzing via targetSelector in the test contract.
-contract VeilRelayHandler is VeilRelayBase {
+contract VeilRelayHandler is VeilRelayHelpers {
     uint256 public constant RATE = 1000;
 
     uint256 public ghostShielded; // sum of rounded amounts actually shielded
@@ -50,7 +50,7 @@ contract VeilRelayHandler is VeilRelayBase {
         SendReq memory r = _sendReq(n, nonce);
         bytes memory sig = _signSend(ownerPk, r);
         vm.prank(submitter);
-        relay.send(r.owner, r.recipients, r.amounts, r.proof, r.nonce, r.deadline, sig);
+        relay.send(r.owner, r.recipients, r.amounts, r.proof, r.maxFeeBps, r.nonce, r.deadline, sig);
         _usedNonces.push(nonce);
     }
 

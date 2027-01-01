@@ -3,7 +3,9 @@ import { NewPayeeNotice } from "@/components/payouts/new-payee-notice";
 import { useIsNewPayee, useNewPayeeSettings } from "@/lib/veil/new-payee";
 import { FeeNote } from "@/components/ui/fee-note";
 import { FeeChoice } from "@/components/ui/fee-choice";
-import { relaySend, useFeeChoice } from "@/lib/veil/relay-actions";
+import { relaySend, relaySendSelf, useFeeChoice } from "@/lib/veil/relay-actions";
+import { QuickFeeNote, useQuickFee } from "@/components/ui/quick-fee";
+import { quickFeeFor, readQuickFeeBps } from "@/lib/veil/quick-fee";
 import { ContractFeeNote, useContractFee } from "@/components/ui/contract-fee";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Loader2, Lock, X } from "lucide-react";
@@ -256,7 +258,9 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
   const balance = t ? clear[t.cusdcHandle] : undefined;
   // Under a spending rule the contract adds its fee on top of the amount, so the balance has to cover both.
   const { fee: ruleFee } = useContractFee(useRule ? units : undefined);
-  const tooMuch = !!units && balance !== undefined && units + ruleFee > balance;
+  // A quick send pays the Veil fee too (when it is on), so the balance has to cover the amount plus that fee.
+  const { fee: quickFee } = useQuickFee(!useRule && token.id === DEFAULT_TOKEN.id ? units : undefined);
+  const tooMuch = !!units && balance !== undefined && units + ruleFee + quickFee > balance;
   // A quick send builds on your newest balance, so wait until that balance can be read. This also stops a payment
   // that is bigger than your balance, which would silently move nothing.
   const feeChoice = useFeeChoice(address);
@@ -270,16 +274,19 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
       let result: act.DirectResult | undefined;
       setPhase("Sending");
       const ok = await run("pay", async () => {
-        if (feeChoice.auto && token.id === DEFAULT_TOKEN.id) {
-          // You sign once. The Auto Pay Agent sends it and pays the network fee.
-          const out = await relaySend(address, [{ to, amount: units! }]);
+        // Read the fee right now, so a fee that was just switched on is never skipped because the screen hadn't loaded it yet.
+        const feeNow = token.id === DEFAULT_TOKEN.id ? await readQuickFeeBps() : 0;
+        if ((feeChoice.auto || feeNow > 0) && token.id === DEFAULT_TOKEN.id) {
+          // Sign once and the Auto Pay Agent sends it and pays the network fee. With the Veil fee on, a send from your own
+          // wallet goes through the same contract, so the fee is taken the same way.
+          const out = await (feeChoice.auto ? relaySend : relaySendSelf)(address, [{ to, amount: units! }]);
           const line = out.results[0];
           if (line?.state !== "sent" || !line.hash) throw new Error(line?.error ?? "The Auto Pay Agent couldn’t send this right now.");
           result = { hash: line.hash, handle: line.handle };
         } else {
           result = await act.sendDirect(address, to, units!, token);
         }
-        addDirect({ hash: result.hash, to, units: units!.toString(), at: Date.now(), handle: result.handle, token: token.id });
+        addDirect({ hash: result.hash, to, units: units!.toString(), at: Date.now(), handle: result.handle, token: token.id, ...(feeNow > 0 ? { fee: quickFeeFor(units!, feeNow).toString() } : {}) });
         return result;
       }, "Payment sent");
       setPhase("");
@@ -410,7 +417,8 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
 
         {firstTime && valid && <NewPayeeNotice names={[nameOf(to)]} over={overLimit} limit={guard.limit} trusted={trusted} onTrust={setTrusted} />}
         {useRule && <ContractFeeNote units={units} className="mt-4" />}
-        {tooMuch && <p role="alert" className="mt-4 text-sm text-warning">{ruleFee > 0n ? "More than your private balance, with the Veil fee." : "More than your private balance."}</p>}
+        {!useRule && token.id === DEFAULT_TOKEN.id && <QuickFeeNote units={units} className="mt-4" />}
+        {tooMuch && <p role="alert" className="mt-4 text-sm text-warning">{ruleFee + quickFee > 0n ? "More than your private balance, with the Veil fee." : "More than your private balance."}</p>}
         {waitingBalance && <p role="status" className="mt-4 text-sm text-muted-foreground">Updating your balance…</p>}
         {!shielded && (
           <p className="mt-6 rounded-2xl bg-warning/10 p-3.5 text-sm text-warning">

@@ -146,3 +146,14 @@ These are not contract features, but they gate launch.
 2. Fees (3): needs a decision on quick sends first.
 3. Expiry (2): needs a design decision and a check with Zama.
 4. Mainnet network fees (4) and scheduled sends (6): only if wanted at launch.
+
+
+## VeilRelay v2 and VeilFeeVault (platform fee on quick sends)
+
+- **Why:** quick sends went straight to the token, so no contract could take a fee. They now go through a relay that does.
+- **VeilRelay (v2, `contracts/src/VeilRelay.sol`):** `send` adds a signed `maxFeeBps`; new `sendDirect` for My wallet (one confirmation); fee taken from what the token actually moved; EIP-712 domain version 2. Version 1 is kept at `contracts/src/legacy/VeilRelayV1.sol`.
+- **VeilFeeVault (`contracts/src/VeilFeeVault.sol`):** holds the rate (at most 1%, raises after a delay, lowering instant), the fee wallet, and releases only totals that mix at least `minSweepSends` sends.
+- **Deploy (owner panel):** vault, then relay (with the vault address), then "Connect". Set `NEXT_PUBLIC_VEIL_RELAY_ADDRESS`, `NEXT_PUBLIC_VEIL_FEE_VAULT_ADDRESS`, `NEXT_PUBLIC_VEIL_RELAY_VERSION=2`, redeploy the app.
+- **Regenerate the panel's deploy code after any contract change:** run `forge build`, then copy `bytecode.object` from `contracts/out/VeilRelay.sol/VeilRelay.json` into `lib/veil/relay-bytecode.ts` and from `contracts/out/VeilFeeVault.sol/VeilFeeVault.json` into `lib/veil/vault-bytecode.ts`, keeping the constructor ABI exports in step.
+- **Testnet checks before turning the fee on:** a send at 0%, then at a small rate; confirm the recipient gets the typed amount, the vault receives the fee, release works after the set number of sends, and that 3 people per transaction fits the live token's limits.
+- **Users:** each person allows the new relay once (operator permission, 90 days) on their first send.

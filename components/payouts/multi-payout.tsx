@@ -19,6 +19,8 @@ import { toISODate, useRuns, type PayRun } from "@/lib/veil/runs";
 import { cn } from "@/lib/utils";
 import { FeeNote } from "@/components/ui/fee-note";
 import { ContractFeeNote } from "@/components/ui/contract-fee";
+import { QuickFeeNote } from "@/components/ui/quick-fee";
+import { quickFeeFor, useQuickFeeRate } from "@/lib/veil/quick-fee";
 import { feeFor, useContractSettings } from "@/lib/veil/contract-state";
 import { DirectBatchSheet } from "./direct-batch-sheet";
 import { useRevealed } from "@/lib/veil/revealed";
@@ -84,7 +86,10 @@ export function MultiPayout({ owner, payments = [], policy, ready, onAddFunds, r
   // Without a rule, nothing stops you sending more than you have, and the token would quietly move nothing. Say so first.
   const balance = tokenState ? clear[tokenState.cusdcHandle] : undefined;
   const totalUnits = parsed.reduce<bigint>((n, u) => n + (u ?? 0n), 0n);
-  const tooMuch = !policy && balance !== undefined && totalUnits > balance;
+  // Quick sends also pay the Veil fee (when it is on), so the balance has to cover the amounts plus it.
+  const { bps: quickBps } = useQuickFeeRate();
+  const quickTotal = policy ? 0n : parsed.reduce<bigint>((n, u) => n + (u ? quickFeeFor(u, quickBps) : 0n), 0n);
+  const tooMuch = !policy && balance !== undefined && totalUnits + quickTotal > balance;
   // People you have never paid and haven't saved. A reminder in the app, not a contract rule.
   const { settings: guard } = useNewPayeeSettings(owner);
   const isNew = useIsNewPayee(owner, payments);
@@ -164,6 +169,7 @@ export function MultiPayout({ owner, payments = [], policy, ready, onAddFunds, r
 
       {valid && fresh.length > 0 && <NewPayeeNotice names={fresh.map((l) => nameOf(l.to))} over={freshOver} limit={guard.limit} trusted={trusted} onTrust={setTrusted} />}
       {valid && policy && <ContractFeeNote total={feeTotal} />}
+      {valid && !policy && <QuickFeeNote total={quickTotal} />}
       {tooMuch && <p role="alert" className="rounded-2xl bg-warning/10 p-3.5 text-sm text-warning">That is more than your private balance.</p>}
 
       {!ready && <p className="rounded-2xl bg-warning/10 p-3.5 text-sm text-warning">Add money first so you can send. <button type="button" onClick={onAddFunds} className="font-medium underline">Add money</button></p>}

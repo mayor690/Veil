@@ -4,7 +4,9 @@ import { Check, CircleDashed, ExternalLink, Loader2, X } from "lucide-react";
 import { parseUnits, type Address } from "viem";
 import { Avatar } from "@/components/ui/avatar";
 import { FeeChoice } from "@/components/ui/fee-choice";
-import { relaySend, useFeeChoice } from "@/lib/veil/relay-actions";
+import { relaySend, relaySendSelf, useFeeChoice } from "@/lib/veil/relay-actions";
+import { QuickFeeNote } from "@/components/ui/quick-fee";
+import { quickFeeFor, readQuickFeeBps, useQuickFeeRate } from "@/lib/veil/quick-fee";
 import { button } from "@/components/ui/button";
 import { Receipt } from "@/components/ui/receipt";
 import { Sheet } from "@/components/ui/sheet";
@@ -31,6 +33,8 @@ export function DirectBatchSheet({ owner, lines, refresh, onClose }: { owner: Ad
   const { add } = useDirectSends(owner);
   const stage = useStage();
   const feeChoice = useFeeChoice(owner);
+  const { bps: shownBps } = useQuickFeeRate();
+  const shownFee = useMemo(() => lines.reduce((n, l) => { try { return n + quickFeeFor(parseUnits(l.amount, TOKENS.decimals), shownBps); } catch { return n; } }, 0n), [lines, shownBps]);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState("");
   const [batched, setBatched] = useState<boolean>();
@@ -48,14 +52,22 @@ export function DirectBatchSheet({ owner, lines, refresh, onClose }: { owner: Ad
     try {
       const sendLines = todo.map((l) => ({ to: l.to, amount: parseUnits(l.amount, TOKENS.decimals) }));
       const onUpdate = (rs: act.BatchLineResult[]) => setResults((cur) => cur.map((c) => rs.find((r) => r.to.toLowerCase() === c.to.toLowerCase()) ?? c));
-      // Auto-pay: one signature per group of up to 10, and the Auto Pay Agent pays the network fee.
-      const out = feeChoice.auto ? { ...(await relaySend(owner, sendLines, onUpdate)), batched: true } : await act.sendDirectMany(owner, sendLines, DEFAULT_TOKEN, onUpdate);
+      // Read the fee right now, so a fee that was just switched on is never skipped.
+      const feeNow = await readQuickFeeBps();
+      // Sign once per group and the Auto Pay Agent pays the network fee. With the Veil fee on, sends from your own wallet go
+      // through the same contract, so the fee is taken the same way.
+      const out = feeChoice.auto ? { ...(await relaySend(owner, sendLines, onUpdate)), batched: true }
+        : feeNow > 0 ? { ...(await relaySendSelf(owner, sendLines, onUpdate)), batched: true }
+        : await act.sendDirectMany(owner, sendLines, DEFAULT_TOKEN, onUpdate);
       setBatched(out.batched);
       const merged = out.results;
       for (const r of merged) {
         if (r.state !== "sent" || !r.hash) continue;
         const l = lines.find((x) => x.to.toLowerCase() === r.to.toLowerCase());
-        if (l) add({ hash: r.hash, to: r.to, units: parseUnits(l.amount, TOKENS.decimals).toString(), at: Date.now(), handle: r.handle, token: DEFAULT_TOKEN.id });
+        if (l) {
+          const units = parseUnits(l.amount, TOKENS.decimals);
+          add({ hash: r.hash, to: r.to, units: units.toString(), at: Date.now(), handle: r.handle, token: DEFAULT_TOKEN.id, ...(feeNow > 0 ? { fee: quickFeeFor(units, feeNow).toString() } : {}) });
+        }
       }
       setResults((cur) => cur.map((c) => merged.find((r) => r.to.toLowerCase() === c.to.toLowerCase()) ?? c));
       const bad = merged.filter((r) => r.state === "failed");
@@ -74,7 +86,8 @@ export function DirectBatchSheet({ owner, lines, refresh, onClose }: { owner: Ad
               {running ? <><Loader2 className="size-4 animate-spin" />{stage?.label ?? "Sending"}</> : failed ? "Retry the rest" : `Send · ${usd(total)}`}
             </button>
           )}
-          {!finished && <FeeChoice fee={feeChoice} address={owner} className="mt-2" detail={`You sign once per group of up to 10 people. The Auto Pay Agent pays the network fee.`} />}
+          {!finished && <FeeChoice fee={feeChoice} address={owner} className="mt-2" detail={`You sign once per group of people. The Auto Pay Agent pays the network fee.`} />}
+          {!finished && <QuickFeeNote total={shownFee} className="mt-2" />}
           {!finished && <p className="mt-2 text-center text-xs text-muted-foreground">{feeChoice.auto ? "Sent from your private balance. Amounts stay encrypted, even from auto-pay." : "Sent from your private balance. If your wallet can approve them together, you confirm once. Otherwise you confirm each payment."}</p>}
         </div>
       }>

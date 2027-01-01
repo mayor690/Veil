@@ -19,7 +19,7 @@ contract VeilRelaySecurityTest is VeilRelayBase {
         bytes memory hs = _signShield(ownerPk, h);
         bytes memory us = _signUnshield(ownerPk, u);
 
-        VeilRelay relay2 = new VeilRelay(address(token));
+        VeilRelay relay2 = new VeilRelay(address(token), address(_newVault(address(token))));
         vm.startPrank(owner);
         usdc.approve(address(relay2), type(uint256).max);
         token.setOperator(address(relay2), true);
@@ -28,7 +28,7 @@ contract VeilRelaySecurityTest is VeilRelayBase {
 
         bytes memory err = abi.encodeWithSelector(VeilRelay.InvalidSignature.selector, owner);
         vm.expectRevert(err);
-        relay2.send(s.owner, s.recipients, s.amounts, s.proof, s.nonce, s.deadline, ss);
+        _sendOn(relay2, s, ss);
         vm.expectRevert(err);
         relay2.shield(h.owner, h.amount, h.nonce, h.deadline, hs);
         vm.expectRevert(err);
@@ -36,9 +36,9 @@ contract VeilRelaySecurityTest is VeilRelayBase {
 
         // and a signature for relay2 works on relay2 only
         bytes memory sig2 = _rsv(ownerPk, _digest(address(relay2), block.chainid, _sendHash(s)));
-        relay2.send(s.owner, s.recipients, s.amounts, s.proof, s.nonce, s.deadline, sig2);
+        _sendOn(relay2, s, sig2);
         vm.expectRevert(err);
-        relay.send(s.owner, s.recipients, s.amounts, s.proof, s.nonce, s.deadline, sig2);
+        _sendOn(relay, s, sig2);
     }
 
     function test_Replay_OnAnotherChainIdFails() public {
@@ -67,7 +67,7 @@ contract VeilRelaySecurityTest is VeilRelayBase {
     function _reenterFixture(uint256 rate) internal returns (ReenteringWrapper rw) {
         rw = new ReenteringWrapper(address(usdc), rate);
         token = rw;
-        relay = new VeilRelay(address(rw));
+        _deployStack(address(rw));
         _fund(owner);
     }
 
@@ -82,8 +82,8 @@ contract VeilRelaySecurityTest is VeilRelayBase {
             address(relay),
             abi.encodeCall(
                 relay.send,
-                (inner.owner, inner.recipients, inner.amounts, inner.proof, inner.nonce, inner.deadline,
-                    _signSend(ownerPk, inner))
+                (inner.owner, inner.recipients, inner.amounts, inner.proof, inner.maxFeeBps, inner.nonce,
+                    inner.deadline, _signSend(ownerPk, inner))
             ),
             rw.ON_TRANSFER()
         );
@@ -103,7 +103,7 @@ contract VeilRelaySecurityTest is VeilRelayBase {
         bytes memory sig = _signSend(ownerPk, r);
         rw.arm(
             address(relay),
-            abi.encodeCall(relay.send, (r.owner, r.recipients, r.amounts, r.proof, r.nonce, r.deadline, sig)),
+            abi.encodeCall(relay.send, (r.owner, r.recipients, r.amounts, r.proof, r.maxFeeBps, r.nonce, r.deadline, sig)),
             rw.ON_TRANSFER()
         );
         _sendWith(r, sig);
@@ -180,7 +180,7 @@ contract VeilRelaySecurityTest is VeilRelayBase {
         ReenteringUnderlying ru = new ReenteringUnderlying();
         usdc = ru;
         token = new MockVeilWrapper(address(ru), 1);
-        relay = new VeilRelay(address(token));
+        _deployStack(address(token));
         _fund(owner);
 
         ShieldReq memory inner = _shieldReq(500e6, 2);
@@ -301,7 +301,7 @@ contract VeilRelaySecurityTest is VeilRelayBase {
         SendReq memory r = _sendReq(2, 1);
         bytes memory sig = _signSend(ownerPk, r);
         vm.prank(submitter);
-        relay.send(r.owner, r.recipients, r.amounts, r.proof, r.nonce, r.deadline, sig);
+        relay.send(r.owner, r.recipients, r.amounts, r.proof, r.maxFeeBps, r.nonce, r.deadline, sig);
         assertEq(token.transferCount(), 2);
         assertEq(token.transferAt(0).from, owner);
         assertEq(token.transferAt(0).caller, address(relay));
