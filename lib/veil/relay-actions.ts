@@ -121,19 +121,6 @@ async function signAndRelay(owner: Address, action: RelayAction): Promise<Hex> {
 
 // ------------------------------------------------------------------ the actions
 
-<<<<<<< HEAD
-/**
- * Send private money to up to 6 people per signature (the privacy network limits how much one transaction may compute). The amounts are encrypted here for the relay, so the server never
- * sees them. One signature covers a whole group of up to 6, and the Auto Pay Agent pays the network fee.
- */
-export async function relaySend(owner: Address, lines: { to: Address; amount: bigint }[], onUpdate?: (r: BatchLineResult[]) => void): Promise<{ results: BatchLineResult[] }> {
-  if (!RELAY_ADDRESS) throw new Error("Sending through the Auto Pay Agent isn’t set up yet.");
-  for (const l of lines) { if (!isAddress(l.to)) throw new Error("Enter a valid wallet address."); if (isSelf(l.to, owner)) throw new Error(SELF_MESSAGE); if (l.amount <= 0n) throw new Error("Enter an amount above $0."); }
-  const results: BatchLineResult[] = lines.map((l) => ({ to: l.to, state: "queued" }));
-  const publish = () => onUpdate?.(results.map((r) => ({ ...r })));
-  for (let i = 0; i < lines.length; i += RELAY_SAFE_BATCH) {
-    const chunk = lines.slice(i, i + RELAY_SAFE_BATCH);
-=======
 /** Turn the relay's logs into one result per person. With a fee, the owner's own record is the pull into the relay. */
 function sendResults(receipt: { logs: readonly { address: string; topics: readonly string[]; data: string }[] }, owner: Address, chunk: { to: Address }[], bps: number, hash: Hex): BatchLineResult[] {
   const logs = parseEventLogs({ abi: transferEvent, eventName: "ConfidentialTransfer", logs: receipt.logs as never });
@@ -156,10 +143,10 @@ async function relayChunks(owner: Address, lines: { to: Address; amount: bigint 
   const publish = () => onUpdate?.(results.map((r) => ({ ...r })));
   // Read the rate fresh, and never guess: if it can't be read, nothing is sent.
   const bps = await readQuickFeeBps();
-  const size = bps > 0 ? FEE_CHUNK : RELAY_MAX_BATCH;
+  // Small groups: the privacy network limits how much one transaction may compute. With a fee each person costs more.
+  const size = bps > 0 ? FEE_CHUNK : RELAY_SAFE_BATCH;
   for (let i = 0; i < lines.length; i += size) {
     const chunk = lines.slice(i, i + size);
->>>>>>> origin/main
     try {
       // The fee comes out of what is pulled, so pull the amount plus the fee. The person gets the amount that was typed.
       const enc = await encryptUint64(chunk.map((l) => grossFor(l.amount, bps)), DEFAULT_TOKEN.confidential, RELAY_ADDRESS);
