@@ -112,3 +112,26 @@ describe("what the app shows on reopen", () => {
     assert.equal(appMode({ ...base, connected: false }), "guest");
   });
 });
+
+import { isDueSoon, reconcileRun, type PayRun } from "@/lib/veil/runs";
+
+describe("automatic runs after the Auto Pay Agent has paid", () => {
+  const today = new Date().toISOString().slice(0, 10);
+  const run: PayRun = { id: "r", name: "Daily settlement", cadence: "once", nextDue: today, policyId: 1, lines: [], scheduleId: 5 };
+  it("marks a finished one-time schedule done", () => {
+    assert.equal(reconcileRun(run, { cadence: 0, nextDue: 0, runsDone: 1, active: false })?.done, true);
+  });
+  it("leaves an unfinished schedule alone", () => {
+    assert.equal(reconcileRun(run, { cadence: 0, nextDue: 1, runsDone: 0, active: true }), undefined);
+  });
+  it("moves a recurring run to the next due date", () => {
+    const monthly: PayRun = { ...run, cadence: "monthly", nextDue: "2027-01-01" };
+    const next = reconcileRun(monthly, { cadence: 4, nextDue: Date.UTC(2027, 1, 1, 9) / 1000, runsDone: 1, active: true });
+    assert.equal(next?.nextDue, "2027-02-01");
+    assert.equal(next?.lastRun, "2027-01-01");
+  });
+  it("never asks you to review an automatic run", () => {
+    assert.equal(isDueSoon(run), false);
+    assert.equal(isDueSoon({ ...run, scheduleId: undefined }), true);
+  });
+});

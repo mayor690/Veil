@@ -16,6 +16,7 @@ import { isTestnet } from "@/lib/chains";
 import { NetworkBanner } from "@/components/network-banner";
 import { BackupSync } from "@/components/backup-sync";
 import { NoticeWatcher } from "./notice-watcher";
+import { AutoRunSync } from "./auto-run-sync";
 import { PwaPrompt } from "./pwa-prompt";
 import { AccountAvatar } from "./account-avatar";
 import { ThemeSwitch } from "./theme-switch";
@@ -247,6 +248,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <AppLock />
         <AutoReveal />
         <NoticeWatcher />
+        <AutoRunSync />
         <BackupSync />
         <PwaPrompt />
       </PrivacyProvider>
