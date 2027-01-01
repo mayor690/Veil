@@ -7,6 +7,7 @@ import { HeroArt } from "@/components/landing/hero-art";
 import { Preview } from "@/components/landing/preview";
 import { AgentSection } from "@/components/landing/agent-section";
 import { LANDING_LINKS } from "@/components/landing/links";
+import { SiteFooter } from "@/components/landing/footer";
 import { MobileNav } from "@/components/landing/mobile-nav";
 import { ShareProof } from "@/components/landing/share-proof";
 import { HowItWorks, Principles, Roadmap } from "@/components/landing/sections";
@@ -77,11 +78,7 @@ export default function Landing() {
           <DemoButton className="inline-flex min-h-11 items-center justify-center rounded-2xl border border-white/40 px-6 py-3.5 text-base text-white transition hover:bg-white/10 max-sm:w-full" />
         </ClosingBand>
       </main>
-      <footer className="flex flex-col gap-1.5 border-t border-border py-8 text-sm text-muted-foreground sm:flex-row sm:flex-wrap sm:gap-x-3">
-        <span>Veil, private payments on BNB Chain</span>
-        <span aria-hidden className="hidden sm:inline">·</span>
-        <span>Testnet demo. Not financial advice.</span>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

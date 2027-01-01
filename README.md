@@ -477,6 +477,7 @@ Only a testnet is configured. Moving to a real-money network needs its own revie
 | `SETUP_GAS_BUDGET` | Server | Optional. Test BNB a day for first-time setup top-ups across everyone. Default 0.1 |
 | `TURNSTILE_SECRET_KEY`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Server, Public | Optional. Turns on the Cloudflare Turnstile check for the free setup and Pro-payment top-ups. Off unless both are set |
 | `PLAN_GAS_BUDGET` | Server | Optional. Test BNB a day for Pro-payment fee top-ups across everyone. Default 0.05 |
+| `NEXT_PUBLIC_SUPPORT_EMAIL`, `NEXT_PUBLIC_X_URL`, `NEXT_PUBLIC_TELEGRAM_URL`, `NEXT_PUBLIC_INSTAGRAM_URL` | Browser | Optional. The landing page footer shows Contact, Email support and the social buttons only for the ones you set. Leave them empty and nothing is shown. |
 | `PLAN_PRO_ONLY_GAS` | Server | Optional. `true` makes ongoing fee top-ups a Pro extra. Off by default. The top-up for buying Pro and the first-time setup stay free either way |
 | `VEIL_FEE_PERCENT` | Server | Optional. Veil's own fee on **Daya** cash outs and naira top-ups, a percent between `0.1` and `0.25`. Anything else leaves the fee off, with the reason in the owner panel. Empty or `0` means no fee |
 | `TRANSAK_PARTNER_FEE_PERCENT` | Server | Optional. The Veil fee you set in the Transak dashboard (Products, Partner fee), `0.1` to `0.25`. Veil can't set it for you. This only lets the app tell people the total includes it |
