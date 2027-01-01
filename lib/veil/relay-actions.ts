@@ -8,7 +8,7 @@ import { MAX_MINT_USDC, mintMessage, type MintRequest } from "./agent-auth";
 import { useAgentStatus } from "./agent-client";
 import { getWalletClient, publicClient } from "./clients";
 import { RELAY_ADDRESS, TOKENS } from "./config";
-import { RELAY_MAX_BATCH, RELAY_TTL_SEC, randomNonce, relayAbi, relayTypedData, type RelayAction, type RelayRequest } from "./relay";
+import { RELAY_SAFE_BATCH, RELAY_TTL_SEC, randomNonce, relayAbi, relayTypedData, type RelayAction, type RelayRequest } from "./relay";
 import { logSecurity, deviceName } from "./security-log";
 import { setStage } from "./stage";
 import { withTimeout } from "./timeout";
@@ -121,16 +121,16 @@ async function signAndRelay(owner: Address, action: RelayAction): Promise<Hex> {
 // ------------------------------------------------------------------ the actions
 
 /**
- * Send private money to up to 10 people per signature. The amounts are encrypted here for the relay, so the server never
- * sees them. One signature covers a whole group of up to 10, and the Auto Pay Agent pays the network fee.
+ * Send private money to up to 6 people per signature (the privacy network limits how much one transaction may compute). The amounts are encrypted here for the relay, so the server never
+ * sees them. One signature covers a whole group of up to 6, and the Auto Pay Agent pays the network fee.
  */
 export async function relaySend(owner: Address, lines: { to: Address; amount: bigint }[], onUpdate?: (r: BatchLineResult[]) => void): Promise<{ results: BatchLineResult[] }> {
   if (!RELAY_ADDRESS) throw new Error("Sending through the Auto Pay Agent isn’t set up yet.");
   for (const l of lines) { if (!isAddress(l.to)) throw new Error("Enter a valid wallet address."); if (isSelf(l.to, owner)) throw new Error(SELF_MESSAGE); if (l.amount <= 0n) throw new Error("Enter an amount above $0."); }
   const results: BatchLineResult[] = lines.map((l) => ({ to: l.to, state: "queued" }));
   const publish = () => onUpdate?.(results.map((r) => ({ ...r })));
-  for (let i = 0; i < lines.length; i += RELAY_MAX_BATCH) {
-    const chunk = lines.slice(i, i + RELAY_MAX_BATCH);
+  for (let i = 0; i < lines.length; i += RELAY_SAFE_BATCH) {
+    const chunk = lines.slice(i, i + RELAY_SAFE_BATCH);
     try {
       const enc = await encryptUint64(chunk.map((l) => l.amount), DEFAULT_TOKEN.confidential, RELAY_ADDRESS);
       const hash = await signAndRelay(owner, { kind: "send", recipients: chunk.map((l) => l.to), amounts: enc.handles, inputProof: enc.proof });

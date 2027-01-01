@@ -35,6 +35,7 @@ export function friendlyError(e: unknown): string {
   }
   const msg = e instanceof Error ? e.message : String(e);
   if (/user rejected|denied/i.test(msg)) return "Request declined in your wallet.";
+  if (/HCUTransactionDepthLimitExceeded|0xfc344870/.test(msg)) return "That was too many private payments for the network in one go. Try fewer people at a time.";
   if (NOT_READY.test(msg)) return "The privacy network is still catching up with your latest transaction. Give it a minute, then try again.";
   if (/Relayer API error|relayer\.|gateway chain/i.test(msg)) return "The privacy network didn’t answer just now. Please try again in a moment.";
   if (/insufficient funds|exceeds the balance of the account|gas required exceeds/i.test(msg)) return "This wallet has no test BNB for the network fee. Tap Get free test BNB in the banner, or use the faucet, then try again.";
@@ -271,7 +272,8 @@ export const declinePayment = (account: Address, id: number) =>
   send(account, { address: payroll(), abi: payrollAbi, functionName: "declinePayment", args: [BigInt(id)] });
 
 /** Most people one confirmation should pay. The contract allows 10; 5 keeps the privacy network's work per transaction modest. */
-export const PAY_MANY_CHUNK = 5;
+/** People per payMany call under a spending rule. Measured on the live contract: 4 work and 5 fail (HCU depth), so 3 leaves room for a fee. */
+export const PAY_MANY_CHUNK = 3;
 
 /** Pay several people from one rule in a single confirmation (v2). Amounts are encrypted together in the browser. */
 export async function payMany(account: Address, owner: Address, policyId: number, lines: { to: Address; amount: bigint }[]): Promise<Tx> {
@@ -501,6 +503,11 @@ export async function sendDirect(account: Address, to: Address, amount: bigint, 
 
 /** Most people one "several people" send covers. */
 export const MAX_DIRECT_BATCH = 25;
+/**
+ * How many calls go into one transaction. The privacy network limits how much one transaction may compute ("HCU depth"),
+ * and a long chain of private transfers in one go goes over it. Measured: five paid lines in one call already fail.
+ */
+export const BATCH_TX_SIZE = 6;
 
 export type BatchLineResult = { to: Address; state: "queued" | "sent" | "failed"; hash?: `0x${string}`; handle?: `0x${string}`; error?: string };
 
@@ -550,25 +557,39 @@ export async function sendDirectMany(
 
   try {
     if (lines.length > 1 && (await walletCanBatch(wallet, account))) {
-      let id: string | undefined;
-      try {
-        setStage("signing");
-        const sent = (await withTimeout(wallet.sendCalls({ account, chain: wallet.chain, calls, forceAtomic: true } as never), WALLET_MS, WALLET_MSG)) as { id: string };
-        id = sent.id;
-      } catch (e) { if (!noBatchSupport(e)) throw e; /* this wallet can't batch: carry on one by one */ }
-      if (id) {
-        setStage("confirming");
-        const done = (await withTimeout(wallet.waitForCallsStatus({ id, timeout: 110_000, pollingInterval: 1_000 } as never), 115_000,
-          "BNB Chain is slow right now. Your payments may still go through. Check Activity in a minute.")) as { status: string; receipts?: { transactionHash: `0x${string}`; logs: Log[] }[] };
-        const receipts = done.receipts ?? [];
-        if (done.status !== "success" || receipts.length === 0) throw new Error("The payments failed onchain. Nothing was sent.");
-        for (const r of results) {
-          const hit = receipts.find((rc) => readHandle(rc.logs, r.to));
-          r.state = "sent"; r.hash = (hit ?? receipts[0]).transactionHash; r.handle = hit ? readHandle(hit.logs, r.to) : undefined;
+      // The privacy network caps how much one transaction may compute, so a batch is sent in small groups of calls,
+      // and the wallet asks once per group.
+      let supported = true;
+      for (let k = 0; k < calls.length && supported; k += BATCH_TX_SIZE) {
+        const group = calls.slice(k, k + BATCH_TX_SIZE);
+        try {
+          let id: string | undefined;
+          try {
+            setStage("signing");
+            const sent = (await withTimeout(wallet.sendCalls({ account, chain: wallet.chain, calls: group, forceAtomic: true } as never), WALLET_MS, WALLET_MSG)) as { id: string };
+            id = sent.id;
+          } catch (e) { if (k > 0 || !noBatchSupport(e)) throw e; /* this wallet can't batch: carry on one by one */ }
+          if (!id) { supported = false; break; }
+          setStage("confirming");
+          const done = (await withTimeout(wallet.waitForCallsStatus({ id, timeout: 110_000, pollingInterval: 1_000 } as never), 115_000,
+            "BNB Chain is slow right now. Your payments may still go through. Check Activity in a minute.")) as { status: string; receipts?: { transactionHash: `0x${string}`; logs: Log[] }[] };
+          const receipts = done.receipts ?? [];
+          if (done.status !== "success" || receipts.length === 0) throw new Error("The payments failed onchain. Nothing in this group was sent.");
+          for (const r of results.slice(k, k + BATCH_TX_SIZE)) {
+            const hit = receipts.find((rc) => readHandle(rc.logs, r.to));
+            r.state = "sent"; r.hash = (hit ?? receipts[0]).transactionHash; r.handle = hit ? readHandle(hit.logs, r.to) : undefined;
+          }
+          publish();
+        } catch (e) {
+          if (k === 0) throw e;
+          // An earlier group went through. Mark the rest as not sent, so running it again only needs them.
+          const why = friendlyError(e);
+          for (const r of results) if (r.state === "queued") { r.state = "failed"; r.error = why; }
+          publish();
+          return { results, batched: true };
         }
-        publish();
-        return { results, batched: true };
       }
+      if (supported) return { results, batched: true };
     }
 
     // One confirmation per person. They are submitted back to back and confirmed together.

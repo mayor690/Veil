@@ -12,8 +12,12 @@ import { needsPro } from "@/lib/server/plan";
  * limits apply and who may call, so this loop only supplies the gas and the timing. It reads no private data.
  */
 
-const CHUNK_LINES = 5;
-const MAX_CALLS_PER_SCHEDULE = 8;
+/**
+ * People paid per call. The privacy network limits how much one transaction may compute (HCU depth). Measured on the live
+ * contract: 4 lines fit and 5 revert, so start at 3 and halve if a call is still too big.
+ */
+const CHUNK_LINES = 3;
+const MAX_CALLS_PER_SCHEDULE = 16;
 const MAX_SCHEDULES_PER_TICK = 60;
 const LOG_RANGE = 4_000n;
 const BUDGET_MS = 240_000;
@@ -35,6 +39,7 @@ const scheduleCreated = parseAbiItem("event ScheduleCreated(address indexed owne
 
 const short = (e: unknown) => {
   const t = e instanceof Error ? e.message : String(e);
+  if (/HCUTransactionDepthLimitExceeded|0xfc344870/.test(t)) return "Too many people in one call for the privacy network";
   const m = t.match(/(NotOperator|OwnerPaused|PolicyInactive|ScheduleNotDue|ScheduleInactive|NothingToDo|UnknownSchedule|NotAuthorized|insufficient funds)/);
   return m ? m[1] : "The run could not be sent";
 };
@@ -106,16 +111,21 @@ export async function runKeeper(): Promise<KeeperSummary> {
 
       let calls = 0;
       let failure: string | undefined;
+      let size = CHUNK_LINES;
       while (calls < MAX_CALLS_PER_SCHEDULE && Date.now() < deadline) {
         const stillDue = calls === 0 ? true : await publicClient.readContract({ address: payroll, abi: payrollAbi, functionName: "isScheduleDue", args: [owner, id] });
         if (!stillDue) break;
         try {
-          const { request } = await publicClient.simulateContract({ address: payroll, abi: payrollAbi, functionName: "executeSchedule", args: [owner, id, BigInt(CHUNK_LINES)], account });
+          const { request } = await publicClient.simulateContract({ address: payroll, abi: payrollAbi, functionName: "executeSchedule", args: [owner, id, BigInt(size)], account });
           const hash = await walletClient.writeContract(request);
           const receipt = await publicClient.waitForTransactionReceipt({ hash, timeout: 60_000, pollingInterval: 1_000 });
           if (receipt.status !== "success") throw new Error("failed");
           calls++;
-        } catch (e) { failure = short(e); break; }
+        } catch (e) {
+          // Too much for the network in one call: try again with fewer people.
+          if (size > 1 && /HCUTransactionDepthLimitExceeded|0xfc344870/.test(e instanceof Error ? e.message : String(e))) { size = Math.max(1, Math.floor(size / 2)); continue; }
+          failure = short(e); break;
+        }
       }
       if (failure) { summary.failed++; summary.runs.push({ owner: ownerRaw, id: Number(id), status: "failed", calls, reason: failure }); }
       else { summary.ran++; summary.runs.push({ owner: ownerRaw, id: Number(id), status: "ran", calls }); }

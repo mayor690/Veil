@@ -48,7 +48,7 @@ export function DirectBatchSheet({ owner, lines, refresh, onClose }: { owner: Ad
     try {
       const sendLines = todo.map((l) => ({ to: l.to, amount: parseUnits(l.amount, TOKENS.decimals) }));
       const onUpdate = (rs: act.BatchLineResult[]) => setResults((cur) => cur.map((c) => rs.find((r) => r.to.toLowerCase() === c.to.toLowerCase()) ?? c));
-      // Auto-pay: one signature per group of up to 10, and the Auto Pay Agent pays the network fee.
+      // Auto-pay: one signature per group of up to 6, and the Auto Pay Agent pays the network fee.
       const out = feeChoice.auto ? { ...(await relaySend(owner, sendLines, onUpdate)), batched: true } : await act.sendDirectMany(owner, sendLines, DEFAULT_TOKEN, onUpdate);
       setBatched(out.batched);
       const merged = out.results;
@@ -74,7 +74,7 @@ export function DirectBatchSheet({ owner, lines, refresh, onClose }: { owner: Ad
               {running ? <><Loader2 className="size-4 animate-spin" />{stage?.label ?? "Sending"}</> : failed ? "Retry the rest" : `Send · ${usd(total)}`}
             </button>
           )}
-          {!finished && <FeeChoice fee={feeChoice} address={owner} className="mt-2" detail={`You sign once per group of up to 10 people. The Auto Pay Agent pays the network fee.`} />}
+          {!finished && <FeeChoice fee={feeChoice} address={owner} className="mt-2" detail={`You sign once per group of up to 6 people. The Auto Pay Agent pays the network fee.`} />}
           {!finished && <p className="mt-2 text-center text-xs text-muted-foreground">{feeChoice.auto ? "Sent from your private balance. Amounts stay encrypted, even from auto-pay." : "Sent from your private balance. If your wallet can approve them together, you confirm once. Otherwise you confirm each payment."}</p>}
         </div>
       }>
