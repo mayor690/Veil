@@ -5,6 +5,7 @@ import { payrollAbi } from "@/lib/veil/abi";
 import { agentChain } from "@/lib/server/agent-chain";
 import { bookConfigured, cmd } from "@/lib/server/book-store";
 import { needsPro } from "@/lib/server/plan";
+import { notifyAddress, notifyMany } from "@/lib/server/push";
 
 /**
  * Runs automatic payments. For every schedule that is due and whose owner approved the Auto Pay Agent, it sends
@@ -140,9 +141,20 @@ export async function runKeeper(): Promise<KeeperSummary> {
           failure = short(e); break;
         }
       }
-      if (failure) { summary.failed++; summary.runs.push({ owner: ownerRaw, id: Number(id), status: "failed", calls, reason: failure }); }
+      if (failure) {
+        summary.failed++; summary.runs.push({ owner: ownerRaw, id: Number(id), status: "failed", calls, reason: failure });
+        await notifyAddress(ownerRaw, { title: "An automatic payment needs you", body: "It couldn’t run today. Open Veil to see why.", url: "/runs" });
+      }
       else if (nothing) { summary.skipped++; summary.runs.push({ owner: ownerRaw, id: Number(id), status: "skipped", calls, reason: "Already finished." }); }
-      else { summary.ran++; summary.runs.push({ owner: ownerRaw, id: Number(id), status: "ran", calls }); }
+      else {
+        summary.ran++; summary.runs.push({ owner: ownerRaw, id: Number(id), status: "ran", calls });
+        // Plain words only, never an amount: the owner hears it ran, and the people paid hear they were paid.
+        await notifyAddress(ownerRaw, { title: "Automatic payment done", body: "Your scheduled payment was sent.", url: "/runs" });
+        try {
+          const lines = await publicClient.readContract({ address: payroll, abi: payrollAbi, functionName: "getScheduleLines", args: [owner, id] });
+          await notifyMany(lines[0] as string[], { title: "You were paid", body: "A private payment arrived. Open Veil to see it.", url: "/activity?view=received" });
+        } catch { /* the alert is a courtesy */ }
+      }
     } catch (e) {
       // Deleted schedules revert on read. Forget them.
       if (/UnknownSchedule/.test(e instanceof Error ? e.message : "")) { mem.members.delete(m); if (bookConfigured()) await cmd(["SREM", SET_KEY(payroll), m]).catch(() => undefined); }

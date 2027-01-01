@@ -1,6 +1,6 @@
 import { isPro, needsPro } from "@/lib/server/plan";
 import { RELAY_PER_DAY } from "@/lib/plan-shared";
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { isAddress, type Address, type Hex } from "viem";
 import { payrollAbi } from "@/lib/veil/abi";
 import { RELAY_VERSION } from "@/lib/veil/config";
@@ -8,6 +8,7 @@ import { RELAY_MAX_BATCH, relayAbi, type RelayRequest } from "@/lib/veil/relay";
 import { agentChain } from "@/lib/server/agent-chain";
 import { flagOff } from "@/lib/server/admin";
 import { fail, guard, noStore } from "@/lib/server/handle-http";
+import { notifyMany } from "@/lib/server/push";
 import { handlesConfigured, underLimit } from "@/lib/server/handle-store";
 
 export const runtime = "nodejs";
@@ -88,6 +89,8 @@ export async function POST(req: Request) {
     const hash = await walletClient.writeContract(request);
     const receipt = await publicClient.waitForTransactionReceipt({ hash, timeout: 55_000, pollingInterval: 400 });
     if (receipt.status !== "success") return fail("It didn’t go through onchain.", 502);
+    // Tell the people paid, in plain words and never an amount. Fire and forget: it must not slow or break the send.
+    if (body.kind === "send" && Array.isArray(body.recipients)) { const paid = (body.recipients as string[]).filter((r) => r.toLowerCase() !== owner.toLowerCase()); after(() => notifyMany(paid, { title: "You were paid", body: "A private payment arrived. Open Veil to see it.", url: "/activity?view=received" })); }
     return NextResponse.json({ hash }, { headers: noStore });
   } catch (e) {
     const text = e instanceof Error ? e.message : String(e);
