@@ -1,4 +1,5 @@
 "use client";
+import { RecipientPicker } from "@/components/payouts/recipient-picker";
 import { ProBadge } from "@/components/ui/pro-badge";
 import { openUpgrade, useProLocked } from "@/lib/veil/plan";
 import Link from "next/link";
@@ -67,20 +68,18 @@ function Manage({ policy, ctx }: { policy: LivePolicy; ctx: Ctx }) {
             <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary/10 text-primary"><FileUp className="size-[18px]" /></span>
             <span><span className="block text-sm font-medium">Import from a spreadsheet</span><span className="block text-xs text-muted-foreground">Upload a CSV or text file to add many people at once</span></span>
           </button>
-          <form className="flex gap-2" onSubmit={async (e) => { e.preventDefault(); if (isAddress(value) && (await ctx.run(`rec-${policy.id}`, () => act.setRecipient(ctx.address, policy.id, value, true), "Person added"))) setValue(""); }}>
-            <input className="field font-mono text-xs" placeholder="Add a wallet address 0x…" value={value} onChange={(e) => setValue(e.target.value.trim())} aria-label="Wallet address" />
-            <button className={button("secondary", "px-3")} disabled={!isAddress(value) || !!ctx.busy} aria-label="Add person">
-              {ctx.busy === `rec-${policy.id}` ? <Loader2 className="size-4 animate-spin" /> : <UserPlus className="size-4" />}
+          <form className="space-y-2" onSubmit={async (e) => { e.preventDefault(); if (isAddress(value) && (await ctx.run(`rec-${policy.id}`, () => act.setRecipient(ctx.address, policy.id, value, true), "Person added"))) setValue(""); }}>
+            <RecipientPicker owner={ctx.address} allowed={[]} value={value} onChange={(a) => setValue(a)} />
+            <button className={button("secondary", "w-full")} disabled={!isAddress(value) || !!ctx.busy} aria-label="Add person">
+              {ctx.busy === `rec-${policy.id}` ? <Loader2 className="size-4 animate-spin" /> : <UserPlus className="size-4" />}Add person
             </button>
           </form>
         </>
       ) : (
         <form className="space-y-3" onSubmit={async (e) => { e.preventDefault(); if (await ctx.run(`audit-${policy.id}`, () => act.grantPolicyAudit(ctx.address, policy.id, audit), "Proof shared")) setAudit(""); }}>
           <p className="text-xs leading-relaxed text-muted-foreground">This wallet will be able to see this rule’s current limits and spending. You can’t take that back.</p>
-          <div className="flex gap-2">
-            <input className="field font-mono text-xs" placeholder="Wallet address 0x…" value={audit} onChange={(e) => setAudit(e.target.value.trim())} aria-label="Wallet address to share with" />
-            <button className={button("primary", "px-4")} disabled={!isAddress(audit) || !!ctx.busy}>Share</button>
-          </div>
+          <RecipientPicker owner={ctx.address} allowed={[]} value={audit} onChange={(a) => setAudit(a)} />
+          <button className={button("primary", "w-full")} disabled={!isAddress(audit) || !!ctx.busy}>Share</button>
         </form>
       )}
       {importing && (

@@ -60,7 +60,7 @@ export function SessionGate({ children }: { children: React.ReactNode }) {
   }
   if (mode === "unreachable") {
     return (
-      <Notice icon={AlertTriangle} title="Couldn’t reach the network" note={`Your wallet is connected, but ${ACTIVE_NETWORK.name} isn’t answering right now. Nothing is wrong with your money. Check your connection and try again.`}>
+      <Notice icon={AlertTriangle} title="Still connecting" note={`Your wallet is connected, but ${ACTIVE_NETWORK.name} hasn’t answered yet. Veil keeps trying and will open by itself. Nothing is wrong with your money.`}>
         <button type="button" className={button("primary", "w-full py-3")} onClick={() => void wallet.refresh()}><RefreshCw className="size-4" />Try again</button>
         <button type="button" className={button("ghost", "w-full")} onClick={() => wallet.disconnect()}>Sign out</button>
       </Notice>

@@ -88,3 +88,27 @@ describe("spreadsheet export", () => {
     assert.equal(toCsv([["a,b", 'say "hi"']]), '"a,b","say ""hi"""');
   });
 });
+
+import { dayaLabel } from "@/lib/daya-shared";
+import { appMode } from "@/lib/veil/app-mode";
+
+describe("naira top-up wording", () => {
+  it("never says money went to your bank when you bought USDC", () => {
+    assert.equal(dayaLabel("completed", "buy").label, "USDC added");
+    assert.equal(dayaLabel("completed", "buy", true).label, "Test top-up done");
+    assert.equal(dayaLabel("completed", "sell").label, "Sent to your bank");
+    assert.equal(dayaLabel("completed").label, "Sent to your bank");
+  });
+});
+
+describe("what the app shows on reopen", () => {
+  const base = { settled: true, hasContract: true, unreachable: false, onNetwork: true, demoChosen: false };
+  it("keeps loading until the saved wallet is back", () => {
+    assert.equal(appMode({ ...base, settled: false, connected: true }), "loading");
+  });
+  it("never shows sample data to a connected wallet", () => {
+    assert.equal(appMode({ ...base, connected: true, demoChosen: true }), "live");
+    assert.equal(appMode({ ...base, connected: false, demoChosen: true }), "demo");
+    assert.equal(appMode({ ...base, connected: false }), "guest");
+  });
+});

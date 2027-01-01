@@ -36,6 +36,17 @@ let currentAddr = "";
 let listening = false;
 let autoTried = false;
 
+/** A wallet that is waking up (an installed app or a wallet browser that was just reopened) can answer slowly, or not at all at first. */
+const within = <T,>(p: Promise<T>, ms: number, fallback: T) => Promise.race([p, new Promise<T>((resolve) => window.setTimeout(() => resolve(fallback), ms))]);
+let retryTimer: ReturnType<typeof setTimeout> | undefined;
+let retries = 0;
+/** Keep asking a wallet that hasn't answered yet, so the app recovers on its own instead of asking you to tap "Try again". */
+function scheduleRetry(address: string) {
+  if (retryTimer || retries >= 40) return;
+  retries++;
+  retryTimer = setTimeout(() => { retryTimer = undefined; void refreshInfo(address, true); }, 2500);
+}
+
 function refreshInfo(address: string, force = false): Promise<void> {
   if (!address.startsWith("0x")) {
     if (info.addr) {
@@ -48,10 +59,11 @@ function refreshInfo(address: string, force = false): Promise<void> {
   if (!force && info.addr === address && Date.now() - lastAt < 8000) return Promise.resolve();
   inflight = (async () => {
     try {
-      const [c, b] = await Promise.all([getChainId(), getNativeBalance(address)]);
+      const [c, b] = await Promise.all([within(getChainId(), 6000, null), within(getNativeBalance(address), 6000, null)]);
       info = { addr: address, chainId: c, balance: c === ACTIVE_NETWORK.id ? b : null };
       lastAt = Date.now();
       emit();
+      if (c === null) scheduleRetry(address); else retries = 0;
     } finally {
       inflight = null;
     }
@@ -102,7 +114,14 @@ export function useWallet() {
   const [error, setError] = useState("");
   const [hasProvider, setHasProvider] = useState(true);
 
-  const refresh = useCallback(() => refreshInfo(address, true), [address]);
+  const refresh = useCallback(() => { retries = 0; return refreshInfo(address, true); }, [address]);
+  // Coming back to the app (or the wallet browser) is the moment a sleeping wallet is most likely to answer.
+  useEffect(() => {
+    if (!live) return;
+    const onVisible = () => { if (document.visibilityState === "visible" && info.chainId === null) { retries = 0; void refreshInfo(address, true); } };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [live, address]);
 
   // A saved wallet is still being brought back (common when opening the installed app). Give it a few seconds,
   // so the app shows a loader instead of sample data, and never waits forever if no wallet is available.
@@ -110,7 +129,7 @@ export function useWallet() {
   useEffect(() => {
     setGaveUp(false);
     if (!live) return;
-    const t = window.setTimeout(() => setGaveUp(true), 9000);
+    const t = window.setTimeout(() => setGaveUp(true), 20_000);
     return () => window.clearTimeout(t);
   }, [live, address]);
   // A Google or email sign-in is in progress (it can leave the page and come back). Treat that like a wallet coming back,
