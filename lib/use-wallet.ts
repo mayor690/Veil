@@ -6,6 +6,7 @@ import { ACTIVE_NETWORK } from "./chains";
 import { useStore } from "./store";
 import { openConnect } from "./connect-ui";
 import { privyEnabled, usePrivyRequested } from "./privy-ui";
+import { getAddress, isAddress } from "viem";
 import {
   clearActiveProvider,
   disconnectWallet,
@@ -99,12 +100,15 @@ function listen(setWallet: (patch: { wallet: string }) => void) {
 }
 
 /** Re-read the chain and balance, for example after a hosted sign-in provider is set. */
+const checksummed = (a: string) => (isAddress(a) ? getAddress(a) : a);
+
 export const refreshWallet = () => refreshInfo(currentAddr, true);
 export const attachWalletListeners = (setWallet: (patch: { wallet: string }) => void) => listen(setWallet);
 
 export function useWallet() {
   const [state, update] = useStore();
-  const address = state?.wallet ?? "";
+  // Always the checksummed form. Some wallets give it in lowercase, and every signed request names the address in its text.
+  const address = checksummed(state?.wallet ?? "");
   const live = address.startsWith("0x");
   const fresh = info.addr === address;
   const snapInfo = useSyncExternalStore(subscribe, () => info, () => info);
