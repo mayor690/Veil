@@ -1,6 +1,6 @@
 "use client";
 import { getPrivyAccessToken } from "@/lib/privy-ui";
-import { humanToken } from "@/lib/veil/human";
+import { humanProblem, humanToken } from "@/lib/veil/human";
 import { usdcAbi } from "@/lib/veil/abi";
 import { DEFAULT_TOKEN } from "@/lib/veil/tokens";
 import { usePlan } from "@/lib/veil/plan";
@@ -80,7 +80,42 @@ export async function asPlanPayment<T>(fn: () => Promise<T>): Promise<T> {
   try { return await fn(); } finally { purpose = undefined; }
 }
 
+let reason: string | undefined;
+/** Why the last attempt to cover a network fee did not work, in plain words. */
+export const sponsorReason = () => reason;
+
+const FAUCET = "https://www.bnbchain.org/en/testnet-faucet";
+/** Less than this and a wallet cannot pay for even the smallest call. */
+const CANNOT_PAY = 20_000_000_000_000n; // 0.00002
+
+/** Plain words for why the quick safety check did not finish. */
+function humanWhy(code?: string): string {
+  if (code === "load") return "The quick safety check couldn’t load. Check your connection, or open Veil in your usual browser.";
+  if (code === "timeout") return "The quick safety check took too long.";
+  if (code && /^(110200|110100|110110|400020|400070)/.test(code)) return "The quick safety check isn’t set up for this website address yet.";
+  return "The quick safety check didn’t finish.";
+}
+
+/**
+ * Best effort: cover the network fee if Veil can. If it can't and the wallet has no test BNB at all, say why and stop
+ * before the wallet asks for a payment it could never afford. Anything else carries on and the wallet pays as usual.
+ */
 export async function sponsorFor(account: Address, calls: Call[]): Promise<SponsorOutcome> {
+  reason = undefined;
+  const outcome = await sponsorTry(account, calls);
+  if (outcome === "failed" || outcome === "limit" || outcome === "off") {
+    if (ACTIVE_NETWORK.testnet) {
+      const have = await publicClient.getBalance({ address: account }).catch(() => CANNOT_PAY);
+      if (have < CANNOT_PAY) {
+        const why = reason ?? (outcome === "off" ? "Veil isn’t covering the network fee for this action." : "Veil couldn’t cover the network fee this time.");
+        throw new Error(`${why} This wallet has no test BNB, so it can’t pay the network fee. Get a little from the BNB Chain faucet (${FAUCET}), then try again.`);
+      }
+    }
+  }
+  return outcome;
+}
+
+async function sponsorTry(account: Address, calls: Call[]): Promise<SponsorOutcome> {
   try {
     if (!ACTIVE_NETWORK.testnet) return (last = "off");
     const forPlan = purpose === "plan";
@@ -91,7 +126,7 @@ export async function sponsorFor(account: Address, calls: Call[]): Promise<Spons
     if (balance >= SPONSOR_COMFORT) return (last = "enough");
     setStage("sponsoring");
     const token = await session(account);
-    if (!token) return (last = "failed");
+    if (!token) { reason = "Veil couldn’t confirm this wallet for the free network fee."; return (last = "failed"); }
     // A Google or email sign-in lets Veil give each account one setup top-up, however many wallets it makes.
     const identity = await getPrivyAccessToken();
     const post = (human?: string) => fetch("/api/sponsor", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ intents: calls.map(intentOf), ...(forPlan ? { purpose: "plan" } : {}), ...(human ? { human } : {}), ...(identity ? { identity } : {}) }), cache: "no-store" });
@@ -99,15 +134,15 @@ export async function sponsorFor(account: Address, calls: Call[]): Promise<Spons
     // Free top-ups can ask for a quick "are you a person" check. It is invisible for most people.
     if (res.status === 428 && status.human) {
       const proof = await humanToken(status.human);
-      if (!proof) return (last = "failed");
+      if (!proof) { reason = humanWhy(humanProblem()); return (last = "failed"); }
       res = await post(proof);
     }
-    if (res.status === 401) { localStorage.removeItem(tokenKey(account)); return (last = "failed"); }
+    if (res.status === 401) { localStorage.removeItem(tokenKey(account)); reason = "Veil couldn’t confirm this wallet for the free network fee."; return (last = "failed"); }
     const data = await res.json().catch(() => ({}));
     statuses.delete(account.toLowerCase());
-    if (!res.ok) return (last = (data as { reason?: string }).reason === "limit" ? "limit" : "failed");
+    if (!res.ok) { reason = typeof (data as { error?: string }).error === "string" ? (data as { error: string }).error.replace(/ You’ll pay the fee for this one\.?$/, "") : undefined; return (last = (data as { reason?: string }).reason === "limit" ? "limit" : "failed"); }
     return (last = (data as { funded?: boolean }).funded ? "funded" : "covered");
-  } catch { return (last = "failed"); }
+  } catch { reason = reason ?? "Veil couldn’t reach the fee service."; return (last = "failed"); }
   finally { setStage(null); }
 }
 

@@ -25,6 +25,7 @@ import { notify } from "@/lib/toast";
 import { usePendingApprovals } from "@/lib/veil/pending";
 import type { LivePayment, LivePolicy } from "@/lib/veil/reads";
 import { useRevealed } from "@/lib/veil/revealed";
+import { RecipientPicker } from "@/components/payouts/recipient-picker";
 import { usePayroll } from "@/lib/veil/use-live";
 import { shortAddress } from "@/lib/wallet";
 import { PeekButton, RevealButton, Secret } from "./secret";
@@ -123,9 +124,10 @@ function ShareProof({ p, me, name, run, busy, slips }: { p: LivePayment; me: Add
           <Link2 className="size-3.5" />Copy proof link
         </button>
       )}
-      <form className="flex w-full gap-2" onSubmit={async (e) => { e.preventDefault(); if (await run(`audit-${p.id}`, () => share(other), "Proof shared")) { setOther(""); setOpen(false); } }}>
-        <input className="field font-mono text-xs" placeholder="Another wallet: 0x…" value={other} onChange={(e) => setOther(e.target.value)} aria-label="Wallet address to share with" />
-        <button className={button("primary", "px-3")} disabled={!isAddress(other) || !!busy}>Share</button>
+      <form className="w-full space-y-2" onSubmit={async (e) => { e.preventDefault(); if (await run(`audit-${p.id}`, () => share(other), "Proof shared")) { setOther(""); setOpen(false); } }}>
+        <p className="text-xs text-muted-foreground">Share with someone else: search a name, @username or wallet address.</p>
+        <RecipientPicker owner={me} allowed={[]} value={other} onChange={(a) => setOther(a)} />
+        <button className={button("primary", "w-full")} disabled={!isAddress(other) || !!busy}>Share</button>
       </form>
     </div>
   );

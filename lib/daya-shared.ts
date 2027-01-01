@@ -56,9 +56,10 @@ export type BuyTarget = {
 };
 
 /** Plain words for a state. */
-export function dayaLabel(state?: string): { label: string; tone: "neutral" | "success" | "warning" } {
+export function dayaLabel(state?: string, kind: "buy" | "sell" = "sell", test = false): { label: string; tone: "neutral" | "success" | "warning" } {
   switch (state) {
-    case "completed": return { label: "Sent to your bank", tone: "success" };
+    // Buying: your naira went to Daya and the USDC came to you. Selling: Daya sends naira to your bank.
+    case "completed": return { label: kind === "buy" ? (test ? "Test top-up done" : "USDC added") : "Sent to your bank", tone: "success" };
     case "flagged": return { label: "Under review", tone: "warning" };
     case "failed": return { label: "Failed", tone: "warning" };
     default: return { label: "Pending", tone: "neutral" };

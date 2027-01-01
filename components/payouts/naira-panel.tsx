@@ -114,7 +114,7 @@ export function NairaPanel({ address, sandbox, onMove }: { address: Address; san
   }
 
   const state = deposit?.state;
-  const label = dayaLabel(state);
+  const label = dayaLabel(state, "buy", sandbox);
   const arrived = state === "completed" && !sandbox && t && baseline.current !== undefined && t.usdc > baseline.current;
 
   if (target) {
@@ -183,7 +183,7 @@ export function NairaPanel({ address, sandbox, onMove }: { address: Address; san
           <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border">
             {history.slice(0, 5).map((r) => {
               const expired = ["waiting", "pending"].includes(r.state) && !!r.expiresAt && Date.parse(r.expiresAt) < Date.now();
-              const word = expired ? { label: "Expired", tone: "neutral" as const } : r.state === "waiting" ? { label: "Waiting for transfer", tone: "neutral" as const } : dayaLabel(r.state);
+              const word = expired ? { label: "Expired", tone: "neutral" as const } : r.state === "waiting" ? { label: "Waiting for transfer", tone: "neutral" as const } : dayaLabel(r.state, "buy", r.sandbox);
               const canOpen = !expired && ["waiting", "pending"].includes(r.state);
               return (
                 <li key={r.id} className="flex min-h-14 items-center gap-3 px-4 py-2.5 text-sm">

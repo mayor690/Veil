@@ -75,7 +75,23 @@ export function dueLabel(run: PayRun): { text: string; tone: "warning" | "primar
   return { text: new Date(parse(run.nextDue)).toLocaleDateString(undefined, { month: "short", day: "numeric" }), tone: "neutral" };
 }
 
-export const isDueSoon = (run: PayRun) => !run.done && daysUntil(run.nextDue) <= 3;
+/** Due within three days and waiting on you. An automatic run is paid by the Auto Pay Agent, so it never asks for a review. */
+export const isDueSoon = (run: PayRun) => !run.done && !run.scheduleId && daysUntil(run.nextDue) <= 3;
+
+/**
+ * What a saved run should look like after the chain moved on. The Auto Pay Agent pays an automatic run without this
+ * device knowing, so the local copy is brought in line with the schedule onchain: a finished one-time schedule is done,
+ * a recurring one takes the next due date. Returns undefined when nothing changed.
+ */
+export function reconcileRun(run: PayRun, s: { cadence: number; nextDue: number; runsDone: number; active: boolean }): PayRun | undefined {
+  if (!run.scheduleId || run.done) return undefined;
+  if (s.cadence === 0 && s.runsDone > 0) return { ...run, done: true, lastRun: run.lastRun ?? run.nextDue, updatedAt: Date.now() };
+  if (s.cadence !== 0 && s.nextDue > 0) {
+    const next = toISODate(new Date(s.nextDue * 1000));
+    if (next > run.nextDue) return { ...run, nextDue: next, lastRun: run.nextDue, updatedAt: Date.now() };
+  }
+  return undefined;
+}
 export const runTotal = (run: PayRun) => run.lines.reduce((n, l) => n + (Number(l.amount) || 0), 0);
 
 export type Occurrence = { run: PayRun; date: string; days: number };

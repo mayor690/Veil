@@ -14,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { ChainBadge } from "@/components/chain-badge";
 import { CurrencySheet } from "@/components/currency-sheet";
 import { PermissionCard } from "@/components/payouts/permission-card";
+import { LockdownCard } from "@/components/settings/lockdown-card";
 import { RecoveryCard } from "@/components/recovery-card";
 import { BackupCard } from "@/components/payees/backup-card";
 import { HandleCard } from "@/components/settings/handle-card";
@@ -157,6 +158,7 @@ export default function Settings() {
               {w.address && !w.demo && <NewPayeeCard address={w.address as Address} />}
               <SecurityCard />
               <PermissionCard />
+              <LockdownCard />
               <Section title="Privacy">
                 <Line title="Hide amounts when I leave this tab" note="Amounts show after you sign in. Turn this on to hide them whenever you switch away.">
                   <Switch label="Hide amounts when I leave this tab" on={privacy.hideWhenAway} onChange={() => update({ privacy: { ...privacy, hideWhenAway: !privacy.hideWhenAway } })} />

@@ -132,6 +132,8 @@ const SETUP_BUNDLE_GAS = 1_800_000n;
 const SETUP_MIN_TOPUP = parseEther("0.00003");
 const SETUP_IP_PER_DAY = 5;
 /** Strict mode: only Google or email sign-ins get the free setup top-up, one per account. Off by default. */
+/** When on, every free network fee (not just the first setup) is for signed-in Google or email accounts only. Off by default. */
+const sponsorNeedsSignin = () => process.env.SPONSOR_REQUIRE_SIGNIN?.trim().toLowerCase() === "true";
 const setupNeedsSignin = () => process.env.SETUP_REQUIRE_SIGNIN?.trim().toLowerCase() === "true";
 const SETUP_DAILY_BUDGET_WEI = parseEther(process.env.SETUP_GAS_BUDGET?.trim() || "0.1");
 const setupBudgetKey = () => `veil:sp:setupbudget:${day()}`;
@@ -201,6 +203,7 @@ export async function fund(addressRaw: string, intents: Checked & { ok: true }, 
 
   // Ongoing top-ups get the same guards as the others: the quick check when it is switched on, and a cap per network
   // connection. A new wallet is free to make, so a per-wallet limit alone would not stop someone making many.
+  if (sponsorNeedsSignin() && !(await identity?.())) return { ok: false, status: 403, reason: "limit", error: "Free network fees are for accounts signed in with Google or email. You’ll pay the fee for this one." };
   if (human && !(await human())) return { ok: false, status: 428, reason: "human", error: "A quick check is needed first." };
   if (ip && !(await underLimit("ongoing-drip-net", networkKey(ip) ?? ip, ONGOING_NET_PER_DAY, 86_400))) return { ok: false, status: 429, reason: "limit", error: "Too many fee top-ups from this network today. You’ll pay the fee for this one." };
 

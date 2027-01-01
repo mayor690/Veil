@@ -5,7 +5,7 @@ import { useSyncExternalStore } from "react";
  * Security activity seen on this device: sign-ins and sign-outs, sending permission changes, and proofs shared.
  * It is kept in this browser only. Veil has no server that can see other devices.
  */
-export type SecurityKind = "sign-in" | "sign-out" | "permission-on" | "permission-off" | "proof-shared";
+export type SecurityKind = "sign-in" | "sign-out" | "permission-on" | "permission-off" | "proof-shared" | "agent-on" | "agent-off" | "lockdown";
 export type SecurityEvent = { id: string; at: number; kind: SecurityKind; detail?: string };
 
 const KEY = "veil:security";

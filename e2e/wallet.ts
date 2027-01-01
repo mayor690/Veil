@@ -1,0 +1,46 @@
+import type { Page } from "@playwright/test";
+
+export const ADDRESS = "0x1111111111111111111111111111111111111111";
+
+type Options = {
+  /** Make chain and balance questions take this long to answer (ms). */
+  delay?: number;
+  /** A wallet that is not answering yet. Flip `window.__walletUp = true` in the page to wake it. */
+  asleep?: boolean;
+  /** Act as if this wallet was connected here before, as when the installed app is reopened. */
+  remembered?: boolean;
+};
+
+/** Puts a stand-in wallet in the page, the way a browser wallet announces itself. It never signs or sends anything real. */
+export async function stubWallet(page: Page, { delay = 0, asleep = false, remembered = false }: Options = {}) {
+  await page.addInitScript(({ address, delay, asleep, remembered }) => {
+    const w = window as unknown as Record<string, unknown>;
+    w.__walletUp = !asleep;
+    const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    const provider = {
+      isMetaMask: false,
+      async request({ method }: { method: string }) {
+        if (method === "eth_chainId" || method === "eth_getBalance") {
+          await sleep(delay);
+          if (!w.__walletUp) { await sleep(60_000); throw new Error("not ready"); }
+          return method === "eth_chainId" ? "0x61" : "0x0";
+        }
+        if (method === "eth_accounts" || method === "eth_requestAccounts") return [address];
+        if (method === "wallet_switchEthereumChain" || method === "wallet_addEthereumChain") return null;
+        if (method === "personal_sign" || method === "eth_signTypedData_v4") return "0x" + "11".repeat(65);
+        throw new Error(`unsupported in the stand-in wallet: ${method}`);
+      },
+      on() {}, removeListener() {},
+    };
+    window.addEventListener("eip6963:requestProvider", () => {
+      window.dispatchEvent(new CustomEvent("eip6963:announceProvider", { detail: Object.freeze({ info: { uuid: "test-wallet", name: "Test wallet", rdns: "test.veil.wallet", icon: "" }, provider }) }));
+    });
+    if (remembered) {
+      try {
+        localStorage.setItem("veil:wallet", "test.veil.wallet");
+        const saved = JSON.parse(localStorage.getItem("veil:v1") ?? "{}");
+        localStorage.setItem("veil:v1", JSON.stringify({ policies: [], onboarded: true, demo: false, decisions: {}, ...saved, wallet: address }));
+      } catch { /* storage blocked */ }
+    }
+  }, { address: ADDRESS, delay, asleep, remembered });
+}

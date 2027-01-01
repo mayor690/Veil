@@ -6,6 +6,7 @@ import { logsClient, publicClient } from "./clients";
 import { PAYROLL_ADDRESS } from "./config";
 import { usePayrollV2 } from "./version";
 import { createLocalStore } from "@/lib/local-store";
+import { touchBook } from "./book-meta";
 import type { LivePayment } from "./reads";
 
 export type SharedProof = { id: number; owner: Address; at: number };
@@ -14,10 +15,13 @@ export type SharedProof = { id: number; owner: Address; at: number };
 export type ShareRecord = { id: number; auditor: Address; at: number };
 const mine = createLocalStore<ShareRecord[]>("veil:shared-by-me", []);
 export const useSharedByMe = mine.useStoreValue;
+/** For the encrypted backup, so who you shared with (and their countdowns) comes back on a new device. */
+export const sharesStore = mine;
 export function rememberShare(owner: Address, id: number, auditor: string) {
   const list = mine.get(owner);
   if (list.some((r) => r.id === id && r.auditor.toLowerCase() === auditor.toLowerCase())) return;
   mine.set(owner, [{ id, auditor: getAddress(auditor), at: Date.now() }, ...list].slice(0, 300));
+  touchBook(owner);
 }
 
 /** Tell the index about a share so the other wallet sees it quickly. Best effort: the share itself is already onchain. */

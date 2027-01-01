@@ -5,6 +5,7 @@ import { payrollAbi } from "@/lib/veil/abi";
 import { agentChain } from "@/lib/server/agent-chain";
 import { bookConfigured, cmd } from "@/lib/server/book-store";
 import { needsPro } from "@/lib/server/plan";
+import { notifyAddress, notifyMany } from "@/lib/server/push";
 
 /**
  * Runs automatic payments. For every schedule that is due and whose owner approved the Auto Pay Agent, it sends
@@ -36,6 +37,13 @@ const CURSOR_KEY = (p: string) => `veil:keeper:cursor:${p.toLowerCase()}`;
 export const LAST_KEY = "veil:keeper:last";
 
 const scheduleCreated = parseAbiItem("event ScheduleCreated(address indexed owner, uint256 indexed id, uint256 indexed policyId, uint8 cadence, uint64 nextDue)");
+
+/**
+ * The run is already finished or was finished by someone else. The node that answers our reads can be a block behind the
+ * node that mined our last call, so right after a finishing call it may still say "due" and the next call reverts with
+ * one of these. That is a finished run, not a failure.
+ */
+export const alreadyDone = (e: unknown) => /NothingToDo|ScheduleInactive|ScheduleNotDue/.test(e instanceof Error ? e.message : String(e));
 
 const short = (e: unknown) => {
   const t = e instanceof Error ? e.message : String(e);
@@ -110,10 +118,13 @@ export async function runKeeper(): Promise<KeeperSummary> {
       if (proNeeded.get(ownerRaw)) { summary.skipped++; summary.runs.push({ owner: ownerRaw, id: Number(id), status: "skipped", calls: 0, reason: "Automatic payments are part of Veil Pro." }); continue; }
 
       let calls = 0;
+      let nothing = false;
       let failure: string | undefined;
       let size = CHUNK_LINES;
+      let lastBlock: bigint | undefined;
       while (calls < MAX_CALLS_PER_SCHEDULE && Date.now() < deadline) {
-        const stillDue = calls === 0 ? true : await publicClient.readContract({ address: payroll, abi: payrollAbi, functionName: "isScheduleDue", args: [owner, id] });
+        // Ask again from the block our last call landed in, so a node that is a moment behind can't say "still due".
+        const stillDue = calls === 0 ? true : await publicClient.readContract({ address: payroll, abi: payrollAbi, functionName: "isScheduleDue", args: [owner, id], ...(lastBlock ? { blockNumber: lastBlock } : {}) }).catch(() => publicClient.readContract({ address: payroll, abi: payrollAbi, functionName: "isScheduleDue", args: [owner, id] }));
         if (!stillDue) break;
         try {
           const { request } = await publicClient.simulateContract({ address: payroll, abi: payrollAbi, functionName: "executeSchedule", args: [owner, id, BigInt(size)], account });
@@ -121,14 +132,29 @@ export async function runKeeper(): Promise<KeeperSummary> {
           const receipt = await publicClient.waitForTransactionReceipt({ hash, timeout: 60_000, pollingInterval: 1_000 });
           if (receipt.status !== "success") throw new Error("failed");
           calls++;
+          lastBlock = receipt.blockNumber;
         } catch (e) {
           // Too much for the network in one call: try again with fewer people.
           if (size > 1 && /HCUTransactionDepthLimitExceeded|0xfc344870/.test(e instanceof Error ? e.message : String(e))) { size = Math.max(1, Math.floor(size / 2)); continue; }
+          // Finished between our check and our call: that is success if we ran at least one chunk, and nothing to do if not.
+          if (alreadyDone(e)) { if (calls === 0) nothing = true; break; }
           failure = short(e); break;
         }
       }
-      if (failure) { summary.failed++; summary.runs.push({ owner: ownerRaw, id: Number(id), status: "failed", calls, reason: failure }); }
-      else { summary.ran++; summary.runs.push({ owner: ownerRaw, id: Number(id), status: "ran", calls }); }
+      if (failure) {
+        summary.failed++; summary.runs.push({ owner: ownerRaw, id: Number(id), status: "failed", calls, reason: failure });
+        await notifyAddress(ownerRaw, { title: "An automatic payment needs you", body: "It couldn’t run today. Open Veil to see why.", url: "/runs" });
+      }
+      else if (nothing) { summary.skipped++; summary.runs.push({ owner: ownerRaw, id: Number(id), status: "skipped", calls, reason: "Already finished." }); }
+      else {
+        summary.ran++; summary.runs.push({ owner: ownerRaw, id: Number(id), status: "ran", calls });
+        // Plain words only, never an amount: the owner hears it ran, and the people paid hear they were paid.
+        await notifyAddress(ownerRaw, { title: "Automatic payment done", body: "Your scheduled payment was sent.", url: "/runs" });
+        try {
+          const lines = await publicClient.readContract({ address: payroll, abi: payrollAbi, functionName: "getScheduleLines", args: [owner, id] });
+          await notifyMany(lines[0] as string[], { title: "You were paid", body: "A private payment arrived. Open Veil to see it.", url: "/activity?view=received" });
+        } catch { /* the alert is a courtesy */ }
+      }
     } catch (e) {
       // Deleted schedules revert on read. Forget them.
       if (/UnknownSchedule/.test(e instanceof Error ? e.message : "")) { mem.members.delete(m); if (bookConfigured()) await cmd(["SREM", SET_KEY(payroll), m]).catch(() => undefined); }

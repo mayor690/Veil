@@ -143,7 +143,7 @@ async function relayChunks(owner: Address, lines: { to: Address; amount: bigint 
   const publish = () => onUpdate?.(results.map((r) => ({ ...r })));
   // Read the rate fresh, and never guess: if it can't be read, nothing is sent.
   const bps = await readQuickFeeBps();
-  // Small groups: the privacy network limits how much one transaction may compute. With a fee each person costs more.
+  // Fewer people per transaction while the fee is on: each person costs more private computation. The network caps one transaction.
   const size = bps > 0 ? FEE_CHUNK : RELAY_SAFE_BATCH;
   for (let i = 0; i < lines.length; i += size) {
     const chunk = lines.slice(i, i + size);

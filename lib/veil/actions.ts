@@ -247,8 +247,11 @@ export const setPolicyActive = (account: Address, id: number, active: boolean) =
 export const setRecipient = (account: Address, id: number, recipient: Address, allowed: boolean) =>
   send(account, { address: payroll(), abi: payrollAbi, functionName: "setRecipient", args: [BigInt(id), recipient, allowed] });
 
-export const setAgent = (account: Address, agent: Address, allowed: boolean) =>
-  send(account, { address: payroll(), abi: payrollAbi, functionName: "setAgent", args: [agent, allowed] });
+export const setAgent = async (account: Address, agent: Address, allowed: boolean) => {
+  const tx = await send(account, { address: payroll(), abi: payrollAbi, functionName: "setAgent", args: [agent, allowed] });
+  logSecurity(allowed ? "agent-on" : "agent-off", deviceName());
+  return tx;
+};
 
 export const setPaused = (account: Address, value: boolean) =>
   send(account, { address: payroll(), abi: payrollAbi, functionName: "setPaused", args: [value] });

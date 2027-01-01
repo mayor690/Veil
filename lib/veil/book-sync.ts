@@ -7,12 +7,13 @@ import { decryptJson, encryptJson, keyFromSignature, keyMessage } from "@/lib/ve
 import { payeeStore, type Payee } from "@/lib/veil/book";
 import { profileStore } from "@/lib/veil/profile";
 import { runsStore, type PayRun } from "@/lib/veil/runs";
+import { sharesStore, type ShareRecord } from "@/lib/veil/proofs";
 import { withTimeout } from "@/lib/veil/timeout";
 import { notify } from "@/lib/toast";
 import { rememberedWalletId } from "@/lib/wallet";
 
 /** What a backup holds. Add fields here and old backups still load. */
-type BookData = { v: 1; updatedAt: number; payees: Payee[]; profileName: string; profileHandle?: string; profileHandlePublic?: boolean; /** Saved pay runs. Older backups don't have them. */ runs?: PayRun[] };
+type BookData = { v: 1; updatedAt: number; payees: Payee[]; profileName: string; profileHandle?: string; profileHandlePublic?: boolean; /** Saved pay runs. Older backups don't have them. */ runs?: PayRun[]; /** Who you shared payment proofs with. Their countdowns are read from the chain. Older backups don't have them. */ shares?: ShareRecord[] };
 
 export type BackupPhase = "off" | "working" | "synced" | "error" | "unavailable";
 export type BackupState = { phase: BackupPhase; message?: string; at?: number };
@@ -91,6 +92,17 @@ const cleanRuns = (runs: unknown): PayRun[] =>
     ? runs.filter((r): r is PayRun => !!r && typeof r.id === "string" && typeof r.name === "string" && typeof r.nextDue === "string" && Array.isArray(r.lines)
         && r.lines.every((l: { to?: unknown; amount?: unknown }) => typeof l?.to === "string" && typeof l?.amount === "string")).slice(0, 200)
     : [];
+/** Keep only well-formed shares from a backup or file. */
+const cleanShares = (shares: unknown): ShareRecord[] =>
+  Array.isArray(shares)
+    ? shares.filter((s): s is ShareRecord => !!s && Number.isInteger(s.id) && s.id > 0 && typeof s.auditor === "string" && /^0x[0-9a-fA-F]{40}$/.test(s.auditor) && Number.isFinite(s.at)).slice(0, 300)
+    : [];
+/** The same share on two devices is one share. Newest first. */
+const mergeShares = (a: ShareRecord[], b: ShareRecord[]) => {
+  const by = new Map<string, ShareRecord>();
+  for (const s of [...a, ...b]) { const k = `${s.id}:${s.auditor.toLowerCase()}`; const had = by.get(k); if (!had || s.at > had.at) by.set(k, s); }
+  return [...by.values()].sort((x, y) => y.at - x.at).slice(0, 300);
+};
 /** The same run on two devices: keep the one changed last. Runs only on one side are kept. */
 const mergeRuns = (primary: PayRun[], other: PayRun[]) => {
   const byId = new Map(primary.map((r) => [r.id, r] as const));
@@ -100,11 +112,12 @@ const mergeRuns = (primary: PayRun[], other: PayRun[]) => {
 
 function readLocal(owner: Address): BookData {
   const p = profileStore.get(owner);
-  return { v: 1, updatedAt: readMeta(owner).updatedAt || Date.now(), payees: payeeStore.get(owner), profileName: p.name, profileHandle: p.handle, profileHandlePublic: p.handlePublic, runs: runsStore.get(owner) };
+  return { v: 1, updatedAt: readMeta(owner).updatedAt || Date.now(), payees: payeeStore.get(owner), profileName: p.name, profileHandle: p.handle, profileHandlePublic: p.handlePublic, runs: runsStore.get(owner), shares: sharesStore.get(owner) };
 }
-function applyLocal(owner: Address, data: Pick<BookData, "payees" | "profileName" | "profileHandle" | "profileHandlePublic" | "runs">) {
+function applyLocal(owner: Address, data: Pick<BookData, "payees" | "profileName" | "profileHandle" | "profileHandlePublic" | "runs" | "shares">) {
   payeeStore.set(owner, data.payees);
   if (data.runs) runsStore.set(owner, cleanRuns(data.runs));
+  if (data.shares) sharesStore.set(owner, cleanShares(data.shares));
   profileStore.set(owner, { name: data.profileName, handle: data.profileHandle, handlePublic: data.profileHandlePublic });
 }
 
@@ -133,10 +146,10 @@ export async function syncNow(owner: Address): Promise<void> {
     let needsUpload = false;
     if (remote && remoteNewer && !localDirty && meta.syncedAt) {
       // Nothing changed here, so take the newer backup. An older backup without runs keeps the runs on this device.
-      merged = remote.runs === undefined ? { ...remote, runs: local.runs } : remote;
-      needsUpload = remote.runs === undefined && (local.runs?.length ?? 0) > 0;
+      merged = { ...remote, runs: remote.runs === undefined ? local.runs : remote.runs, shares: remote.shares === undefined ? local.shares : mergeShares(cleanShares(remote.shares), local.shares ?? []) };
+      needsUpload = (remote.runs === undefined && (local.runs?.length ?? 0) > 0) || (remote.shares === undefined && (local.shares?.length ?? 0) > 0);
     } else if (remote && (remoteNewer || !meta.syncedAt)) {
-      merged = { v: 1, updatedAt: Date.now(), payees: mergePayees(remote.payees, local.payees), profileName: remote.profileName || local.profileName, profileHandle: remote.profileHandle || local.profileHandle, profileHandlePublic: remote.profileHandle ? remote.profileHandlePublic : local.profileHandlePublic , runs: mergeRuns(cleanRuns(remote.runs), local.runs ?? []) }; // both sides changed, keep everyone
+      merged = { v: 1, updatedAt: Date.now(), payees: mergePayees(remote.payees, local.payees), profileName: remote.profileName || local.profileName, profileHandle: remote.profileHandle || local.profileHandle, profileHandlePublic: remote.profileHandle ? remote.profileHandlePublic : local.profileHandlePublic , runs: mergeRuns(cleanRuns(remote.runs), local.runs ?? []), shares: mergeShares(cleanShares(remote.shares), local.shares ?? []) }; // both sides changed, keep everyone
     } else if (!remote || localDirty) {
       merged = local; // this device is the newest
     }
@@ -254,9 +267,11 @@ export function exportBook(owner: Address): string {
 export function importBook(owner: Address, text: string): number {
   const parsed = JSON.parse(text) as Partial<BookData> & { app?: string };
   const incoming = Array.isArray(parsed.payees) ? parsed.payees.filter((p) => p && typeof p.address === "string" && typeof p.name === "string") : [];
-  if (parsed.app !== "veil" || (!incoming.length && !parsed.profileName && !cleanRuns((parsed as { runs?: unknown }).runs).length)) throw new Error("That file isn't a Veil contacts export.");
+  if (parsed.app !== "veil" || (!incoming.length && !parsed.profileName && !cleanRuns((parsed as { runs?: unknown }).runs).length && !cleanShares((parsed as { shares?: unknown }).shares).length)) throw new Error("That file isn't a Veil contacts export.");
   const local = readLocal(owner);
   const incomingRuns = cleanRuns((parsed as { runs?: unknown }).runs);
+  const incomingShares = cleanShares((parsed as { shares?: unknown }).shares);
+  if (incomingShares.length) sharesStore.set(owner, mergeShares(local.shares ?? [], incomingShares));
   if (incomingRuns.length) runsStore.set(owner, mergeRuns(local.runs ?? [], incomingRuns));
   const merged = mergePayees(local.payees, incoming.map((p) => ({ ...p, id: p.id || crypto.randomUUID(), role: p.role || "Other" })));
   applyLocal(owner, { payees: merged, profileName: local.profileName || parsed.profileName || "", profileHandle: local.profileHandle || parsed.profileHandle, profileHandlePublic: local.profileHandle ? local.profileHandlePublic : parsed.profileHandlePublic });
