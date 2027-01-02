@@ -41,7 +41,7 @@ export type ReceiptProps = {
  */
 const USD = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 
-export function Receipt({ title, tone = "success", amount, amountUsd, secondary = "local", status, person, rows, note, hash, peekKey, shareText, actions, imageRows }: ReceiptProps) {
+export function Receipt({ title, tone = "success", amount, amountUsd, status, person, rows, note, hash, peekKey, shareText, actions, imageRows }: ReceiptProps) {
   const { active, format } = useCurrency();
   const [copied, setCopied] = useState(false);
   const Icon = tone === "success" ? Check : TriangleAlert;
@@ -49,6 +49,12 @@ export function Receipt({ title, tone = "success", amount, amountUsd, secondary 
   const [saving, setSaving] = useState(false);
   // The picture only carries the amount when you can already see it on screen. Hidden stays hidden.
   const amountShown = revealed || (!!peekKey && peeked.has(peekKey));
+  // In your own currency first, with the dollar amount under it. Shared text and the picture say both, so whoever reads
+  // them in another currency can still tell what was paid.
+  const local = amount && amountUsd !== undefined && active !== "USD" ? format(amountUsd) : undefined;
+  const headline = local ?? amount;
+  const both = local ? `${local} (${USD.format(amountUsd!)})` : amount;
+  const text = shareText && amount && both && both !== amount ? shareText.split(amount).join(both) : shareText;
 
   const locked = useProLocked();
   async function saveImage() {
@@ -56,7 +62,7 @@ export function Receipt({ title, tone = "success", amount, amountUsd, secondary 
     setSaving(true);
     try {
       const text = imageRows ?? rows.filter((r): r is [string, string] => typeof r[1] === "string");
-      const out = await saveReceipt({ title, amount: amountShown ? amount : undefined, subtitle: person?.label ?? status?.label, rows: text }, `veil-receipt-${Date.now()}`);
+      const out = await saveReceipt({ title, amount: amountShown ? headline : undefined, subtitle: person?.label ?? status?.label, rows: text }, `veil-receipt-${Date.now()}`);
       haptic("success");
       if (out === "saved") notify({ tone: "success", title: "Receipt saved" });
     } catch (e) { notify({ tone: "error", title: "Couldn’t save the receipt", body: e instanceof Error ? e.message : undefined }); }
@@ -64,10 +70,10 @@ export function Receipt({ title, tone = "success", amount, amountUsd, secondary 
   }
 
   async function share() {
-    if (!shareText) return;
+    if (!text) return;
     try {
-      if (typeof navigator.share === "function") await navigator.share({ title: "Veil receipt", text: shareText });
-      else { await navigator.clipboard.writeText(shareText); setCopied(true); notify({ tone: "success", title: "Receipt copied" }); setTimeout(() => setCopied(false), 2000); }
+      if (typeof navigator.share === "function") await navigator.share({ title: "Veil receipt", text });
+      else { await navigator.clipboard.writeText(text); setCopied(true); notify({ tone: "success", title: "Receipt copied" }); setTimeout(() => setCopied(false), 2000); }
     } catch { /* the share sheet was closed */ }
   }
 
@@ -80,8 +86,8 @@ export function Receipt({ title, tone = "success", amount, amountUsd, secondary 
             <Icon className="size-7" strokeWidth={2.4} />
           </span>
           <h2 className="relative mt-4 text-lg font-medium">{title}</h2>
-          {amount && <p className="relative mt-2 text-[2.5rem] font-medium leading-none tracking-tight tabular-nums"><Veiled width="7ch" peekKey={peekKey}>{amount}</Veiled></p>}
-          {amount && amountUsd !== undefined && active !== "USD" && <p className="relative mt-1.5 text-sm text-white/80 tabular-nums"><Veiled width="6ch" peekKey={peekKey}>≈ {secondary === "usd" ? USD.format(amountUsd) : format(amountUsd)}</Veiled></p>}
+          {headline && <p className="relative mt-2 text-[2.5rem] font-medium leading-none tracking-tight tabular-nums"><Veiled width="7ch" peekKey={peekKey}>{headline}</Veiled></p>}
+          {amount && amountUsd !== undefined && active !== "USD" && <p className="relative mt-1.5 text-sm text-white/80 tabular-nums"><Veiled width="6ch" peekKey={peekKey}>≈ {USD.format(amountUsd)} USDC</Veiled></p>}
           {person && (
             <p className="relative mt-4 inline-flex items-center gap-2 rounded-full bg-white/15 py-1 pl-1 pr-3.5 text-sm">
               <Avatar name={person.name} address={person.address} className="size-7 text-[10px]" />

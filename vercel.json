@@ -5,7 +5,7 @@
       "schedule": "0 9 * * 1"
     },
     {
-      "path": "/api/agent/tick",
+      "path": "/api/agent/keep",
       "schedule": "30 9 * * *"
     }
   ]

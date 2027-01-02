@@ -78,6 +78,25 @@ export function AdminView() {
     finally { setBusy(""); }
   }
 
+  // While this page is open it checks by itself every 5 minutes, so nothing waits for a click. It needs no wallet signature.
+  const [auto, setAuto] = useState(true);
+  useEffect(() => {
+    if (!token || !auto) return;
+    const tick = async () => {
+      try {
+        const res = await fetch("/api/admin/keeper", { method: "POST", headers: { Authorization: `Bearer ${token}` } });
+        const d = (await res.json().catch(() => ({}))) as { ran?: number; failed?: number };
+        if (res.ok) {
+          if (d.ran || d.failed) notify({ tone: d.failed ? "error" : "success", title: "Automatic payments checked", body: `${d.ran ?? 0} ran, ${d.failed ?? 0} failed` });
+          await load();
+        }
+      } catch { /* try again next time */ }
+    };
+    const id = window.setInterval(() => void tick(), 5 * 60_000);
+    return () => window.clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token, auto]);
+
   async function runNow() {
     if (!token) return;
     setBusy("keeper");
@@ -175,12 +194,12 @@ export function AdminView() {
           <Section title="Auto Pay Agent">
             <Line title="Configured">{yes(s.agent.configured)}</Line>
             <Line title="Wallet" note={s.agent.wallet?.address ?? "No key set"}>{s.agent.wallet ? `${s.agent.wallet.balance} ${ACTIVE_NETWORK.currency.symbol}` : "—"}</Line>
-            <Line title="Scheduled runs secret set">{yes(s.agent.cronSecretSet)}</Line>
+            <Line title="Scheduled runs secret set" note="Optional. Automatic payments no longer need it.">{yes(s.agent.cronSecretSet)}</Line>
           </Section>
 
           <Section title="Automatic payments">
             <Line title="Status">{s.keeper.switchedOff ? "Paused by an owner" : "Running"}</Line>
-            <Line title="Last check" note={s.keeper.last ? `${s.keeper.last.scanned} schedules looked at` : "Runs when the scheduled job calls /api/agent/tick"}>
+            <Line title="Last check" note={s.keeper.last ? `${s.keeper.last.scanned} schedules looked at` : "Checked every few minutes while anyone has Veil open, by the daily job, and by this page"}>
               {s.keeper.last ? new Date(s.keeper.last.at).toLocaleString() : "Never"}
             </Line>
             {s.keeper.last && (
@@ -191,6 +210,9 @@ export function AdminView() {
             {s.keeper.last?.problems?.map((p) => (
               <Line key={p.id} title={`Schedule #${p.id} ${p.status}`} note={p.reason ?? undefined} />
             ))}
+            <Line title="Check automatically" note="While this page is open it checks every 5 minutes. No signature needed.">
+              <button type="button" role="switch" aria-checked={auto} onClick={() => setAuto((v) => !v)} className={button(auto ? "primary" : "secondary", "px-3 py-1.5 text-xs")}>{auto ? "On" : "Off"}</button>
+            </Line>
             <Line title="Run them now" note="The contract decides what is due. Nothing that isn't due is sent.">
               <button type="button" className={button("secondary", "px-3 py-1.5 text-xs")} disabled={!!busy} onClick={() => void runNow()}>
                 {busy === "keeper" && <Loader2 className="size-3.5 animate-spin" />}Run now

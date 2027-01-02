@@ -17,6 +17,7 @@ import { NetworkBanner } from "@/components/network-banner";
 import { BackupSync } from "@/components/backup-sync";
 import { NoticeWatcher } from "./notice-watcher";
 import { AutoRunSync } from "./auto-run-sync";
+import { KeeperPing } from "./keeper-ping";
 import { PwaPrompt } from "./pwa-prompt";
 import { AccountAvatar } from "./account-avatar";
 import { ThemeSwitch } from "./theme-switch";
@@ -249,6 +250,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <AutoReveal />
         <NoticeWatcher />
         <AutoRunSync />
+        <KeeperPing />
         <BackupSync />
         <PwaPrompt />
       </PrivacyProvider>

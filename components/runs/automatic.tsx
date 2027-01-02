@@ -119,8 +119,9 @@ export function AutomaticSheet({ owner, run, policies, runner, busy, onClose, on
 }
 
 /** Automatic payments already saved onchain, with pause, resume and permanent delete. */
-export function AutomaticSection({ owner, runner, busy, onDeleted }: { owner: Address; runner: Runner; busy: string; onDeleted?: (id: number) => void }) {
-  const { schedules, loading, reload } = useSchedules(owner);
+export function AutomaticSection({ owner, runner, busy, onDeleted, show = "ongoing" }: { owner: Address; runner: Runner; busy: string; onDeleted?: (id: number) => void; show?: "ongoing" | "done" }) {
+  const { schedules: all, loading, reload } = useSchedules(owner);
+  const schedules = all.filter((s) => (show === "done" ? isFinished(s) : !isFinished(s)));
   const [confirm, setConfirm] = useState<OnchainSchedule | null>(null);
   const { nameOf } = usePayees(owner);
   if (loading || schedules.length === 0) return null;
@@ -133,8 +134,7 @@ export function AutomaticSection({ owner, runner, busy, onDeleted }: { owner: Ad
   };
 
   return (
-    <section className="mb-8" aria-label="Automatic payments">
-      <h2 className="mb-3 text-sm font-medium">Automatic payments</h2>
+    <section className="mb-6" aria-label="Automatic payments">
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
         {schedules.map((s) => {
           const finished = isFinished(s);
@@ -145,7 +145,7 @@ export function AutomaticSection({ owner, runner, busy, onDeleted }: { owner: Ad
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <h3 className="truncate font-medium">{s.name}</h3>
-                  <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground"><CalendarClock className="size-3" />{CADENCE_NAME[s.cadence]} · {s.people} {s.people === 1 ? "person" : "people"}</p>
+                  <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground"><CalendarClock className="size-3" />{CADENCE_NAME[s.cadence]} · Automatic · {s.people} {s.people === 1 ? "person" : "people"}</p>
                 </div>
                 <Badge tone={s.active && !finished ? "primary" : "neutral"}>{finished ? "Done" : s.active ? "On" : "Paused"}</Badge>
               </div>

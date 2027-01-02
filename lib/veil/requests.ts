@@ -1,4 +1,5 @@
 "use client";
+import { formatBoth } from "@/lib/currency-store";
 import { useCallback } from "react";
 import type { Address } from "viem";
 import { createLocalStore } from "@/lib/local-store";
@@ -57,7 +58,7 @@ export const dueDate = (due: string) => { const [y, m, d] = due.split("-").map(N
 
 /** The text for a gentle nudge you can send to whoever owes you. */
 export const reminderText = (r: Pick<MyRequest, "amount" | "memo" | "due" | "link">) => {
-  const what = r.amount ? `$${Number(r.amount).toLocaleString()}` : "the payment";
+  const what = r.amount ? formatBoth(Number(r.amount)) : "the payment";
   const note = r.memo ? ` for ${r.memo}` : "";
   const when = r.due ? ` (${dueState(r.due)?.text.toLowerCase()} · ${dueDate(r.due)})` : "";
   return `A friendly reminder about ${what}${note}${when}. Pay privately with Veil: ${r.link}`;

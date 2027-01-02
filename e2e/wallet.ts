@@ -9,11 +9,13 @@ type Options = {
   asleep?: boolean;
   /** Act as if this wallet was connected here before, as when the installed app is reopened. */
   remembered?: boolean;
+  /** Saved Auto-pay runs to start with, as they would sit in this browser. */
+  runs?: unknown[];
 };
 
 /** Puts a stand-in wallet in the page, the way a browser wallet announces itself. It never signs or sends anything real. */
-export async function stubWallet(page: Page, { delay = 0, asleep = false, remembered = false }: Options = {}) {
-  await page.addInitScript(({ address, delay, asleep, remembered }) => {
+export async function stubWallet(page: Page, { delay = 0, asleep = false, remembered = false, runs }: Options = {}) {
+  await page.addInitScript(({ address, delay, asleep, remembered, runs }) => {
     const w = window as unknown as Record<string, unknown>;
     w.__walletUp = !asleep;
     const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -35,6 +37,7 @@ export async function stubWallet(page: Page, { delay = 0, asleep = false, rememb
     window.addEventListener("eip6963:requestProvider", () => {
       window.dispatchEvent(new CustomEvent("eip6963:announceProvider", { detail: Object.freeze({ info: { uuid: "test-wallet", name: "Test wallet", rdns: "test.veil.wallet", icon: "" }, provider }) }));
     });
+    if (runs) { try { localStorage.setItem(`veil:runs:${address}`, JSON.stringify(runs)); } catch { /* storage blocked */ } }
     if (remembered) {
       try {
         localStorage.setItem("veil:wallet", "test.veil.wallet");
@@ -42,5 +45,5 @@ export async function stubWallet(page: Page, { delay = 0, asleep = false, rememb
         localStorage.setItem("veil:v1", JSON.stringify({ policies: [], onboarded: true, demo: false, decisions: {}, ...saved, wallet: address }));
       } catch { /* storage blocked */ }
     }
-  }, { address: ADDRESS, delay, asleep, remembered });
+  }, { address: ADDRESS, delay, asleep, remembered, runs });
 }

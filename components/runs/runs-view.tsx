@@ -13,6 +13,7 @@ import { notify } from "@/lib/toast";
 import { usePayees } from "@/lib/veil/book";
 import { downloadAutomationPack, validateRunForExport } from "@/lib/veil/export-pack";
 import { dueLabel, runTotal, useRuns, type PayRun } from "@/lib/veil/runs";
+import { isFinished, useSchedules } from "@/lib/veil/schedules";
 import { ProBadge } from "@/components/ui/pro-badge";
 import { openUpgrade, useProLocked } from "@/lib/veil/plan";
 import { usePayroll, useLive } from "@/lib/veil/use-live";
@@ -25,6 +26,8 @@ import { RunExecutor } from "./run-executor";
 
 const CADENCE = { once: "One time", daily: "Daily", weekly: "Weekly", monthly: "Monthly" } as const;
 const usd = (n: number) => formatDisplay(n);
+type Tab = "ongoing" | "once" | "done";
+const TABS: [Tab, string][] = [["ongoing", "Ongoing"], ["once", "One-time"], ["done", "Done"]];
 
 function RunCard({
   run,
@@ -73,7 +76,7 @@ function RunCard({
           <h2 className="truncate font-medium">{run.name}</h2>
           <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
             <Repeat className="size-3" />
-            {CADENCE[run.cadence]}
+            {CADENCE[run.cadence]}{run.scheduleId ? " · Automatic" : run.cadence !== "once" ? " · Manual" : ""}
           </p>
         </div>
         <Badge tone={run.scheduleId ? "primary" : due.tone === "neutral" ? "neutral" : due.tone}>{run.scheduleId ? "Automatic" : due.text}</Badge>
@@ -149,9 +152,22 @@ export function RunsPanel({ embedded = false }: { embedded?: boolean }) {
   const [confirmDelete, setConfirmDelete] = useState<PayRun | null>(null);
   const [automating, setAutomating] = useState<PayRun | null>(null);
   const v2 = usePayrollV2();
+  const { schedules } = useSchedules(address);
+  const [tab, setTab] = useState<Tab | undefined>();
   if (!address) return null;
   const policies = snap?.policies ?? [];
   const sorted = [...runs].sort((a, b) => Number(!!a.done) - Number(!!b.done) || a.nextDue.localeCompare(b.nextDue));
+  // An automatic payment is drawn once, from the chain, so its saved copy stays out of the lists below.
+  const onChain = new Set(schedules.map((s) => s.id));
+  const loose = sorted.filter((r) => !(r.scheduleId && onChain.has(r.scheduleId)));
+  const lists: Record<Tab, PayRun[]> = {
+    ongoing: loose.filter((r) => !r.done && r.cadence !== "once"),
+    once: loose.filter((r) => !r.done && r.cadence === "once"),
+    done: loose.filter((r) => r.done),
+  };
+  const chain = { ongoing: schedules.filter((s) => !isFinished(s)).length, done: schedules.filter(isFinished).length };
+  const counts: Record<Tab, number> = { ongoing: lists.ongoing.length + chain.ongoing, once: lists.once.length, done: lists.done.length + chain.done };
+  const current: Tab = tab ?? (counts.ongoing > 0 ? "ongoing" : counts.once > 0 ? "once" : counts.done > 0 ? "done" : "ongoing");
   const create = (
     <button type="button" className={button("primary")} onClick={() => setEditing("new")} disabled={!policies.some((p) => p.active)}>
       <Plus className="size-4" />
@@ -179,9 +195,20 @@ export function RunsPanel({ embedded = false }: { embedded?: boolean }) {
         </p>
       )}
 
-      {v2 && <AutomaticSection owner={address} runner={run} busy={busy} onDeleted={(id) => runs.filter((r) => r.scheduleId === id).forEach((r) => save({ ...r, scheduleId: undefined }))} />}
+      {runs.length + schedules.length > 0 && (
+        <div className="mb-6 grid max-w-md grid-cols-3 gap-1 rounded-2xl bg-muted p-1" role="tablist" aria-label="Auto-pay">
+          {TABS.map(([id, label]) => (
+            <button key={id} type="button" role="tab" aria-selected={current === id} onClick={() => setTab(id)}
+              className={cn("min-h-11 rounded-xl px-1 text-sm transition", current === id ? "bg-card font-medium text-foreground shadow-[var(--shadow-soft)]" : "text-muted-foreground hover:text-foreground")}>
+              {label}{counts[id] > 0 && <span className="ml-1.5 text-xs tabular-nums text-muted-foreground">{counts[id]}</span>}
+            </button>
+          ))}
+        </div>
+      )}
 
-      {sorted.length === 0 ? (
+      {v2 && current !== "once" && <AutomaticSection show={current === "done" ? "done" : "ongoing"} owner={address} runner={run} busy={busy} onDeleted={(id) => runs.filter((r) => r.scheduleId === id).forEach((r) => save({ ...r, scheduleId: undefined }))} />}
+
+      {runs.length + schedules.length === 0 ? (
         <EmptyState
           icon={CalendarClock}
           title="Pay your team in one tap"
@@ -190,8 +217,14 @@ export function RunsPanel({ embedded = false }: { embedded?: boolean }) {
           {create}
         </EmptyState>
       ) : (
+        lists[current].length === 0 && (current !== "ongoing" || chain.ongoing === 0) && (current !== "done" || chain.done === 0) ? (
+          <EmptyState icon={CalendarClock} title={current === "ongoing" ? "Nothing repeating yet" : current === "once" ? "No one-time runs" : "Nothing finished yet"}
+            note={current === "ongoing" ? "Save a daily, weekly or monthly schedule, then make it automatic." : current === "once" ? "A one-time run is paid with Run now." : "Finished runs and automatic payments show here."}>
+            {current !== "done" && create}
+          </EmptyState>
+        ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {sorted.map((r) => (
+          {lists[current].map((r) => (
             <RunCard
               key={r.id}
               run={r}
@@ -203,6 +236,7 @@ export function RunsPanel({ embedded = false }: { embedded?: boolean }) {
             />
           ))}
         </div>
+        )
       )}
 
       {!embedded && <AgentNotice address={address} paused={snap?.paused ?? false} />}
