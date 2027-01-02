@@ -23,7 +23,7 @@ import { useContractSettings } from "@/lib/veil/contract-state";
 import { RunEditor } from "./run-editor";
 import { RunExecutor } from "./run-executor";
 
-const CADENCE = { once: "One time", weekly: "Weekly", monthly: "Monthly" } as const;
+const CADENCE = { once: "One time", daily: "Daily", weekly: "Weekly", monthly: "Monthly" } as const;
 const usd = (n: number) => formatDisplay(n);
 
 function RunCard({
@@ -238,7 +238,7 @@ export function RunsPanel({ embedded = false }: { embedded?: boolean }) {
           runner={run}
           busy={busy}
           onClose={() => setAutomating(null)}
-          onCreated={(id) => save({ ...automating, scheduleId: id })}
+          onCreated={(id, cadence) => save({ ...automating, cadence, scheduleId: id })}
         />
       )}
       {confirmDelete && (

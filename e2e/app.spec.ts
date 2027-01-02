@@ -70,7 +70,7 @@ test.describe("sending", () => {
     await expect(page.getByText(/First payment to @beno/)).toBeVisible();
     // A wallet with nothing in it cannot send, and is told why rather than failing in the wallet.
     await expect(page.getByText(/Add money first/)).toBeVisible();
-    await expect(page.getByRole("button", { name: /Send \$100 to @beno/ })).toBeDisabled();
+    await expect(page.getByRole("button", { name: /Send .*100.* to @beno/ })).toBeDisabled();
   });
 
   test("several people: nothing can be sent until someone is chosen", async ({ page }) => {
@@ -89,6 +89,8 @@ test.describe("adding and withdrawing money", () => {
     await page.goto("/dashboard");
     await page.getByRole("button", { name: /Add money/ }).first().click();
     await expect(page.getByRole("dialog").getByText("Add money").first()).toBeVisible();
+    // The close button carries a ring, and pulses it out when the sheet opens.
+    await expect(page.getByRole("dialog").getByRole("button", { name: "Close" })).toHaveClass(/veil-ring-hint/);
     await expect(page.getByText("My wallet").first()).toBeVisible();
   });
 

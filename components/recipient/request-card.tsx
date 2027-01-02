@@ -1,4 +1,5 @@
 "use client";
+import { formatDisplay } from "@/lib/currency-store";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Bell, Check, ClipboardPaste, Copy, Link2, QrCode as QrIcon, Share2, X } from "lucide-react";
@@ -129,7 +130,7 @@ export function MyRequests({ address }: { address: Address }) {
           return (
             <li key={r.id} className="px-4 py-3.5">
               <div className="flex flex-wrap items-center gap-2">
-                <p className="min-w-0 flex-1 truncate text-sm font-medium">{r.amount ? `$${Number(r.amount).toLocaleString()}` : "Any amount"}{r.memo ? ` · ${r.memo}` : ""}</p>
+                <p className="min-w-0 flex-1 truncate text-sm font-medium">{r.amount ? formatDisplay(Number(r.amount)) : "Any amount"}{r.memo ? ` · ${r.memo}` : ""}</p>
                 {r.status === "paid" ? <Badge tone="success">Paid</Badge> : r.status === "cancelled" ? <Badge tone="neutral">Cancelled</Badge> : due ? <Badge tone={due.tone === "late" ? "warning" : "neutral"}>{due.text}</Badge> : <Badge tone="neutral">Open</Badge>}
               </div>
               {r.due && r.status === "open" && <p className="mt-0.5 text-xs text-muted-foreground">{dueDate(r.due)}</p>}

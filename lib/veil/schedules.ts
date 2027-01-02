@@ -46,13 +46,36 @@ export async function readSchedules(owner: Address): Promise<OnchainSchedule[]> 
   return out.filter((x): x is OnchainSchedule => !!x);
 }
 
+const cache = new Map<string, { at: number; pending: Promise<OnchainSchedule[]> }>();
+/** The same schedules read a moment ago are reused, so several screens asking at once cost one read. */
+export function readSchedulesCached(owner: Address, maxAgeMs = 60_000, force = false): Promise<OnchainSchedule[]> {
+  const key = owner.toLowerCase();
+  const hit = cache.get(key);
+  if (!force && hit && Date.now() - hit.at < maxAgeMs) return hit.pending;
+  const pending = readSchedules(owner);
+  cache.set(key, { at: Date.now(), pending });
+  pending.catch(() => { if (cache.get(key)?.pending === pending) cache.delete(key); });
+  // Other screens showing these schedules (the bell, Insights) hear about a change you just made straight away.
+  if (force) pending.then(() => listeners.forEach((l) => l())).catch(() => undefined);
+  return pending;
+}
+const listeners = new Set<() => void>();
+
 export function useSchedules(owner?: Address) {
   const [state, setState] = useState<{ loading: boolean; schedules: OnchainSchedule[] }>({ loading: true, schedules: [] });
+  // `force` after a change you just made, so the screen shows it straight away instead of after the next refresh.
   const reload = useCallback(async () => {
     if (!owner) return;
-    try { setState({ loading: false, schedules: await readSchedules(owner) }); } catch { setState((s) => ({ ...s, loading: false })); }
+    try { setState({ loading: false, schedules: await readSchedulesCached(owner, 60_000, true) }); } catch { setState((s) => ({ ...s, loading: false })); }
   }, [owner]);
-  useEffect(() => { void reload(); }, [reload]);
+  useEffect(() => {
+    if (!owner) return;
+    let alive = true;
+    const load = () => readSchedulesCached(owner).then((schedules) => { if (alive) setState({ loading: false, schedules }); }).catch(() => { if (alive) setState((s) => ({ ...s, loading: false })); });
+    void load();
+    listeners.add(load);
+    return () => { alive = false; listeners.delete(load); };
+  }, [owner]);
   return { ...state, reload };
 }
 
@@ -72,6 +95,10 @@ export function scheduleFromRun(run: PayRun, now = new Date()) {
     return { cadence: 4 as const, anchorDay: anchor, firstDue: t };
   }
   let t = utc(y, m - 1, d);
+  if (run.cadence === "daily") {
+    while (t < floor) t += 86_400;
+    return { cadence: 1 as const, anchorDay: 0, firstDue: t };
+  }
   if (run.cadence === "weekly") {
     while (t < floor) t += 7 * 86_400;
     return { cadence: 2 as const, anchorDay: 0, firstDue: t };

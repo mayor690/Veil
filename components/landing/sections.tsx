@@ -37,7 +37,7 @@ export function Principles() {
   const items = [
     [ShieldCheck, "You set the limits", "Daily and weekly limits, who can be paid, and an amount above which a payment needs your OK."],
     [Wallet, "Your wallet, your keys", "Connect your own wallet on BNB Chain. Funds stay in your wallet, and Veil never asks for a seed phrase or a private key."],
-    [EyeOff, "Private by default", "Your balance, limits and every amount are encrypted onchain (Zama FHE). The rules are checked without anyone seeing the numbers, not even the network."],
+    [EyeOff, "Private by default", "Your balance, limits and every amount are encrypted onchain (Zama FHE). Your spending rules are checked on the encrypted numbers, so the network never sees them. An Auto Pay Agent only sends what you signed or scheduled, and it never sees an amount."],
     [FileCheck2, "Share only what’s needed", "Share proof of one payment. They see exactly that, and nothing else."],
   ] as const;
   return (

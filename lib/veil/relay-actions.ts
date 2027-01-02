@@ -17,6 +17,7 @@ import { encryptUint64 } from "./zama";
 import { FEE_CHUNK, grossFor, readQuickFeeBps } from "./quick-fee";
 import { fetchProof, finishWithAgent, forgetWithdrawal, rememberWithdrawal } from "./pending-unshield";
 import { createLocalStore } from "@/lib/local-store";
+import { onPermissionsChanged, permissionsChanged } from "./permissions";
 import { isSelf, SELF_MESSAGE } from "@/lib/veil/self";
 
 /** Wallet allowance the relay gets for Shield. It can only pull what you sign for, up to this, and you can remove it any time. */
@@ -32,7 +33,7 @@ const modeStore = createLocalStore<FeeMode>("veil:fee-mode", "agent");
 
 const REFRESH = "veil:relay-refresh";
 /** Tell every screen the relay setup changed, so they re-read it. */
-export const refreshRelay = () => { try { window.dispatchEvent(new Event(REFRESH)); } catch { /* no window */ } };
+export const refreshRelay = () => { try { window.dispatchEvent(new Event(REFRESH)); } catch { /* no window */ } permissionsChanged(); };
 
 export type RelayState = {
   /** The relay is deployed and this server's Auto Pay Agent knows it. */
@@ -54,7 +55,8 @@ export function useRelayState(owner?: Address): RelayState {
   useEffect(() => {
     const on = () => setTick((n) => n + 1);
     window.addEventListener(REFRESH, on);
-    return () => window.removeEventListener(REFRESH, on);
+    const off = onPermissionsChanged(on);
+    return () => { window.removeEventListener(REFRESH, on); off(); };
   }, []);
   useEffect(() => {
     if (!owner || !RELAY_ADDRESS) { setChain({ operator: false, allowance: 0n, loaded: true }); return; }

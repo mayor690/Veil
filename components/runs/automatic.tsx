@@ -2,6 +2,7 @@
 import { useMemo, useState } from "react";
 import { AlertTriangle, Bot, CalendarClock, Check, Loader2, Pause, Play, Trash2 } from "lucide-react";
 import { parseUnits, type Address } from "viem";
+import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -14,7 +15,7 @@ import * as act from "@/lib/veil/actions";
 import { useAgentStatus } from "@/lib/veil/agent-client";
 import { TOKENS } from "@/lib/veil/config";
 import type { LivePolicy } from "@/lib/veil/reads";
-import { runTotal, type PayRun } from "@/lib/veil/runs";
+import { runTotal, type Cadence, type PayRun } from "@/lib/veil/runs";
 import { CADENCE_NAME, isFinished, scheduleFromRun, useSchedules, type OnchainSchedule } from "@/lib/veil/schedules";
 import { invalidateTokens } from "@/lib/veil/token-state";
 import { usePayroll } from "@/lib/veil/use-live";
@@ -27,11 +28,13 @@ const when = (sec: number) => new Date(sec * 1000).toLocaleString(undefined, { d
 
 /** Turn a saved schedule into an automatic payment: the Auto Pay Agent runs it on every due date with no signature. */
 export function AutomaticSheet({ owner, run, policies, runner, busy, onClose, onCreated }: {
-  owner: Address; run: PayRun; policies: LivePolicy[]; runner: Runner; busy: string; onClose: () => void; onCreated: (id: number) => void;
+  owner: Address; run: PayRun; policies: LivePolicy[]; runner: Runner; busy: string; onClose: () => void; onCreated: (id: number, cadence: Cadence) => void;
 }) {
   const agent = useAgentStatus(owner);
   const policy = policies.find((p) => p.id === run.policyId);
-  const plan = useMemo(() => scheduleFromRun(run), [run]);
+  // Automatic payments repeat. A one-time run is paid with Run now, so it starts out as daily here and you can change it.
+  const [repeat, setRepeat] = useState<Exclude<Cadence, "once">>(run.cadence === "once" ? "daily" : run.cadence);
+  const plan = useMemo(() => scheduleFromRun({ ...run, cadence: repeat }), [run, repeat]);
   const working = busy === "auto-create";
   const missing = useMemo(
     () => (policy ? run.lines.filter((l) => !policy.recipients.some((r) => r.toLowerCase() === l.to.toLowerCase())).map((l) => l.to) : []),
@@ -48,8 +51,8 @@ export function AutomaticSheet({ owner, run, policies, runner, busy, onClose, on
 
   async function allowAgent() {
     if (!agent.status?.agent) return;
+    // The Agent status updates by itself once the change confirms, so there is nothing to reload.
     await runner("auto-allow", () => act.setAgent(owner, agent.status!.agent!, true), "Auto Pay Agent allowed");
-    window.location.reload();
   }
 
   async function create() {
@@ -64,7 +67,7 @@ export function AutomaticSheet({ owner, run, policies, runner, busy, onClose, on
     }, `${run.name} is now automatic`);
     if (ok && PAYROLL_ADDRESS) {
       const id = Number(await publicClient.readContract({ address: PAYROLL_ADDRESS, abi: payrollAbi, functionName: "scheduleCount", args: [owner] }).catch(() => 0n));
-      if (id > 0) onCreated(id);
+      if (id > 0) onCreated(id, repeat);
       onClose();
     }
   }
@@ -81,6 +84,16 @@ export function AutomaticSheet({ owner, run, policies, runner, busy, onClose, on
       }
     >
       <div className="space-y-4 pb-2">
+        <fieldset>
+          <legend className="text-sm">How often</legend>
+          <div className="mt-2 grid grid-cols-3 gap-2">
+            {([["daily", "Daily"], ["weekly", "Weekly"], ["monthly", "Monthly"]] as const).map(([id, label]) => (
+              <button key={id} type="button" aria-pressed={repeat === id} disabled={!!busy} onClick={() => setRepeat(id)}
+                className={cn("min-h-11 rounded-xl border px-3 text-sm transition", repeat === id ? "border-primary bg-primary/10" : "border-border text-muted-foreground hover:bg-muted")}>{label}</button>
+            ))}
+          </div>
+          <p className="mt-2 text-xs text-muted-foreground">It keeps paying on its own every time. For a single payment, use Run now instead.</p>
+        </fieldset>
         <dl className="divide-y divide-border rounded-2xl border border-border">
           {([
             ["Repeats", CADENCE_NAME[plan.cadence]],

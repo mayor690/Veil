@@ -8,14 +8,20 @@ import { Card } from "@/components/ui/card";
 import { CountUp } from "@/components/ui/count-up";
 import { formatDisplay } from "@/lib/currency-store";
 import { cn } from "@/lib/utils";
-import { monthlyCost, runTotal, upcoming, useRuns } from "@/lib/veil/runs";
+import { recurringItems } from "@/lib/veil/recurring";
+import { dueLabel, monthlyCost, runTotal, upcoming, useRuns } from "@/lib/veil/runs";
+import { useSchedules } from "@/lib/veil/schedules";
 
 const WINDOW = 30;
+const CADENCE_WORD = { once: "One time", daily: "Daily", weekly: "Weekly", monthly: "Monthly" } as const;
 
 /** What your repeating Auto-pay schedules cost, and when each one goes out over the next 30 days. Hidden until you have one. */
 export function RepeatingCosts({ owner }: { owner: Address }) {
   const { runs } = useRuns(owner);
-  const subs = runs.filter((r) => !r.done && r.cadence !== "once");
+  const { schedules } = useSchedules(owner);
+  const items = recurringItems(runs, schedules);
+  const subs = items.map((i) => i.run);
+  const unknown = items.filter((i) => !i.known);
   const locked = useProLocked();
   if (!subs.length) return null;
   if (locked) {
@@ -58,6 +64,18 @@ export function RepeatingCosts({ owner }: { owner: Address }) {
         </div>
         <div className="mt-2 flex justify-between text-[11px] text-muted-foreground"><span>Today</span><span>{events.length} {events.length === 1 ? "payment" : "payments"} in {WINDOW} days</span></div>
       </div>
+      <ul className="divide-y divide-border border-t border-border">
+        {items.slice(0, 5).map((i) => (
+          <li key={i.run.id} className="flex items-center justify-between gap-4 px-5 py-3.5 md:px-6">
+            <div className="min-w-0">
+              <p className="truncate text-sm">{i.run.name}</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">{CADENCE_WORD[i.run.cadence]}{i.automatic ? " · Automatic" : ""} · {dueLabel(i.run).text}</p>
+            </div>
+            <span className="shrink-0 text-sm font-medium tabular-nums">{i.known ? <Veiled width="5ch">{formatDisplay(runTotal(i.run), { digits: 0 })}</Veiled> : <span className="text-xs font-normal text-muted-foreground">{i.people} {i.people === 1 ? "person" : "people"}</span>}</span>
+          </li>
+        ))}
+      </ul>
+      {unknown.length > 0 && <p className="border-t border-border px-5 py-3 text-xs text-muted-foreground md:px-6">{unknown.length === 1 ? "One automatic payment has" : `${unknown.length} automatic payments have`} no saved amount on this device, so {unknown.length === 1 ? "it isn’t" : "they aren’t"} in the totals above. Amounts stay encrypted onchain. Turn on contact backup to keep them across devices.</p>}
     </Card>
   );
 }

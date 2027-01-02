@@ -1,4 +1,5 @@
 "use client";
+import { formatDisplay } from "@/lib/currency-store";
 import { NewPayeeNotice } from "@/components/payouts/new-payee-notice";
 import { useIsNewPayee, useNewPayeeSettings } from "@/lib/veil/new-payee";
 import { FeeNote } from "@/components/ui/fee-note";
@@ -375,7 +376,7 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
                 <span className="block font-medium">Payment request</span>
                 <span className="mt-0.5 block text-muted-foreground">
                   From <span className="text-foreground">{request.handle ? `@${request.handle}` : nameOf(request.to)}</span>
-                  {request.amount ? <> for <span className="text-foreground">${Number(request.amount).toLocaleString()}</span></> : null}
+                  {request.amount ? <> for <span className="text-foreground">{formatDisplay(Number(request.amount))}</span></> : null}
                   {request.memo ? <> · “{request.memo}”</> : null}
                 </span>
                 {request.due && (() => { const st = dueState(request.due); return st ? <span className={cn("mt-1 block text-xs", st.tone === "late" ? "text-warning" : "text-muted-foreground")}>{st.text} · {dueDate(request.due)}</span> : null; })()}
@@ -432,13 +433,13 @@ export function PayCard({ address, policies, payments, run, busy, lastTx, ready,
         {valid && to && (
           <dl className="mt-6 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-muted/40 text-sm" aria-label="Summary">
             <div className="flex items-center justify-between gap-3 px-4 py-3"><dt className="text-muted-foreground">To</dt><dd className="flex min-w-0 items-center gap-2"><Avatar name={find(to)?.name} address={to} className="size-6 text-[9px]" /><span className="truncate">{nameOf(to)}</span></dd></div>
-            <div className="flex items-center justify-between gap-3 px-4 py-3"><dt className="text-muted-foreground">Amount</dt><dd className="font-medium tabular-nums">${Number(amount).toLocaleString()}</dd></div>
+            <div className="flex items-center justify-between gap-3 px-4 py-3"><dt className="text-muted-foreground">Amount</dt><dd className="font-medium tabular-nums">{formatDisplay(Number(amount))}</dd></div>
             <div className="flex items-center justify-between gap-3 px-4 py-3"><dt className="text-muted-foreground">Privacy</dt><dd className="flex items-center gap-1.5"><Lock className="size-3.5 text-primary" />Amount stays private</dd></div>
           </dl>
         )}
         <button type="submit" className={button("primary", "mt-4 w-full py-3.5 text-base")} disabled={!valid || !!busy || !canSend || tooMuch || (overLimit && !trusted) || (overLimit && wait.blocked)}>
           {busy === "pay" ? <Loader2 className="size-4 animate-spin" /> : <Lock className="size-4" />}
-          {busy === "pay" ? phase || "Sending" : valid ? `Send $${Number(amount).toLocaleString()} to ${nameOf(to)}` : "Choose who and how much"}
+          {busy === "pay" ? phase || "Sending" : valid ? `Send ${formatDisplay(Number(amount))} to ${nameOf(to)}` : "Choose who and how much"}
         </button>
         {useRule ? <FeeNote address={address} className="mt-3 justify-center" /> : <FeeChoice fee={feeChoice} address={address} className="mt-3" detail={valid ? `You sign once to send $${Number(amount).toLocaleString()} to ${nameOf(to)}. The Auto Pay Agent pays the network fee.` : undefined} />}
       </form>

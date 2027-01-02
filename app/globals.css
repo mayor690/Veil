@@ -144,9 +144,13 @@ p { text-wrap: pretty; }
   animation: veil-spin 1.3s linear infinite;
 }
 .veil-breathe { animation: veil-breathe 2.4s ease-in-out infinite; }
+/* A ring that pulses out of a sheet's close button twice when the sheet opens, as a quiet "this closes it", then is gone. */
+@keyframes veil-ring { 0% { opacity: .85; transform: scale(1); } 100% { opacity: 0; transform: scale(1.75); } }
+.veil-ring-hint::after { content: ""; position: absolute; inset: 0; border-radius: 9999px; border: 2px solid var(--color-primary); opacity: 0; pointer-events: none; animation: veil-ring 1.3s ease-out .35s 2 forwards; }
 .veil-dot { animation: veil-dot 1.2s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) {
   .veil-orbit, .veil-breathe, .veil-dot { animation: none; }
+  .veil-ring-hint::after { animation: none; }
 }
 
 /* App lock: hide the app from the very first paint while it is locked. The lock screen is not inside #app-root. */

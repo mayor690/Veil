@@ -1,11 +1,12 @@
 "use client";
+import { formatBoth } from "@/lib/currency-store";
 import { Check, Crown, Sparkles } from "lucide-react";
 import { ProBadge } from "@/components/ui/pro-badge";
 import { yearlySaving, type Period } from "@/lib/plan-shared";
 import { FREE_FEATURES, FREE_FOOTNOTE, FREE_TAGLINE, PRO_FEATURES, PRO_TAGLINE, type PlanFeature } from "@/lib/plan-copy";
 import { cn } from "@/lib/utils";
 
-const usd = (n: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: n % 1 ? 2 : 0 }).format(n);
+const usd = (n: number) => formatBoth(n);
 
 function Features({ items, tone }: { items: PlanFeature[]; tone: "free" | "pro" }) {
   return (

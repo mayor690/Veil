@@ -4,7 +4,7 @@
 
 **Private payroll and payments on BNB Chain.**
 
-Every limit and every amount is encrypted onchain. Your agent pays inside your rules and never sees the numbers.
+Every limit and every amount is encrypted onchain. Your Auto Pay Agent only sends what you signed or scheduled, inside your rules, and never sees an amount.
 
 [**Live app**](https://use-veil-privacy.vercel.app) · [BNB Privacy Hackathon (Zama track)](https://www.hackquest.io/hackathons/BNB-Privacy-Hackathon) · [Privacy model](docs/PRIVACY_MODEL.md) · [Planned contract changes](docs/CONTRACT_CHANGES.md)
 
@@ -70,7 +70,7 @@ Veil keeps payroll confidential while the owner stays in control:
 - **Limits stay encrypted.** Daily limit, weekly limit, and approval threshold are ciphertext onchain.
 - **Amounts stay encrypted.** Payout size and whether it was paid, held, or refused are ciphertext too.
 - **The contract enforces rules without seeing them.** It compares and adds encrypted numbers with [Zama](https://docs.zama.org/protocol) fully homomorphic encryption (FHE). Observers do not learn the figures.
-- **Agents can pay but cannot peek.** An approved agent submits encrypted payouts. It cannot read limits or outcomes.
+- **Agents can pay but cannot peek.** An approved agent only submits what you signed or scheduled, as encrypted payouts. It sees who is paid and when, because that is public, but never an amount, and it cannot read limits or outcomes.
 - **Disclosure is optional.** Grant an auditor permission to decrypt one payment or one policy, and nothing else.
 - **Sign in your way.** Bring your own wallet (nothing ties it to an email or Google account), or use Google or email for an easier start through an embedded wallet. Either way, the wallet signs everything, including decryption permits.
 

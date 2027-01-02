@@ -8,14 +8,15 @@ import { PAYROLL_ADDRESS } from "./config";
 import { readIsAgent } from "./reads";
 import { setStage } from "./stage";
 import { friendlyError } from "./actions";
+import { onPermissionsChanged } from "./permissions";
 
 export type AgentStatus = { configured: boolean; agent?: Address; relay?: Address; balance?: string; lowGas?: boolean };
 export type AgentLineResult = { recipient: string; amount: string; status: "paid" | "skipped" | "failed" | "dry-run"; hash?: Hex; error?: string };
 export type AgentRunResponse = { ok: boolean; skipped: boolean; reason?: string; lines: AgentLineResult[] };
 
 let cached: { at: number; value: AgentStatus } | undefined;
-async function fetchStatus(): Promise<AgentStatus> {
-  if (cached && Date.now() - cached.at < 30_000) return cached.value;
+async function fetchStatus(force = false): Promise<AgentStatus> {
+  if (!force && cached && Date.now() - cached.at < 30_000) return cached.value;
   const res = await fetch("/api/agent/status", { cache: "no-store" });
   const value = (await res.json()) as AgentStatus;
   cached = { at: Date.now(), value };
@@ -25,12 +26,15 @@ async function fetchStatus(): Promise<AgentStatus> {
 /** Whether the one-signature path can work right now, and if not, why in plain words. */
 export function useAgentStatus(owner?: Address) {
   const [state, setState] = useState<{ loading: boolean; status?: AgentStatus; registered?: boolean }>({ loading: true });
+  // Switching the Auto Pay Agent on or off anywhere in the app reads it again here, so every screen agrees at once.
+  const [tick, setTick] = useState(0);
+  useEffect(() => onPermissionsChanged(() => setTick((n) => n + 1)), []);
   useEffect(() => {
     if (!owner) return;
     let alive = true;
     (async () => {
       try {
-        const status = await fetchStatus();
+        const status = await fetchStatus(tick > 0);
         const registered = status.configured && status.agent ? await readIsAgent(owner, status.agent) : undefined;
         if (alive) setState({ loading: false, status, registered });
       } catch {
@@ -38,7 +42,7 @@ export function useAgentStatus(owner?: Address) {
       }
     })();
     return () => { alive = false; };
-  }, [owner]);
+  }, [owner, tick]);
 
   const { status, registered, loading } = state;
   const ready = !!status?.configured && registered === true && !status.lowGas;

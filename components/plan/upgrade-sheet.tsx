@@ -1,4 +1,5 @@
 "use client";
+import { formatBoth } from "@/lib/currency-store";
 import { FeeNote } from "@/components/ui/fee-note";
 import { asPlanPayment, prefundPlanPayment } from "@/lib/veil/sponsor";
 import { useState } from "react";
@@ -17,7 +18,7 @@ import { DEFAULT_TOKEN } from "@/lib/veil/tokens";
 import { useTokenState } from "@/lib/veil/token-state";
 import { useStage } from "@/lib/veil/stage";
 
-const usd = (n: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: n % 1 ? 2 : 0 }).format(n);
+const usd = (n: number) => formatBoth(n);
 const date = (ms: number) => new Date(ms).toLocaleDateString(undefined, { dateStyle: "long" });
 
 

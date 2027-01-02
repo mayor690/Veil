@@ -10,6 +10,7 @@ export type ExportError = string;
 
 const CADENCE_NOTE: Record<Cadence, string> = {
   once: "One-time run (trigger manually or once via cron)",
+  daily: "Daily (e.g. every day 09:00 UTC)",
   weekly: "Weekly (e.g. Mondays 09:00 UTC)",
   monthly: "Monthly (pick a day in your own cron)",
 };

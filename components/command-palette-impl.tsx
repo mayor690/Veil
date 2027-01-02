@@ -1,4 +1,5 @@
 "use client";
+import { formatDisplay } from "@/lib/currency-store";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Bot, LifeBuoy, PiggyBank, Target, CalendarClock, Copy, CornerDownLeft, Eye, LayoutGrid, Plus, Search, Send, Settings, ShieldCheck, Users, Activity, type LucideIcon } from "lucide-react";
@@ -100,7 +101,7 @@ export function CommandPaletteImpl() {
   const pasted = useMemo(() => parseRequestInput(q), [q]);
   const pasteCmd: Cmd | undefined = pasted ? {
     id: "paste",
-    label: pasted.amount || pasted.memo ? `Pay this request${pasted.amount ? ` · $${Number(pasted.amount).toLocaleString()}` : ""}` : "Send to this address",
+    label: pasted.amount || pasted.memo ? `Pay this request${pasted.amount ? ` · ${formatDisplay(Number(pasted.amount))}` : ""}` : "Send to this address",
     hint: pasted.to.slice(0, 6) + "…" + pasted.to.slice(-4),
     icon: Send,
     run: () => {

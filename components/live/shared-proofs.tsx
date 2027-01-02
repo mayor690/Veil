@@ -1,6 +1,7 @@
 "use client";
 import { ProBadge } from "@/components/ui/pro-badge";
 import { openUpgrade, useProLocked } from "@/lib/veil/plan";
+import { permissionsChanged } from "@/lib/veil/permissions";
 import { useEffect, useMemo, useState } from "react";
 import { ChevronDown, Loader2 } from "lucide-react";
 import { getAddress, type Address } from "viem";
@@ -72,7 +73,7 @@ export function SharedProofs({ me }: { me: Address }) {
       for (let i = 0; i < ids.length; i += act.SHARE_CHUNK) last = await act.shareViaAgent(me, ids.slice(i, i + act.SHARE_CHUNK), g.auditor, expiresAt);
       return last;
     }, success);
-    if (ok) setAgain((n) => n + 1);
+    if (ok) { setAgain((n) => n + 1); permissionsChanged(); }
     void label;
   }
 

@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { Sheet } from "@/components/ui/sheet";
+import { AmountInput } from "@/components/ui/amount-input";
 import { Button } from "@/components/ui/button";
 import { formatDisplay } from "@/lib/currency-store";
 import { haptic, notify } from "@/lib/toast";
@@ -29,11 +30,8 @@ export function NewGoalSheet({ free, onAdd, onClose }: { free?: number; onAdd: (
             {IDEAS.map((i) => <button key={i} type="button" onClick={() => setName(i)} className={cn("min-h-9 rounded-full border px-3.5 text-xs transition active:scale-95", name === i ? "border-primary bg-primary/10" : "border-border text-muted-foreground hover:text-foreground")}>{i}</button>)}
           </div>
         </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div><label htmlFor="goal-target" className="text-sm font-medium">Target (USD)</label><input id="goal-target" className="field mt-2" inputMode="decimal" value={target} onChange={(e) => setTarget(e.target.value)} placeholder="2,000" /></div>
-          <div><label htmlFor="goal-start" className="text-sm font-medium">Set aside now</label><input id="goal-start" className="field mt-2" inputMode="decimal" value={start} onChange={(e) => setStart(e.target.value)} placeholder="Optional" /></div>
-        </div>
-        {tooMuch && <p className="text-xs text-warning">Only {formatDisplay(free!)} is free right now.</p>}
+        <AmountInput label="Target" id="goal-target" value={target} onChange={setTarget} startLocal chips={["500", "1000", "2500", "5000"]} />
+        <AmountInput label="Set aside now (optional)" id="goal-start" value={start} onChange={setStart} startLocal error={tooMuch ? `Only ${formatDisplay(free!)} is free right now.` : undefined} />
       </div>
     </Sheet>
   );
@@ -51,14 +49,10 @@ export function AdjustSheet({ goal, mode, free, onApply, onClose }: { goal: Goal
     <Sheet title={mode === "add" ? `Add to ${goal.name}` : `Take out of ${goal.name}`} subtitle={mode === "add" ? "Sets money aside. It stays in your private balance." : "Frees it up again."} onClose={onClose}
       footer={<Button className="w-full py-3" disabled={n <= 0 || over} onClick={() => { onApply(mode === "add" ? n : -n); haptic("success"); onClose(); }}>{mode === "add" ? "Set aside" : "Take out"}</Button>}>
       <div className="space-y-4 pb-2">
-        <div>
-          <label htmlFor="goal-amount" className="text-sm font-medium">Amount (USD)</label>
-          <input id="goal-amount" className="field mt-2 text-lg tabular-nums" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" autoFocus />
-        </div>
+        <AmountInput label="Amount" id="goal-amount" value={amount} onChange={setAmount} autoFocus startLocal error={over ? (mode === "add" ? `Only ${formatDisplay(free!)} is free right now.` : `This goal only holds ${formatDisplay(goal.saved)}.`) : undefined} />
         <div className="flex flex-wrap gap-2">
           {chips.map((v) => <button key={v} type="button" onClick={() => setAmount(String(v))} className="min-h-9 rounded-full border border-border px-3.5 text-xs tabular-nums text-muted-foreground transition hover:text-foreground active:scale-95">{v === left && mode === "add" ? `Finish · ${formatDisplay(v)}` : mode === "take" ? `All · ${formatDisplay(v)}` : formatDisplay(v)}</button>)}
         </div>
-        {over && <p className="text-xs text-warning">{mode === "add" ? `Only ${formatDisplay(free!)} is free right now.` : `This goal only holds ${formatDisplay(goal.saved)}.`}</p>}
       </div>
     </Sheet>
   );

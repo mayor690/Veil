@@ -18,7 +18,7 @@ export function AmountEntry({ value, onChange, chips, id }: { value: string; onC
   const [text, setText] = useState("");
 
   // No usable rate (USD, or rates not loaded): the plain dollar field.
-  if (!rate) return <AmountInput size="lg" id={id} value={value} onChange={onChange} chips={chips} />;
+  if (!rate) return <AmountInput size="lg" id={id} value={value} onChange={onChange} chips={chips} local={false} />;
 
   const usd = Number(value) || 0;
   const typedLocal = Number(text) || 0;
@@ -30,10 +30,10 @@ export function AmountEntry({ value, onChange, chips, id }: { value: string; onC
   return (
     <div>
       {local ? (
-        <AmountInput size="lg" id={id} symbol={currencySymbol(active)} unit={active} value={text}
+        <AmountInput size="lg" id={id} symbol={currencySymbol(active)} unit={active} value={text} local={false}
           onChange={(v) => { setText(v); onChange(toUsdString((Number(v) || 0) / rate)); }} />
       ) : (
-        <AmountInput size="lg" id={id} value={value} onChange={onChange} chips={chips} />
+        <AmountInput size="lg" id={id} value={value} onChange={onChange} chips={chips} local={false} />
       )}
       <div className="mt-3 flex items-center justify-between gap-3 px-1">
         <p className="min-w-0 truncate text-sm text-muted-foreground tabular-nums" aria-live="polite">

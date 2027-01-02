@@ -32,8 +32,10 @@ type Status = { state: "queued" | "active" | "done" | "failed"; hash?: `0x${stri
 const usd = (n: number) => formatDisplay(n);
 
 /** Sends each payment of a schedule in turn. Every payment is its own private transaction. */
-export function RunExecutor({ owner, run, policies, refresh, onClose, onComplete }: {
+export function RunExecutor({ owner, run, policies, refresh, onClose, onComplete, onFinished }: {
   owner: Address; run: PayRun; policies: LivePolicy[]; refresh: () => Promise<void>; onClose: () => void; onComplete: (r: PayRun) => void;
+  /** Called when you close it after every payment went through, so a form behind it can start fresh. */
+  onFinished?: () => void;
 }) {
   const { nameOf, find } = usePayees(owner);
   const { state: token, shielded } = useTokenState(owner);
@@ -186,10 +188,10 @@ export function RunExecutor({ owner, run, policies, refresh, onClose, onComplete
   }
 
   return (
-    <Sheet title={run.name} subtitle={`${run.lines.length} payment${run.lines.length === 1 ? "" : "s"} · ${usd(total)} · each one is private`} onClose={() => !running && onClose()}
+    <Sheet title={run.name} subtitle={`${run.lines.length} payment${run.lines.length === 1 ? "" : "s"} · ${usd(total)} · each one is private`} onClose={() => { if (running) return; if (finished) onFinished?.(); onClose(); }}
       footer={
         <div className="pb-1">
-          {finished ? <button className={button("primary", "w-full py-3")} onClick={onClose}>Done</button> : (
+          {finished ? <button className={button("primary", "w-full py-3")} onClick={() => { onFinished?.(); onClose(); }}>Done</button> : (
             <button className={button("primary", "w-full py-3")} disabled={running || problems.length > 0 || (via === "agent" && !agent.ready)} onClick={via === "agent" ? startAgent : start}>
               {running ? <><Loader2 className="size-4 animate-spin" />{via === "agent" ? "Auto-pay is sending" : `Sending ${doneCount + 1} of ${run.lines.length}`}</> : failedAt >= 0 || status.some((x) => x.state === "failed") ? "Retry the rest" : via === "agent" ? `Sign once and send · ${usd(total)}` : `Send · ${usd(total)}`}
             </button>

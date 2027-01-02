@@ -73,7 +73,7 @@ export function Sheet({
             type="button"
             aria-label="Close"
             onClick={onClose}
-            className="-mr-2 grid size-10 shrink-0 place-items-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground"
+            className="veil-ring-hint relative -mr-1 grid size-10 shrink-0 place-items-center rounded-full border border-border bg-muted/50 text-muted-foreground shadow-[inset_0_1px_0_color-mix(in_oklab,white_6%,transparent)] transition hover:border-border-strong hover:bg-muted hover:text-foreground active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
           >
             <X className="size-4" />
           </button>

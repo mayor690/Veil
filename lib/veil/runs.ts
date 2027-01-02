@@ -4,7 +4,7 @@ import type { Address } from "viem";
 import { createLocalStore } from "@/lib/local-store";
 import { touchBook } from "@/lib/veil/book-meta";
 
-export type Cadence = "once" | "weekly" | "monthly";
+export type Cadence = "once" | "daily" | "weekly" | "monthly";
 export type RunLine = { to: Address; amount: string };
 export type PayRun = {
   id: string;
@@ -47,6 +47,7 @@ const parse = (iso: string) => { const [y, m, d] = iso.split("-").map(Number); r
 /** The date after a completed run. Monthly runs keep the day of the month, clamped for short months. */
 export function advance(iso: string, cadence: Cadence): string {
   const d = parse(iso);
+  if (cadence === "daily") { d.setDate(d.getDate() + 1); return toISODate(d); }
   if (cadence === "weekly") { d.setDate(d.getDate() + 7); return toISODate(d); }
   if (cadence === "monthly") {
     const day = d.getDate();
@@ -111,4 +112,4 @@ export function upcoming(runs: PayRun[], windowDays: number): Occurrence[] {
 }
 
 /** What a recurring run costs in a typical month. Weekly runs count 52 times a year. */
-export const monthlyCost = (run: PayRun) => (run.cadence === "weekly" ? (runTotal(run) * 52) / 12 : run.cadence === "monthly" ? runTotal(run) : 0);
+export const monthlyCost = (run: PayRun) => (run.cadence === "daily" ? (runTotal(run) * 365) / 12 : run.cadence === "weekly" ? (runTotal(run) * 52) / 12 : run.cadence === "monthly" ? runTotal(run) : 0);

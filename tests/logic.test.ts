@@ -135,3 +135,40 @@ describe("automatic runs after the Auto Pay Agent has paid", () => {
     assert.equal(isDueSoon({ ...run, scheduleId: undefined }), true);
   });
 });
+
+import { advance, monthlyCost } from "@/lib/veil/runs";
+import { recurringItems } from "@/lib/veil/recurring";
+import { scheduleFromRun, type OnchainSchedule } from "@/lib/veil/schedules";
+
+describe("repeating automatic payments", () => {
+  const line = { to: "0x0000000000000000000000000000000000000001" as const, amount: "100" };
+  const base: PayRun = { id: "r", name: "Salaries", cadence: "monthly", nextDue: "2027-01-28", policyId: 1, lines: [line, line], scheduleId: 3 };
+  const sch = (over: Partial<OnchainSchedule> = {}): OnchainSchedule => ({ id: 3, name: "Salaries", cadence: 4, nextDue: Date.UTC(2027, 0, 28, 9) / 1000, endAt: 0, active: true, runsDone: 0, policyId: 1, people: 2, catchUp: false, cursor: 0, skipped: [], ...over });
+
+  it("a daily run moves one day at a time and costs a month of days", () => {
+    assert.equal(advance("2027-01-31", "daily"), "2027-02-01");
+    assert.ok(Math.abs(monthlyCost({ ...base, cadence: "daily" }) - (200 * 365) / 12) < 1e-9);
+  });
+  it("turns a daily run into the contract's daily schedule, 09:00 UTC, never in the past", () => {
+    const plan = scheduleFromRun({ ...base, cadence: "daily", nextDue: "2026-12-01" }, new Date(Date.UTC(2027, 0, 5, 12)));
+    assert.equal(plan.cadence, 1);
+    assert.ok(plan.firstDue >= Date.UTC(2027, 0, 5, 8) / 1000);
+    assert.equal(plan.firstDue % 86_400, 9 * 3600);
+  });
+  it("counts a saved run and an automatic payment this device has no copy of", () => {
+    const items = recurringItems([base], [sch(), sch({ id: 9, name: "Other", cadence: 2, people: 4 })]);
+    assert.equal(items.length, 2);
+    assert.equal(items[0].known, true);
+    const other = items.find((i) => i.run.id === "chain-9")!;
+    assert.equal(other.known, false);
+    assert.equal(other.run.cadence, "weekly");
+    assert.equal(other.people, 4);
+  });
+  it("leaves out paused, finished and one-time schedules", () => {
+    assert.equal(recurringItems([], [sch({ active: false }), sch({ id: 4, cadence: 0, runsDone: 1 }), sch({ id: 5, cadence: 0 })]).length, 0);
+    assert.equal(recurringItems([base], [sch({ active: false })]).length, 0);
+  });
+  it("lists a one-time run nowhere", () => {
+    assert.equal(recurringItems([{ ...base, cadence: "once", scheduleId: undefined }], []).length, 0);
+  });
+});

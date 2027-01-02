@@ -59,6 +59,8 @@ export function MultiPayout({ owner, payments = [], policy, ready, onAddFunds, r
   const [amount, setAmount] = useState("");
   const [custom, setCustom] = useState<Record<string, string> | null>(null);
   const [importing, setImporting] = useState(false);
+  /** After everything has been paid, the form goes back to how it was: nobody chosen and no amount. */
+  const startOver = () => { setSelected([]); setCustom(null); setAmount(""); };
   const [saving, setSaving] = useState(false);
   const [running, setRunning] = useState(false);
 
@@ -231,8 +233,8 @@ export function MultiPayout({ owner, payments = [], policy, ready, onAddFunds, r
         onAdd={(rows) => { setSelected(rows.map((r) => r.to)); setCustom(Object.fromEntries(rows.map((r) => [r.to.toLowerCase(), r.amount]))); }} />}
       {saving && policy && <RunEditor owner={owner} policies={[policy]} prefill={{ policyId: policy.id, lines }} onClose={() => setSaving(false)}
         onSave={(r) => { save(r); setSaving(false); notify({ tone: "success", title: "Schedule saved", body: "Find it under Auto-pay." }); }} />}
-      {running && policy && adhoc && <RunExecutor owner={owner} run={adhoc} policies={[policy]} refresh={refresh} onClose={() => setRunning(false)} onComplete={() => {}} />}
-      {running && !policy && <DirectBatchSheet owner={owner} lines={lines} refresh={refresh} onClose={() => setRunning(false)} />}
+      {running && policy && adhoc && <RunExecutor owner={owner} run={adhoc} policies={[policy]} refresh={refresh} onClose={() => setRunning(false)} onComplete={() => {}} onFinished={startOver} />}
+      {running && !policy && <DirectBatchSheet owner={owner} lines={lines} refresh={refresh} onClose={() => setRunning(false)} onFinished={startOver} />}
     </div>
   );
 }

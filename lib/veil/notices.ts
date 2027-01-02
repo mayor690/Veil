@@ -13,6 +13,8 @@ import { usePendingApprovals } from "./pending";
 import { useLive } from "./use-live";
 import { timeLeft, useExpiringShares } from "./proofs";
 import { daysUntil, dueState, useMyRequests } from "./requests";
+import { recurringItems } from "./recurring";
+import { useSchedules } from "./schedules";
 
 export type Notice = { id: string; kind: "approval" | "due" | "short" | "incoming" | "proof"; title: string; body: string; href: string; at?: number };
 
@@ -30,6 +32,7 @@ export function useNotices(): Notice[] {
   const { live, address } = useLive();
   const { held } = usePendingApprovals();
   const { runs } = useRuns(address);
+  const { schedules } = useSchedules(live ? address : undefined);
   const { recent } = useIncoming(address);
   const { nameOf } = usePayees(address);
   const { requests } = useMyRequests(address);
@@ -75,9 +78,27 @@ export function useNotices(): Notice[] {
       out.push({
         id: `req:${q.id}:${st.text}`,
         kind: "due",
-        title: `${q.amount ? `$${Number(q.amount).toLocaleString()}` : "A payment"} you asked for: ${st.text.toLowerCase()}`,
+        title: `${q.amount ? usd(Number(q.amount)) : "A payment"} you asked for: ${st.text.toLowerCase()}`,
         body: `${q.memo ? `${q.memo}. ` : ""}Tap to remind them or mark it paid.`,
         href: "/activity?view=received",
+      });
+    }
+    // Repeating automatic payments: a heads-up the day before and the day of, and a warning if the balance won't cover it.
+    // A daily one would ask every day, so it only speaks up when the balance is short.
+    for (const it of recurringItems(runs, schedules).filter((x) => x.automatic)) {
+      const d = daysUntil(it.run.nextDue);
+      if (d > 1) continue;
+      const total = runTotal(it.run);
+      if (it.known && balance !== undefined && balance < total) {
+        out.push({ id: `short:${it.run.id}:${it.run.nextDue}`, kind: "short", title: `Top up for ${it.run.name}`, body: `${usd(total)} goes out ${d <= 0 ? "today" : "tomorrow"}. Your balance is ${usd(balance)}.`, href: "/dashboard" });
+      }
+      if (it.run.cadence === "daily") continue;
+      out.push({
+        id: `auto:${it.run.id}:${it.run.nextDue}`,
+        kind: "due",
+        title: `${it.run.name} goes out ${d <= 0 ? "today" : "tomorrow"}`,
+        body: `${it.known ? `${usd(total)} to ` : "To "}${it.people} ${it.people === 1 ? "person" : "people"}, sent automatically by your Auto Pay Agent.`,
+        href: "/runs",
       });
     }
     for (const r of runs.filter((x) => !x.done && isDueSoon(x)).sort((a, b) => a.nextDue.localeCompare(b.nextDue))) {
@@ -100,5 +121,5 @@ export function useNotices(): Notice[] {
       });
     }
     return out;
-  }, [live, held, runs, recent, nameOf, balance, expiring, requests]);
+  }, [live, held, runs, schedules, recent, nameOf, balance, expiring, requests]);
 }

@@ -1,4 +1,5 @@
 "use client";
+import { onPermissionsChanged } from "./permissions";
 import { useEffect, useState } from "react";
 import { getAddress, type Address } from "viem";
 import { payrollAbi } from "./abi";
@@ -177,7 +178,9 @@ export function useExpiringShares(me?: Address, withinSec = 86_400): ExpiringSha
   const [tick, setTick] = useState(0);
   useEffect(() => {
     const id = window.setInterval(() => setTick((n) => n + 1), 600_000);
-    return () => window.clearInterval(id);
+    // Extending or ending a share reads the times again now, so the bell stops warning about access you just ended.
+    const off = onPermissionsChanged(() => setTick((n) => n + 1));
+    return () => { window.clearInterval(id); off(); };
   }, []);
   const key = mine.map((r) => `${r.auditor}:${r.id}`).join(",");
   useEffect(() => {

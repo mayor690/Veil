@@ -1,4 +1,5 @@
 "use client";
+import { formatDisplay } from "@/lib/currency-store";
 import dynamic from "next/dynamic";
 import { softLoad } from "@/lib/lazy";
 import { useMemo } from "react";
@@ -47,7 +48,7 @@ export function LiveSpend({ owner, payments, onError }: { owner: Address; paymen
         <div>
           <h2 className="font-medium">Spending by day</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            {known && revealed ? `$${total.toLocaleString(undefined, { maximumFractionDigits: 2 })} sent in the last ${DAYS} days` : `Last ${DAYS} days, from your recent payments`}
+            {known && revealed ? `${formatDisplay(total)} sent in the last ${DAYS} days` : `Last ${DAYS} days, from your recent payments`}
           </p>
         </div>
         {inWindow.length > 0 && <RevealButton user={owner} contract={PAYROLL_ADDRESS!} handles={handles} label="Show chart" onError={onError} />}

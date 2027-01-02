@@ -28,7 +28,7 @@ const usd = (n: number) => formatDisplay(n);
  * Send to several people straight from your private balance, with no spending rule and no Auto Pay Agent. One tap
  * starts it. A wallet that can batch approves everyone at once, any other wallet asks once per person.
  */
-export function DirectBatchSheet({ owner, lines, refresh, onClose }: { owner: Address; lines: Line[]; refresh: () => Promise<void>; onClose: () => void }) {
+export function DirectBatchSheet({ owner, lines, refresh, onClose, onFinished }: { owner: Address; lines: Line[]; refresh: () => Promise<void>; onClose: () => void; onFinished?: () => void }) {
   const { nameOf, find } = usePayees(owner);
   const { add } = useDirectSends(owner);
   const stage = useStage();
@@ -78,10 +78,10 @@ export function DirectBatchSheet({ owner, lines, refresh, onClose }: { owner: Ad
   }
 
   return (
-    <Sheet title={`Payment to ${lines.length} ${lines.length === 1 ? "person" : "people"}`} subtitle={`${usd(total)} · each one is private`} onClose={() => !running && onClose()}
+    <Sheet title={`Payment to ${lines.length} ${lines.length === 1 ? "person" : "people"}`} subtitle={`${usd(total)} · each one is private`} onClose={() => { if (running) return; if (finished) onFinished?.(); onClose(); }}
       footer={
         <div className="pb-1">
-          {finished ? <button className={button("primary", "w-full py-3")} onClick={onClose}>Done</button> : (
+          {finished ? <button className={button("primary", "w-full py-3")} onClick={() => { onFinished?.(); onClose(); }}>Done</button> : (
             <button className={button("primary", "w-full py-3")} disabled={running} onClick={() => void start()}>
               {running ? <><Loader2 className="size-4 animate-spin" />{stage?.label ?? "Sending"}</> : failed ? "Retry the rest" : `Send · ${usd(total)}`}
             </button>

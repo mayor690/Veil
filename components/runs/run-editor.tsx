@@ -13,7 +13,7 @@ import type { LivePolicy } from "@/lib/veil/reads";
 import { toISODate, type Cadence, type PayRun, type RunLine } from "@/lib/veil/runs";
 import { cn } from "@/lib/utils";
 
-const CADENCES: [Cadence, string][] = [["once", "One time"], ["weekly", "Weekly"], ["monthly", "Monthly"]];
+const CADENCES: [Cadence, string][] = [["once", "One time"], ["daily", "Daily"], ["weekly", "Weekly"], ["monthly", "Monthly"]];
 
 function parseAmount(v: string): bigint | null {
   try { const n = parseUnits(v || "0", TOKENS.decimals); return n > 0n && n <= MAX_AMOUNT ? n : null; } catch { return null; }
@@ -74,12 +74,13 @@ export function RunEditor({ owner, run, prefill, policies, onClose, onSave }: {
 
         <fieldset>
           <legend className="text-sm">Repeats</legend>
-          <div className="mt-2 grid grid-cols-3 gap-2">
+          <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
             {CADENCES.map(([id, label]) => (
               <button key={id} type="button" aria-pressed={cadence === id} onClick={() => setCadence(id)}
                 className={cn("min-h-11 rounded-xl border px-3 text-sm transition", cadence === id ? "border-primary bg-primary/10" : "border-border text-muted-foreground hover:bg-muted")}>{label}</button>
             ))}
           </div>
+          <p className="mt-2 text-xs text-muted-foreground">One time runs are paid with Run now. Automatic payments always repeat: daily, weekly or monthly.</p>
         </fieldset>
 
         <div className="grid grid-cols-2 gap-3">

@@ -1,3 +1,4 @@
+import { permissionsChanged } from "./permissions";
 import { BaseError, ContractFunctionRevertedError, isAddress, parseAbi, parseEventLogs, type Abi, type Address, type Log } from "viem";
 import { ERROR_COPY, cusdcAbi, payrollAbi, usdcAbi } from "./abi";
 import { getWalletClient, publicClient } from "./clients";
@@ -212,12 +213,14 @@ export async function authorizePayroll(account: Address, days = 30): Promise<Tx>
   const until = Math.floor(Date.now() / 1000) + days * 86_400;
   const tx = await send(account, { address: TOKENS.cusdc, abi: cusdcAbi, functionName: "setOperator", args: [payroll(), until] });
   logSecurity("permission-on", `Veil may send for ${days} days · ${deviceName()}`);
+  permissionsChanged();
   return tx;
 }
 
 export async function revokePayroll(account: Address): Promise<Tx> {
   const tx = await send(account, { address: TOKENS.cusdc, abi: cusdcAbi, functionName: "setOperator", args: [payroll(), 0] });
   logSecurity("permission-off", deviceName());
+  permissionsChanged();
   return tx;
 }
 
@@ -250,6 +253,7 @@ export const setRecipient = (account: Address, id: number, recipient: Address, a
 export const setAgent = async (account: Address, agent: Address, allowed: boolean) => {
   const tx = await send(account, { address: payroll(), abi: payrollAbi, functionName: "setAgent", args: [agent, allowed] });
   logSecurity(allowed ? "agent-on" : "agent-off", deviceName());
+  permissionsChanged();
   return tx;
 };
 
