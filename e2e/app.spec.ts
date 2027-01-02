@@ -62,7 +62,7 @@ test.describe("sending", () => {
     await page.goto("/payouts");
     await expect(page.getByText("Who are you paying?")).toBeVisible();
     // The wallet-ready banner shows once the account has finished loading, so typing is not lost to a re-render.
-    await expect(page.getByText(/no tBNB for fees/)).toBeVisible({ timeout: 40_000 });
+    await expect(page.getByText("Get your first test tBNB")).toBeVisible({ timeout: 40_000 });
     await page.getByPlaceholder("Name, @username or address").fill("@beno");
     await page.getByText("Look up @beno").click();
     await expect(page.getByText("0x2222…2222")).toBeVisible();
