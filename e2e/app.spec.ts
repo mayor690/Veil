@@ -124,3 +124,17 @@ test.describe("Auto-pay tabs", () => {
     await expect(page.getByText("Old job")).toBeVisible();
   });
 });
+
+test.describe("the lock screen", () => {
+  test("the right PIN turns the dots green and opens the app, a wrong one shakes and stays locked", async ({ page }) => {
+    await stubWallet(page, { remembered: true, pin: "123456" });
+    await page.goto("/dashboard");
+    const lock = page.getByRole("dialog", { name: "Veil is locked" });
+    await expect(lock).toBeVisible();
+    for (const d of "111111") await lock.getByRole("button", { name: d, exact: true }).click();
+    await expect(lock.getByText(/That PIN isn.t right/)).toBeVisible();
+    for (const d of "123456") await lock.getByRole("button", { name: d, exact: true }).click();
+    await expect(lock.getByText("Unlocked")).toBeVisible();
+    await expect(lock).toBeHidden({ timeout: 5_000 });
+  });
+});

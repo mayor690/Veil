@@ -86,7 +86,8 @@ export function MultiPayout({ owner, payments = [], policy, ready, onAddFunds, r
 
   const parsed = lines.map((l) => units(l.amount));
   const overCap = lines.length > cap;
-  const valid = lines.length > 0 && !overCap && parsed.every((u) => u !== null);
+  // Several people means at least two. Paying one person is what Send is for.
+  const valid = lines.length >= 2 && !overCap && parsed.every((u) => u !== null);
   const total = lines.reduce((n, l) => n + (Number(l.amount) || 0), 0);
   const usd = (n: number) => usdWithLocal(n);
   const { settings } = useContractSettings();
@@ -218,7 +219,7 @@ export function MultiPayout({ owner, payments = [], policy, ready, onAddFunds, r
       <div>
         <button type="button" className={button("primary", "w-full py-3.5 text-base")} disabled={!valid || !ready || tooMuch || (freshOver && !trusted) || (freshOver && wait.blocked)} onClick={() => setRunning(true)}>
           <Users className="size-4" />
-          {overCap ? `Free sends to ${cap} people at a time` : valid ? `Review and send to ${lines.length} ${lines.length === 1 ? "person" : "people"} · ${usd(total)}` : sel.length ? "Enter an amount for everyone" : "Choose who to pay"}
+          {overCap ? `Free sends to ${cap} people at a time` : valid ? `Review and send to ${lines.length} ${lines.length === 1 ? "person" : "people"} · ${usd(total)}` : sel.length === 1 ? "Choose one more person" : sel.length ? "Enter an amount for everyone" : "Choose who to pay"}
         </button>
         {locked && (
           <button type="button" onClick={openUpgrade} className="mt-3 flex w-full items-center justify-between gap-3 rounded-2xl bg-muted px-4 py-3 text-left text-xs text-muted-foreground transition hover:bg-muted/70">

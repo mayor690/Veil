@@ -1,3 +1,4 @@
+import { pbkdf2Sync, randomBytes } from "node:crypto";
 import type { Page } from "@playwright/test";
 
 export const ADDRESS = "0x1111111111111111111111111111111111111111";
@@ -11,11 +12,20 @@ type Options = {
   remembered?: boolean;
   /** Saved Auto-pay runs to start with, as they would sit in this browser. */
   runs?: unknown[];
+  /** Lock the app with this PIN, the way Settings does, so the unlock screen shows on open. */
+  pin?: string;
 };
 
+/** The lock settings for a PIN, in the form the app saves them. */
+export function lockFor(pin: string, len: 4 | 6 = 6) {
+  const salt = randomBytes(16);
+  const iter = 1000;
+  return { enabled: true, salt: salt.toString("base64"), hash: pbkdf2Sync(pin, salt, iter, 32, "sha256").toString("base64"), iter, len, timeoutMin: 1 };
+}
+
 /** Puts a stand-in wallet in the page, the way a browser wallet announces itself. It never signs or sends anything real. */
-export async function stubWallet(page: Page, { delay = 0, asleep = false, remembered = false, runs }: Options = {}) {
-  await page.addInitScript(({ address, delay, asleep, remembered, runs }) => {
+export async function stubWallet(page: Page, { delay = 0, asleep = false, remembered = false, runs, pin }: Options = {}) {
+  await page.addInitScript(({ address, delay, asleep, remembered, runs, lock }) => {
     const w = window as unknown as Record<string, unknown>;
     w.__walletUp = !asleep;
     const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -37,6 +47,7 @@ export async function stubWallet(page: Page, { delay = 0, asleep = false, rememb
     window.addEventListener("eip6963:requestProvider", () => {
       window.dispatchEvent(new CustomEvent("eip6963:announceProvider", { detail: Object.freeze({ info: { uuid: "test-wallet", name: "Test wallet", rdns: "test.veil.wallet", icon: "" }, provider }) }));
     });
+    if (lock) { try { localStorage.setItem("veil:lock", JSON.stringify(lock)); } catch { /* storage blocked */ } }
     if (runs) { try { localStorage.setItem(`veil:runs:${address}`, JSON.stringify(runs)); } catch { /* storage blocked */ } }
     if (remembered) {
       try {
@@ -45,5 +56,5 @@ export async function stubWallet(page: Page, { delay = 0, asleep = false, rememb
         localStorage.setItem("veil:v1", JSON.stringify({ policies: [], onboarded: true, demo: false, decisions: {}, ...saved, wallet: address }));
       } catch { /* storage blocked */ }
     }
-  }, { address: ADDRESS, delay, asleep, remembered, runs });
+  }, { address: ADDRESS, delay, asleep, remembered, runs, lock: pin ? lockFor(pin) : undefined });
 }
