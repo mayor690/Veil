@@ -64,7 +64,7 @@ export function Roadmap() {
     "Recurring payments that run on their own, and sign-once sends, through the optional Auto Pay Agent",
     "Share proof of a payment with an expiry you choose, one payment or a whole rule",
   ];
-  const next = ["Hide recipient addresses with stealth addresses", "Independent security audit before any mainnet use", "More networks"];
+  const next = ["Team approvals: a second person signs off on larger payments", "Hide recipient addresses with stealth addresses", "Independent security audit before any mainnet use", "More networks"];
   const List = ({ items, done }: { items: string[]; done?: boolean }) => (
     <ul className="mt-5 space-y-3">
       {items.map((t) => (

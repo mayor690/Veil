@@ -598,6 +598,7 @@ docs/                    Privacy model, submission checklist, screenshots
 **Next**
 
 - [ ] Earn: a "Save & earn" shell is in the app (coming soon, no rates, no deposits). Real confidential yield vaults come once Zama vaults exist on BNB Chain
+- [ ] Team approvals: a second person must approve payments above a limit (needs a contract update)
 - [ ] Security alerts by email, and push notifications when the app is closed
 - [ ] Stealth addresses to hide recipients
 - [ ] Independent security audit
