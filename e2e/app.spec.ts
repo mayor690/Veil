@@ -138,3 +138,22 @@ test.describe("the lock screen", () => {
     await expect(lock).toBeHidden({ timeout: 5_000 });
   });
 });
+
+test.describe("reminder cards on Home", () => {
+  test("the Goals card can be closed for an hour and comes back after", async ({ page }) => {
+    const goal = { id: "g1", name: "Rent", target: 1000, saved: 250, createdAt: 1 };
+    await stubWallet(page, { remembered: true, storage: { [`veil:goals:${"0x1111111111111111111111111111111111111111"}`]: [goal] } });
+    await page.goto("/dashboard");
+    const card = page.getByRole("heading", { name: "Goals" });
+    await expect(card).toBeVisible({ timeout: 40_000 });
+    await page.getByRole("button", { name: "Hide for an hour" }).click();
+    await expect(card).toHaveCount(0);
+    // Reloading keeps it hidden. Once the hour is up it shows again.
+    await page.reload();
+    await expect(page.getByText("Private balance").first()).toBeVisible({ timeout: 40_000 });
+    await expect(page.getByRole("heading", { name: "Goals" })).toHaveCount(0);
+    await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith("veil:snooze:")) localStorage.setItem(k, String(Date.now() - 1)); });
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Goals" })).toBeVisible({ timeout: 40_000 });
+  });
+});
