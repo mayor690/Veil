@@ -106,18 +106,19 @@ test.describe("Auto-pay tabs", () => {
   const line = { to: "0x2222222222222222222222222222222222222222", amount: "100" };
   const run = (id: string, name: string, cadence: string, extra: object = {}) => ({ id, name, cadence, nextDue: "2030-01-01", policyId: 1, lines: [line], ...extra });
 
-  test("ongoing and one-time runs sit in their own tabs, with labels", async ({ page }) => {
+  test("every saved schedule is on one tab, ongoing and done are separate", async ({ page }) => {
     await stubWallet(page, { remembered: true, runs: [run("a", "Monthly rent", "monthly"), run("b", "Weekly cleaner", "weekly"), run("c", "Bonus", "once"), run("d", "Old job", "once", { done: true })] });
     await page.goto("/runs");
     const tabs = page.getByRole("tablist", { name: "Auto-pay" });
     await expect(tabs).toBeVisible({ timeout: 40_000 });
-    await expect(tabs.getByRole("tab", { name: /Ongoing/ })).toContainText("2");
-    await expect(tabs.getByRole("tab", { name: /One-time/ })).toContainText("1");
-    await expect(page.getByText("Monthly rent")).toBeVisible();
+    await expect(tabs.getByRole("tab", { name: /Saved/ })).toContainText("3");
+    await expect(tabs.getByRole("tab", { name: /Done/ })).toContainText("1");
+    // Saved holds one-time, weekly and monthly alike, each labelled.
+    for (const name of ["Monthly rent", "Weekly cleaner", "Bonus"]) await expect(page.getByText(name)).toBeVisible();
     await expect(page.getByText("Monthly · Manual")).toBeVisible();
-    await expect(page.getByText("Bonus")).toHaveCount(0);
-    await tabs.getByRole("tab", { name: /One-time/ }).click();
-    await expect(page.getByText("Bonus")).toBeVisible();
+    await expect(page.getByText("Old job")).toHaveCount(0);
+    await tabs.getByRole("tab", { name: /Ongoing/ }).click();
+    await expect(page.getByText("Nothing paying by itself yet")).toBeVisible();
     await expect(page.getByText("Monthly rent")).toHaveCount(0);
     await tabs.getByRole("tab", { name: /Done/ }).click();
     await expect(page.getByText("Old job")).toBeVisible();

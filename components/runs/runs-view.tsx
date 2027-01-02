@@ -22,12 +22,11 @@ import { usePayrollV2 } from "@/lib/veil/version";
 import { AutomaticSection, AutomaticSheet } from "./automatic";
 import { useContractSettings } from "@/lib/veil/contract-state";
 import { RunEditor } from "./run-editor";
+import { RunsTabs, TabIntro, type Tab } from "./runs-tabs";
 import { RunExecutor } from "./run-executor";
 
 const CADENCE = { once: "One time", daily: "Daily", weekly: "Weekly", monthly: "Monthly" } as const;
 const usd = (n: number) => formatDisplay(n);
-type Tab = "ongoing" | "once" | "done";
-const TABS: [Tab, string][] = [["ongoing", "Ongoing"], ["once", "One-time"], ["done", "Done"]];
 
 function RunCard({
   run,
@@ -36,10 +35,12 @@ function RunCard({
   onEdit,
   onDelete,
   onAutomate,
+  onSeeOngoing,
 }: {
   run: PayRun;
   owner: Address;
   onAutomate?: () => void;
+  onSeeOngoing?: () => void;
   onRun: () => void;
   onEdit: () => void;
   onDelete: () => void;
@@ -81,6 +82,11 @@ function RunCard({
         </div>
         <Badge tone={run.scheduleId ? "primary" : due.tone === "neutral" ? "neutral" : due.tone}>{run.scheduleId ? "Automatic" : due.text}</Badge>
       </div>
+      {run.scheduleId && onSeeOngoing && (
+        <button type="button" onClick={onSeeOngoing} className="mt-3 inline-flex min-h-8 items-center gap-1.5 rounded-full bg-primary/10 px-3 text-xs font-medium text-primary transition hover:bg-primary/15 active:scale-95">
+          <Zap className="size-3.5" />Paying by itself · see it in Ongoing
+        </button>
+      )}
       <p className="mt-5 text-3xl font-medium tracking-tight tabular-nums">{usd(runTotal(run))}</p>
       {localEquivalent(runTotal(run)) && <p className="mt-1 text-xs text-muted-foreground tabular-nums">{usdWithLocal(runTotal(run)).split(" (")[0]} USDC per run</p>}
       <div className="mt-3 flex items-center gap-3">
@@ -157,17 +163,14 @@ export function RunsPanel({ embedded = false }: { embedded?: boolean }) {
   if (!address) return null;
   const policies = snap?.policies ?? [];
   const sorted = [...runs].sort((a, b) => Number(!!a.done) - Number(!!b.done) || a.nextDue.localeCompare(b.nextDue));
-  // An automatic payment is drawn once, from the chain, so its saved copy stays out of the lists below.
-  const onChain = new Set(schedules.map((s) => s.id));
-  const loose = sorted.filter((r) => !(r.scheduleId && onChain.has(r.scheduleId)));
-  const lists: Record<Tab, PayRun[]> = {
-    ongoing: loose.filter((r) => !r.done && r.cadence !== "once"),
-    once: loose.filter((r) => !r.done && r.cadence === "once"),
-    done: loose.filter((r) => r.done),
-  };
+  // Saved: every schedule you made, whatever its cadence. Ongoing: what is paying by itself, read from the chain. Done: finished.
   const chain = { ongoing: schedules.filter((s) => !isFinished(s)).length, done: schedules.filter(isFinished).length };
-  const counts: Record<Tab, number> = { ongoing: lists.ongoing.length + chain.ongoing, once: lists.once.length, done: lists.done.length + chain.done };
-  const current: Tab = tab ?? (counts.ongoing > 0 ? "ongoing" : counts.once > 0 ? "once" : counts.done > 0 ? "done" : "ongoing");
+  const lists: Record<"saved" | "done", PayRun[]> = {
+    saved: sorted.filter((r) => !r.done),
+    done: sorted.filter((r) => r.done && !(r.scheduleId && schedules.some((s) => s.id === r.scheduleId))),
+  };
+  const counts: Record<Tab, number> = { saved: lists.saved.length, ongoing: chain.ongoing, done: lists.done.length + chain.done };
+  const current: Tab = tab ?? (counts.saved > 0 ? "saved" : counts.ongoing > 0 ? "ongoing" : counts.done > 0 ? "done" : "saved");
   const create = (
     <button type="button" className={button("primary")} onClick={() => setEditing("new")} disabled={!policies.some((p) => p.active)}>
       <Plus className="size-4" />
@@ -196,17 +199,13 @@ export function RunsPanel({ embedded = false }: { embedded?: boolean }) {
       )}
 
       {runs.length + schedules.length > 0 && (
-        <div className="mb-6 grid max-w-md grid-cols-3 gap-1 rounded-2xl bg-muted p-1" role="tablist" aria-label="Auto-pay">
-          {TABS.map(([id, label]) => (
-            <button key={id} type="button" role="tab" aria-selected={current === id} onClick={() => setTab(id)}
-              className={cn("min-h-11 rounded-xl px-1 text-sm transition", current === id ? "bg-card font-medium text-foreground shadow-[var(--shadow-soft)]" : "text-muted-foreground hover:text-foreground")}>
-              {label}{counts[id] > 0 && <span className="ml-1.5 text-xs tabular-nums text-muted-foreground">{counts[id]}</span>}
-            </button>
-          ))}
-        </div>
+        <>
+          <RunsTabs current={current} counts={counts} onChange={setTab} />
+          <TabIntro tab={current} owner={address} />
+        </>
       )}
 
-      {v2 && current !== "once" && <AutomaticSection show={current === "done" ? "done" : "ongoing"} owner={address} runner={run} busy={busy} onDeleted={(id) => runs.filter((r) => r.scheduleId === id).forEach((r) => save({ ...r, scheduleId: undefined }))} />}
+      {v2 && current !== "saved" && <AutomaticSection show={current === "done" ? "done" : "ongoing"} owner={address} runner={run} busy={busy} onDeleted={(id) => runs.filter((r) => r.scheduleId === id).forEach((r) => save({ ...r, scheduleId: undefined }))} />}
 
       {runs.length + schedules.length === 0 ? (
         <EmptyState
@@ -217,14 +216,22 @@ export function RunsPanel({ embedded = false }: { embedded?: boolean }) {
           {create}
         </EmptyState>
       ) : (
-        lists[current].length === 0 && (current !== "ongoing" || chain.ongoing === 0) && (current !== "done" || chain.done === 0) ? (
-          <EmptyState icon={CalendarClock} title={current === "ongoing" ? "Nothing repeating yet" : current === "once" ? "No one-time runs" : "Nothing finished yet"}
-            note={current === "ongoing" ? "Save a daily, weekly or monthly schedule, then make it automatic." : current === "once" ? "A one-time run is paid with Run now." : "Finished runs and automatic payments show here."}>
-            {current !== "done" && create}
-          </EmptyState>
+        current === "ongoing" ? (
+          chain.ongoing === 0 && (
+            <EmptyState icon={Zap} title="Nothing paying by itself yet" note="Open a saved schedule and tap Automatic. It is then paid on time, with nothing to sign.">
+              <button type="button" className={button("secondary")} onClick={() => setTab("saved")}>See saved schedules</button>
+            </EmptyState>
+          )
+        ) : lists[current].length === 0 ? (
+          current === "done" && chain.done > 0 ? null : (
+            <EmptyState icon={CalendarClock} title={current === "saved" ? "No saved schedules" : "Nothing finished yet"}
+              note={current === "saved" ? "Save who you pay and how much once, then run it in a tap or make it automatic." : "Finished runs and automatic payments show here."}>
+              {current === "saved" && create}
+            </EmptyState>
+          )
         ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {lists[current].map((r) => (
+          {lists[current as "saved" | "done"].map((r) => (
             <RunCard
               key={r.id}
               run={r}
@@ -233,6 +240,7 @@ export function RunsPanel({ embedded = false }: { embedded?: boolean }) {
               onEdit={() => setEditing(r)}
               onDelete={() => setConfirmDelete(r)}
               onAutomate={v2 ? () => setAutomating(r) : undefined}
+              onSeeOngoing={() => setTab("ongoing")}
             />
           ))}
         </div>
