@@ -5,6 +5,7 @@ import { KeyRound, Loader2, Pencil } from "lucide-react";
 import { formatUnits, type Address } from "viem";
 import { usePrivacy } from "@/components/privacy";
 import { Veiled } from "@/components/privacy";
+import { LocalHint } from "@/components/ui/local-hint";
 import { button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { friendlyError } from "@/lib/veil/actions";
@@ -89,10 +90,10 @@ export function TreasuryHealth({ owner, payments }: { owner: Address; payments: 
           {!editing && <button type="button" className="inline-flex items-center gap-1.5 text-xs text-primary hover:underline" onClick={() => { setDraft(raw); setEditing(true); }}><Pencil className="size-3" />{budget ? usd(budget) : "Set a budget"}</button>}
         </div>
         {editing ? (
-          <form className="mt-2 flex gap-2" onSubmit={(e) => { e.preventDefault(); set(draft.replace(/[^0-9.]/g, "")); setEditing(false); }}>
+          <><form className="mt-2 flex gap-2" onSubmit={(e) => { e.preventDefault(); set(draft.replace(/[^0-9.]/g, "")); setEditing(false); }}>
             <input className="field" inputMode="decimal" autoFocus aria-label="Monthly budget in dollars" placeholder="e.g. 20000" value={draft} onChange={(e) => setDraft(e.target.value)} />
             <button className={button("primary", "px-4")}>Save</button>
-          </form>
+          </form><LocalHint usd={draft} className="mt-1.5 block" /></>
         ) : budget > 0 ? (
           <>
             <div className="mt-2.5 h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={known && revealed ? Math.round(pct) : undefined} aria-valuemin={0} aria-valuemax={100} aria-label="Budget used">

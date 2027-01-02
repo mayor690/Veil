@@ -60,6 +60,12 @@ export function readSchedulesCached(owner: Address, maxAgeMs = 60_000, force = f
   return pending;
 }
 const listeners = new Set<() => void>();
+/** Tell every open list of schedules to read again, for example right after one was created. The node can be a moment behind, so it reads once more shortly after. */
+export const invalidateSchedules = () => {
+  cache.clear();
+  listeners.forEach((l) => l());
+  if (typeof window !== "undefined") window.setTimeout(() => { cache.clear(); listeners.forEach((l) => l()); }, 2500);
+};
 
 export function useSchedules(owner?: Address) {
   const [state, setState] = useState<{ loading: boolean; schedules: OnchainSchedule[] }>({ loading: true, schedules: [] });

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Check, FileUp, Save, Users, X } from "lucide-react";
 import { formatUnits, parseUnits, type Address } from "viem";
 import { AmountInput } from "@/components/ui/amount-input";
+import { LocalHint } from "@/components/ui/local-hint";
 import { Avatar } from "@/components/ui/avatar";
 import { button } from "@/components/ui/button";
 import { RunEditor } from "@/components/runs/run-editor";
@@ -59,10 +60,11 @@ export function MultiPayout({ owner, payments = [], policy, ready, onAddFunds, r
   const [amount, setAmount] = useState("");
   const [custom, setCustom] = useState<Record<string, string> | null>(null);
   const [importing, setImporting] = useState(false);
-  /** After everything has been paid, the form goes back to how it was: nobody chosen and no amount. */
-  const startOver = () => { setSelected([]); setCustom(null); setAmount(""); };
   const [saving, setSaving] = useState(false);
   const [running, setRunning] = useState(false);
+
+  // After everyone was paid the form goes back to how it started.
+  const reset = () => { setSelected([]); setMode("each"); setAmount(""); setCustom(null); setRunning(false); };
 
   const sel = selected;
   // Everyone on the rule, plus anyone added or imported here. New people join the rule when you send.
@@ -184,7 +186,7 @@ export function MultiPayout({ owner, payments = [], policy, ready, onAddFunds, r
                 {lines.map((l) => (
                   <li key={l.to} className="flex items-center gap-3 px-3.5 py-3">
                     <Avatar name={find(l.to)?.name} address={l.to} className="size-9 text-xs" />
-                    <span className="min-w-0 flex-1 truncate text-sm">{nameOf(l.to)}</span>
+                    <span className="min-w-0 flex-1"><span className="block truncate text-sm">{nameOf(l.to)}</span><LocalHint usd={l.amount || 0} className="block text-[11px]" /></span>
                     <div className="flex w-[7.5rem] items-center gap-1 rounded-xl bg-muted px-2.5 focus-within:ring-2 focus-within:ring-primary/40">
                       <span className="text-sm text-muted-foreground">$</span>
                       <input inputMode="decimal" aria-label={`Amount for ${nameOf(l.to)}`} className="h-10 w-full min-w-0 bg-transparent text-right text-sm tabular-nums outline-none" value={l.amount} placeholder="0"
@@ -233,8 +235,8 @@ export function MultiPayout({ owner, payments = [], policy, ready, onAddFunds, r
         onAdd={(rows) => { setSelected(rows.map((r) => r.to)); setCustom(Object.fromEntries(rows.map((r) => [r.to.toLowerCase(), r.amount]))); }} />}
       {saving && policy && <RunEditor owner={owner} policies={[policy]} prefill={{ policyId: policy.id, lines }} onClose={() => setSaving(false)}
         onSave={(r) => { save(r); setSaving(false); notify({ tone: "success", title: "Schedule saved", body: "Find it under Auto-pay." }); }} />}
-      {running && policy && adhoc && <RunExecutor owner={owner} run={adhoc} policies={[policy]} refresh={refresh} onClose={() => setRunning(false)} onComplete={() => {}} onFinished={startOver} />}
-      {running && !policy && <DirectBatchSheet owner={owner} lines={lines} refresh={refresh} onClose={() => setRunning(false)} onFinished={startOver} />}
+      {running && policy && adhoc && <RunExecutor owner={owner} run={adhoc} policies={[policy]} refresh={refresh} onClose={() => setRunning(false)} onComplete={() => {}} onDone={reset} />}
+      {running && !policy && <DirectBatchSheet owner={owner} lines={lines} refresh={refresh} onClose={() => setRunning(false)} onDone={reset} />}
     </div>
   );
 }

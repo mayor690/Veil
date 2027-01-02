@@ -2,8 +2,9 @@
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { usePrivacy } from "./privacy";
 import { dailyCap, spend } from "@/lib/mock-data";
-import { usd } from "@/lib/utils";
 
+
+import { formatDisplay } from "@/lib/currency-store";
 export function SpendChart() {
   const { revealed } = usePrivacy();
   if (!revealed) return (
@@ -17,7 +18,7 @@ export function SpendChart() {
         <AreaChart data={spend} margin={{ left: 0, right: 0 }}>
           <XAxis dataKey="day" tickLine={false} axisLine={false} tick={{ fill: "var(--color-muted-foreground)", fontSize: 12 }} minTickGap={32} />
           <YAxis hide domain={[0, dailyCap]} />
-          {<Tooltip formatter={(v: number) => [usd(v), "Spent"]} contentStyle={{ background: "var(--color-muted)", border: 0, borderRadius: 12 }} />}
+          {<Tooltip formatter={(v: number) => [formatDisplay(v), "Spent"]} contentStyle={{ background: "var(--color-muted)", border: 0, borderRadius: 12 }} />}
           <Area type="monotone" dataKey="amount" stroke="var(--color-primary)" strokeWidth={2} fill="var(--color-primary)" fillOpacity={0.08} />
         </AreaChart>
       </ResponsiveContainer>

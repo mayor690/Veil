@@ -30,6 +30,7 @@ import { useTokenState } from "@/lib/veil/token-state";
 import { usePayroll } from "@/lib/veil/use-live";
 import { useDirectSends } from "@/lib/veil/direct-sends";
 import { Veiled } from "@/components/privacy";
+import { GasCard } from "@/components/gas-card";
 import { PortfolioCard } from "./portfolio-card";
 import { OpenWithdrawals } from "./open-withdrawals";
 import { GoalsGlance, UpcomingStrip } from "./home-extras";
@@ -168,6 +169,7 @@ export function LiveDashboard() {
     <>
       <Greeting address={address} />
       <PortfolioCard address={address} onAddMoney={() => setSheet("add")} onWithdraw={() => setSheet("withdraw")} />
+      <GasCard className="mb-5" />
       <NeedsOk count={held.length} />
       <OpenWithdrawals owner={address} />
       {(!ready || !profile.handle || payments.length + sends.length === 0 || payees.length === 0) && t && payments.length + sends.length < 3 && <GetStarted hasMoney={ready} hasHandle={!!profile.handle} hasSent={payments.length + sends.length > 0} hasPayees={payees.length > 0} onAdd={() => setSheet("add")} onClaim={() => setClaimOpen(true)} />}

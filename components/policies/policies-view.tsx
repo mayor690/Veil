@@ -6,13 +6,14 @@ import { useStore } from "@/lib/store";
 import { Plus, ShieldCheck } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Veiled } from "@/components/privacy";
-import { usd } from "@/lib/utils";
+
 import { LivePolicies } from "@/components/live/live-policies";
 import { useLive } from "@/lib/veil/use-live";
 import type { Policy } from "@/lib/policies";
 import { PolicyCard } from "./policy-card";
 import { PolicySheet } from "./policy-sheet";
 
+import { formatDisplay } from "@/lib/currency-store";
 function DemoPolicies() {
   const [state, update] = useStore();
   const items = state?.policies ?? [];
@@ -34,7 +35,7 @@ function DemoPolicies() {
         <>
         <Card className="mb-6 grid grid-cols-3 divide-x divide-border text-sm">
           {([["Rules", String(items.length)], ["Active", String(items.filter((p) => p.active).length)],
-            ["Weekly capacity", <Veiled key="c" width="5ch">{usd(items.filter((p) => p.active).reduce((n, p) => n + p.weekly, 0))}</Veiled>]] as const).map(([k, v]) => (
+            ["Weekly capacity", <Veiled key="c" width="5ch">{formatDisplay(items.filter((p) => p.active).reduce((n, p) => n + p.weekly, 0))}</Veiled>]] as const).map(([k, v]) => (
             <div key={k} className="px-4 py-3.5 md:px-6"><p className="text-xs text-muted-foreground">{k}</p><p className="mt-1 text-lg tabular-nums md:text-xl">{v}</p></div>
           ))}
         </Card>

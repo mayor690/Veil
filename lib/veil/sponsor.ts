@@ -5,7 +5,7 @@ import { usdcAbi } from "@/lib/veil/abi";
 import { DEFAULT_TOKEN } from "@/lib/veil/tokens";
 import { usePlan } from "@/lib/veil/plan";
 import { useEffect, useState } from "react";
-import { toFunctionSelector, getAbiItem, type Abi, type AbiFunction, type Address } from "viem";
+import { getAddress, toFunctionSelector, getAbiItem, type Abi, type AbiFunction, type Address } from "viem";
 import { ACTIVE_NETWORK } from "@/lib/chains";
 import { SPONSOR_COMFORT, sponsorMessage, type WireIntent } from "@/lib/sponsor-shared";
 import { getWalletClient, publicClient } from "@/lib/veil/clients";
@@ -37,7 +37,10 @@ export async function sponsorStatus(address: Address, fresh = false): Promise<St
   } catch { return { enabled: false, at: Date.now() }; }
 }
 
-async function session(address: Address): Promise<string | undefined> {
+/** Why the last sign-in for a free network fee did not work. */
+let loginWhy: string | undefined;
+async function session(raw: Address): Promise<string | undefined> {
+  const address = getAddress(raw);
   try {
     const saved = JSON.parse(localStorage.getItem(tokenKey(address)) ?? "null") as { token: string; expires: number } | null;
     if (saved && saved.expires - Date.now() > 3_600_000) return saved.token;
@@ -45,7 +48,16 @@ async function session(address: Address): Promise<string | undefined> {
   const timestamp = Math.floor(Date.now() / 1000);
   const signature = await withTimeout(getWalletClient(address).signMessage({ account: address, message: sponsorMessage(address, timestamp, ACTIVE_NETWORK.id) }), 60_000, "no response");
   const res = await fetch("/api/sponsor/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ address, timestamp, chainId: ACTIVE_NETWORK.id, signature }) });
-  if (!res.ok) return undefined;
+  if (!res.ok) {
+    // Say what went wrong, so a new wallet is not left guessing.
+    const text = ((await res.json().catch(() => ({}))) as { error?: string }).error ?? "";
+    loginWhy = res.status === 429 ? "Too many tries just now. Wait a minute, then try again."
+      : res.status === 503 ? "Free network fees are switched off right now."
+        : /expired/i.test(text) ? "Your device clock looks off. Set the time to automatic, then try again."
+          : res.status === 401 ? "Veil couldn’t check the signature from this wallet. Try again, or reconnect it."
+            : undefined;
+    return undefined;
+  }
   const data = (await res.json()) as { token: string; expires: number };
   localStorage.setItem(tokenKey(address), JSON.stringify(data));
   return data.token;
@@ -80,6 +92,14 @@ export async function asPlanPayment<T>(fn: () => Promise<T>): Promise<T> {
   try { return await fn(); } finally { purpose = undefined; }
 }
 
+/**
+ * "Get me a little test BNB for fees": the same safe path as every other top-up (one sign-in, the quick person check,
+ * one small top-up). Asks for the cover of a first-time setup step, so it is sized to get a new wallet going.
+ */
+export function topUpForFees(account: Address): Promise<SponsorOutcome> {
+  return sponsorFor(account, [{ to: DEFAULT_TOKEN.underlying, abi: usdcAbi as Abi, fn: "approve" }]);
+}
+
 let reason: string | undefined;
 /** Why the last attempt to cover a network fee did not work, in plain words. */
 export const sponsorReason = () => reason;
@@ -101,7 +121,7 @@ function humanWhy(code?: string): string {
  * before the wallet asks for a payment it could never afford. Anything else carries on and the wallet pays as usual.
  */
 export async function sponsorFor(account: Address, calls: Call[]): Promise<SponsorOutcome> {
-  reason = undefined;
+  reason = undefined; loginWhy = undefined;
   const outcome = await sponsorTry(account, calls);
   if (outcome === "failed" || outcome === "limit" || outcome === "off") {
     if (ACTIVE_NETWORK.testnet) {
@@ -126,7 +146,7 @@ async function sponsorTry(account: Address, calls: Call[]): Promise<SponsorOutco
     if (balance >= SPONSOR_COMFORT) return (last = "enough");
     setStage("sponsoring");
     const token = await session(account);
-    if (!token) { reason = "Veil couldn’t confirm this wallet for the free network fee."; return (last = "failed"); }
+    if (!token) { reason = loginWhy ?? "Veil couldn’t confirm this wallet for the free network fee."; return (last = "failed"); }
     // A Google or email sign-in lets Veil give each account one setup top-up, however many wallets it makes.
     const identity = await getPrivyAccessToken();
     const post = (human?: string) => fetch("/api/sponsor", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ intents: calls.map(intentOf), ...(forPlan ? { purpose: "plan" } : {}), ...(human ? { human } : {}), ...(identity ? { identity } : {}) }), cache: "no-store" });

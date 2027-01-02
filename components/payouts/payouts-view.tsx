@@ -8,6 +8,7 @@ import { PAYROLL_ADDRESS } from "@/lib/veil/config";
 import { useLive, usePayroll } from "@/lib/veil/use-live";
 import { AddMoneySheet } from "./fund-card";
 import { useTokenState } from "@/lib/veil/token-state";
+import { GasCard } from "@/components/gas-card";
 import { PayCard } from "./pay-card";
 
 const Code = ({ children }: { children: string }) => (
@@ -53,6 +54,7 @@ function Live() {
 
   return (
     <>
+      <GasCard className="mb-5" />
       <PayCard refresh={refresh} address={address} policies={snap?.policies ?? []} payments={snap?.payments ?? []} run={run} busy={busy} lastTx={lastTx} ready={ready || !t} onAddFunds={() => setFunding(true)} onError={setError} />
       {funding && <AddMoneySheet address={address} run={run} busy={busy} onClose={() => setFunding(false)} />}
     </>

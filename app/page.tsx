@@ -5,6 +5,10 @@ import { ChainBadge } from "@/components/chain-badge";
 import { DemoButton } from "@/components/landing/demo-button";
 import { HeroArt } from "@/components/landing/hero-art";
 import { Preview } from "@/components/landing/preview";
+import { AgentSection } from "@/components/landing/agent-section";
+import { LANDING_LINKS } from "@/components/landing/links";
+import { SiteFooter } from "@/components/landing/footer";
+import { MobileNav } from "@/components/landing/mobile-nav";
 import { ShareProof } from "@/components/landing/share-proof";
 import { HowItWorks, Principles, Roadmap } from "@/components/landing/sections";
 import { ClosingBand, TrustStrip, UseCases } from "@/components/landing/story";
@@ -14,7 +18,6 @@ import { button } from "@/components/ui/button";
 const primary = button("primary", "px-6 py-3.5 text-base max-sm:w-full");
 const secondary = button("secondary", "px-6 py-3.5 text-base max-sm:w-full");
 const onGradient = button("secondary", "border-0 bg-white px-6 py-3.5 text-base text-[#2b2250] hover:bg-white/90 max-sm:w-full");
-const links = [["#people", "Who it’s for"], ["#how", "How it works"], ["#proof", "Share proof"], ["#privacy", "Privacy"], ["#roadmap", "Status"]];
 
 export default function Landing() {
   return (
@@ -22,10 +25,11 @@ export default function Landing() {
       <header className="sticky top-0 z-20 -mx-5 flex h-[calc(4rem+env(safe-area-inset-top))] items-center justify-between bg-background/80 px-5 pt-[env(safe-area-inset-top)] backdrop-blur-xl md:-mx-10 md:h-20 md:px-10 md:pt-0">
         <Link href="/" aria-label="Veil home"><Logo /></Link>
         <nav aria-label="Sections" className="hidden items-center gap-1 md:flex">
-          {links.map(([href, label]) => <a key={href} href={href} className="rounded-xl px-3 py-2 text-sm text-muted-foreground transition hover:text-foreground">{label}</a>)}
+          {LANDING_LINKS.map((l) => <a key={l.id} href={`#${l.id}`} className="rounded-xl px-3 py-2 text-sm text-muted-foreground transition hover:text-foreground">{l.label}</a>)}
         </nav>
         <Link href="/onboarding" className={button("primary", "px-5")}>Get started</Link>
       </header>
+      <MobileNav />
 
       <main>
         <section className="grid items-center gap-14 py-10 md:py-16 lg:grid-cols-[1.05fr_1fr] lg:gap-10 lg:py-20">
@@ -66,6 +70,7 @@ export default function Landing() {
         <UseCases />
         <HowItWorks />
         <ShareProof />
+        <AgentSection />
         <Principles />
         <Roadmap />
         <ClosingBand>
@@ -73,11 +78,7 @@ export default function Landing() {
           <DemoButton className="inline-flex min-h-11 items-center justify-center rounded-2xl border border-white/40 px-6 py-3.5 text-base text-white transition hover:bg-white/10 max-sm:w-full" />
         </ClosingBand>
       </main>
-      <footer className="flex flex-col gap-1.5 border-t border-border py-8 text-sm text-muted-foreground sm:flex-row sm:flex-wrap sm:gap-x-3">
-        <span>Veil, private payments on BNB Chain</span>
-        <span aria-hidden className="hidden sm:inline">·</span>
-        <span>Testnet demo. Not financial advice.</span>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

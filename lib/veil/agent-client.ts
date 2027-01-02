@@ -24,11 +24,20 @@ async function fetchStatus(force = false): Promise<AgentStatus> {
 }
 
 /** Whether the one-signature path can work right now, and if not, why in plain words. */
+const AGENT_EVENT = "veil:agent";
+/** Tell every screen that shows the Auto Pay Agent to check again, for example right after you allowed it. */
+export const invalidateAgent = () => { if (typeof window !== "undefined") window.dispatchEvent(new Event(AGENT_EVENT)); };
+
 export function useAgentStatus(owner?: Address) {
   const [state, setState] = useState<{ loading: boolean; status?: AgentStatus; registered?: boolean }>({ loading: true });
   // Switching the Auto Pay Agent on or off anywhere in the app reads it again here, so every screen agrees at once.
   const [tick, setTick] = useState(0);
-  useEffect(() => onPermissionsChanged(() => setTick((n) => n + 1)), []);
+  useEffect(() => {
+    const on = () => setTick((n) => n + 1);
+    window.addEventListener(AGENT_EVENT, on);
+    const off = onPermissionsChanged(on);
+    return () => { window.removeEventListener(AGENT_EVENT, on); off(); };
+  }, []);
   useEffect(() => {
     if (!owner) return;
     let alive = true;

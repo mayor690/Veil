@@ -90,7 +90,7 @@ test.describe("adding and withdrawing money", () => {
     await page.getByRole("button", { name: /Add money/ }).first().click();
     await expect(page.getByRole("dialog").getByText("Add money").first()).toBeVisible();
     // The close button carries a ring, and pulses it out when the sheet opens.
-    await expect(page.getByRole("dialog").getByRole("button", { name: "Close" })).toHaveClass(/veil-ring-hint/);
+    await expect(page.getByRole("dialog").getByRole("button", { name: "Close" }).locator("span[aria-hidden]")).toHaveCount(1);
     await expect(page.getByText("My wallet").first()).toBeVisible();
   });
 

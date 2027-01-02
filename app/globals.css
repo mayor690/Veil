@@ -144,13 +144,9 @@ p { text-wrap: pretty; }
   animation: veil-spin 1.3s linear infinite;
 }
 .veil-breathe { animation: veil-breathe 2.4s ease-in-out infinite; }
-/* A ring that pulses out of a sheet's close button twice when the sheet opens, as a quiet "this closes it", then is gone. */
-@keyframes veil-ring { 0% { opacity: .85; transform: scale(1); } 100% { opacity: 0; transform: scale(1.75); } }
-.veil-ring-hint::after { content: ""; position: absolute; inset: 0; border-radius: 9999px; border: 2px solid var(--color-primary); opacity: 0; pointer-events: none; animation: veil-ring 1.3s ease-out .35s 2 forwards; }
 .veil-dot { animation: veil-dot 1.2s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) {
   .veil-orbit, .veil-breathe, .veil-dot { animation: none; }
-  .veil-ring-hint::after { animation: none; }
 }
 
 /* App lock: hide the app from the very first paint while it is locked. The lock screen is not inside #app-root. */
@@ -168,3 +164,9 @@ html[data-locked] #app-root { visibility: hidden; }
 .pro-frame { background-image: conic-gradient(from 210deg, #f7e7ae, #e8b84a, #b9812a, #fff1bf, #e8b84a, #f7e7ae); box-shadow: 0 0 0 1px rgb(185 129 42 / 0.35), 0 6px 18px -6px rgb(232 184 74 / 0.6); }
 @keyframes pro-sheen { 0%, 100% { background-position: 0% 0; } 50% { background-position: 100% 0; } }
 @media (prefers-reduced-motion: reduce) { .pro-gold { animation: none; } }
+
+/* The ring around a sheet's close button: it pulses outwards twice, then it is gone. */
+@keyframes sheet-ring {
+  0% { transform: scale(0.9); opacity: 0.7; }
+  100% { transform: scale(1.7); opacity: 0; }
+}

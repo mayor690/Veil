@@ -1,15 +1,15 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, Copy, ExternalLink, Loader2, Lock, LogOut, RefreshCw, Settings, Wallet } from "lucide-react";
+import { AlertTriangle, ChevronDown, Copy, ExternalLink, Loader2, Lock, LogOut, RefreshCw, Settings, Wallet } from "lucide-react";
 import { lockNow, useLockConfig } from "@/lib/veil/app-lock";
 import { Avatar } from "@/components/ui/avatar";
 import { Mark } from "@/components/logo";
 import { notify } from "@/lib/toast";
 import { button } from "@/components/ui/button";
+import { StatusCard } from "@/components/ui/status-card";
 import { ACTIVE_NETWORK } from "@/lib/chains";
-import { refreshWallet, useWallet } from "@/lib/use-wallet";
-import { gasAvailable, requestGas } from "@/lib/veil/gas";
+import { useWallet } from "@/lib/use-wallet";
 import type { Address } from "viem";
 import { explorerAddress, shortAddress } from "@/lib/wallet";
 import { cn } from "@/lib/utils";
@@ -128,68 +128,15 @@ export function WalletButton() {
   );
 }
 
-/** Shown under the header when the wallet is on the wrong network or a connection failed. */
+/** Shown under the header when the wallet is on the wrong network or a connection failed. Low fees have their own card. */
 export function WalletNotice() {
   const w = useWallet();
-  const wrong = w.live && w.chainId !== null && !w.onNetwork;
-  const lowGas = w.live && w.onNetwork && w.balance !== null && Number(w.balance) < 0.003;
-  const noGas = lowGas && Number(w.balance) === 0;
-  const [free, setFree] = useState<{ available: boolean; amount: string; symbol: string }>();
-  const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    if (!lowGas || free) return;
-    let live = true;
-    void gasAvailable().then((g) => { if (live) setFree(g); });
-    return () => { live = false; };
-  }, [lowGas, free]);
-  const getFree = async () => {
-    if (!w.address) return;
-    setBusy(true);
-    try {
-      const r = await requestGas(w.address as Address);
-      notify({ tone: "success", title: `Free test BNB on the way`, body: `${r.amount} ${r.symbol} is being sent to your wallet.` });
-      window.setTimeout(() => void refreshWallet(), 4000);
-      window.setTimeout(() => void refreshWallet(), 10000);
-    } catch (e) {
-      notify({ tone: "error", title: "Couldn’t get free test BNB", body: e instanceof Error ? e.message : undefined });
-    } finally { setBusy(false); }
-  };
-  if (lowGas && !w.error) {
-    return (
-      <div role="status" className="flex flex-wrap items-center justify-between gap-3 border-b border-primary/20 bg-primary/[0.06] px-4 py-3 text-sm md:px-10">
-        <span>{noGas ? `This wallet has no ${ACTIVE_NETWORK.currency.symbol} for fees yet.` : `This wallet is low on ${ACTIVE_NETWORK.currency.symbol} for fees.`}{free?.available ? " Get a little free test BNB to cover network fees." : " Get some free test BNB to cover network fees."}</span>
-        {free?.available ? (
-          <span className="flex items-center gap-2">
-            <button type="button" disabled={busy} onClick={getFree} className={button("primary", "px-3.5 py-1.5")}>{busy && <Loader2 className="size-3.5 animate-spin" />}{busy ? "Waiting for your wallet" : "Get free test BNB"}</button>
-            <a href={ACTIVE_NETWORK.faucet} target="_blank" rel="noopener noreferrer" className="text-xs text-muted-foreground underline">Faucet</a>
-          </span>
-        ) : (
-          <a href={ACTIVE_NETWORK.faucet} target="_blank" rel="noopener noreferrer" className={button("secondary", "px-3 py-1.5")}>Get test BNB</a>
-        )}
-      </div>
-    );
-  }
-  if (!wrong && !w.error) return null;
+  // A wrong network is handled by the page itself (a calm "one quick switch" card), so only a failed connection shows here.
+  if (!w.error) return null;
   return (
-    <div
-      role="alert"
-      className="flex flex-wrap items-center justify-between gap-3 border-b border-warning/20 bg-warning/[0.06] px-4 py-3 text-sm text-warning md:px-10"
-    >
-      <span>
-        {wrong
-          ? `Your wallet is on another network. Veil runs on ${ACTIVE_NETWORK.name}.`
-          : w.error}
-      </span>
-      {wrong && (
-        <button type="button" onClick={w.switchNetwork} className={button("danger", "px-3 py-1.5")}>
-          Switch network
-        </button>
-      )}
-      {!wrong && w.error && !w.address && (
-        <button type="button" onClick={w.connect} disabled={w.busy} className={button("danger", "px-3 py-1.5")}>
-          {w.busy ? "Connecting" : "Try again"}
-        </button>
-      )}
+    <div className="px-4 pt-4 md:px-10">
+      <StatusCard icon={AlertTriangle} tone="warning" title="Couldn’t connect" body={w.error}
+        actions={!w.address ? <button type="button" onClick={w.connect} disabled={w.busy} className={button("primary", "px-4 py-2")}>{w.busy ? "Connecting" : "Try again"}</button> : undefined} />
     </div>
   );
 }

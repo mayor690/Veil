@@ -1,8 +1,9 @@
 "use client";
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
-import { AlertTriangle, Loader2, PlugZap, RefreshCw } from "lucide-react";
+import { AlertTriangle, ArrowRight, Loader2, PlugZap, RefreshCw } from "lucide-react";
 import { Page } from "@/components/ui/page";
+import { StatusCard } from "@/components/ui/status-card";
 import { AppLoader } from "@/components/ui/app-loader";
 import { button } from "@/components/ui/button";
 import { ACTIVE_NETWORK } from "@/lib/chains";
@@ -13,18 +14,19 @@ import { useLive } from "@/lib/veil/use-live";
 
 const OPEN = ["/proof/", "/help"];
 
-function Notice({ icon: Icon, title, note, children }: { icon: typeof PlugZap; title: string; note: string; children?: React.ReactNode }) {
+/** A status in the same calm card as the low-fees card, centred on the page. */
+function Notice({ icon, title, note, tone, detail, children }: { icon: typeof PlugZap; title: string; note: string; tone?: "primary" | "warning"; detail?: React.ReactNode; children?: React.ReactNode }) {
   return (
     <Page>
-      <div role="status" className="mx-auto mt-6 flex max-w-md flex-col items-center rounded-3xl border border-border bg-card px-6 py-12 text-center shadow-[var(--shadow-soft)]">
-        <span className="grid size-14 place-items-center rounded-2xl bg-primary/10"><Icon className="size-6 text-primary" strokeWidth={1.6} /></span>
-        <h1 className="mt-5 text-lg font-medium">{title}</h1>
-        <p className="mt-2 max-w-xs text-sm text-muted-foreground">{note}</p>
-        {children && <div className="mt-6 flex w-full flex-col gap-2">{children}</div>}
+      <div className="mx-auto mt-4 max-w-lg">
+        <StatusCard icon={icon} title={title} body={note} tone={tone} actions={children}>{detail}</StatusCard>
       </div>
     </Page>
   );
 }
+
+const CHAIN_NAMES: Record<number, string> = { 1: "Ethereum", 10: "Optimism", 56: "BNB Chain", 97: "BNB Testnet", 137: "Polygon", 8453: "Base", 42161: "Arbitrum", 11155111: "Sepolia" };
+const chainName = (id: number | null) => (id === null ? "Another network" : CHAIN_NAMES[id] ?? `Network ${id}`);
 
 /**
  * The one place that decides what the app may show. Pages draw sample data when they aren't live, so this keeps them
@@ -50,26 +52,34 @@ export function SessionGate({ children }: { children: React.ReactNode }) {
 
   if (mode === "network") {
     return (
-      <Notice icon={PlugZap} title={`Switch to ${ACTIVE_NETWORK.name}`} note={hosted ? "Switching your wallet to the right network." : `Veil runs on ${ACTIVE_NETWORK.name}. Switch your wallet to it and your private balance will appear.`}>
-        <button type="button" className={button("primary", "w-full py-3")} disabled={wallet.busy} onClick={() => void wallet.switchNetwork()}>
-          {wallet.busy && <Loader2 className="size-4 animate-spin" />}Switch network
+      <Notice icon={PlugZap} title="One quick switch"
+        note={hosted ? `Moving your wallet to ${ACTIVE_NETWORK.name}. This takes a moment.` : `Your wallet is on another network. Veil runs on ${ACTIVE_NETWORK.name}. Switching takes a tap, and nothing is sent.`}
+        detail={
+          <div className="mt-4 flex items-center gap-2.5 text-xs" aria-label={`From ${chainName(wallet.chainId)} to ${ACTIVE_NETWORK.name}`}>
+            <span className="rounded-full border border-border bg-card px-3 py-1.5 text-muted-foreground">{chainName(wallet.chainId)}</span>
+            <ArrowRight className="size-3.5 text-muted-foreground" aria-hidden />
+            <span className="rounded-full border border-primary/40 bg-primary/10 px-3 py-1.5 font-medium text-foreground">{ACTIVE_NETWORK.name}</span>
+          </div>
+        }>
+        <button type="button" className={button("primary", "px-4 py-2")} disabled={wallet.busy} onClick={() => void wallet.switchNetwork()}>
+          {wallet.busy && <Loader2 className="size-4 animate-spin" />}{wallet.busy ? "Switching" : `Switch to ${ACTIVE_NETWORK.short} Testnet`}
         </button>
-        {wallet.error && <p role="alert" className="text-xs text-warning">{wallet.error}</p>}
+        {wallet.error && <p role="alert" className="basis-full text-xs text-muted-foreground">{wallet.error} Open your wallet and pick {ACTIVE_NETWORK.name} if it doesn’t switch.</p>}
       </Notice>
     );
   }
   if (mode === "unreachable") {
     return (
-      <Notice icon={AlertTriangle} title="Still connecting" note={`Your wallet is connected, but ${ACTIVE_NETWORK.name} hasn’t answered yet. Veil keeps trying and will open by itself. Nothing is wrong with your money.`}>
-        <button type="button" className={button("primary", "w-full py-3")} onClick={() => void wallet.refresh()}><RefreshCw className="size-4" />Try again</button>
-        <button type="button" className={button("ghost", "w-full")} onClick={() => wallet.disconnect()}>Sign out</button>
+      <Notice icon={AlertTriangle} tone="warning" title="Still connecting" note={`Your wallet is connected, but ${ACTIVE_NETWORK.name} hasn’t answered yet. Veil keeps trying and will open by itself. Nothing is wrong with your money.`}>
+        <button type="button" className={button("primary", "px-4 py-2")} onClick={() => void wallet.refresh()}><RefreshCw className="size-4" />Try again</button>
+        <button type="button" className={button("ghost", "px-3.5 py-2")} onClick={() => wallet.disconnect()}>Sign out</button>
       </Notice>
     );
   }
   if (mode === "no-contract") {
     return (
-      <Notice icon={AlertTriangle} title="Veil isn’t set up here yet" note="This copy of the app has no payment contract set. Ask whoever runs it to finish the setup.">
-        <button type="button" className={button("ghost", "w-full")} onClick={() => wallet.disconnect()}>Sign out</button>
+      <Notice icon={AlertTriangle} tone="warning" title="Veil isn’t set up here yet" note="This copy of the app has no payment contract set. Ask whoever runs it to finish the setup.">
+        <button type="button" className={button("ghost", "px-3.5 py-2")} onClick={() => wallet.disconnect()}>Sign out</button>
       </Notice>
     );
   }

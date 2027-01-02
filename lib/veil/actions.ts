@@ -519,7 +519,7 @@ export const BATCH_TX_SIZE = 6;
 export type BatchLineResult = { to: Address; state: "queued" | "sent" | "failed"; hash?: `0x${string}`; handle?: `0x${string}`; error?: string };
 
 /** A wallet that doesn't offer batched calls says so with one of these. A person saying no never counts. */
-const noBatchSupport = (e: unknown) => {
+export const noBatchSupport = (e: unknown) => {
   const code = Number((e as { code?: unknown })?.code);
   if (code === 4001) return false;
   if ([4200, -32601, -32004, 5710].includes(code)) return true;
@@ -527,7 +527,7 @@ const noBatchSupport = (e: unknown) => {
   return !/reject|denied|declin/i.test(msg) && /not supported|unsupported|not implemented|method not found|does not exist|wallet_sendCalls/i.test(msg);
 };
 
-async function walletCanBatch(wallet: ReturnType<typeof getWalletClient>, account: Address): Promise<boolean> {
+export async function walletCanBatch(wallet: ReturnType<typeof getWalletClient>, account: Address): Promise<boolean> {
   try {
     const caps = (await withTimeout(wallet.getCapabilities({ account }), 6_000, "no answer")) as Record<string, { atomic?: { status?: string } } | undefined>;
     const status = caps[String(wallet.chain?.id)]?.atomic?.status ?? caps[`0x${(wallet.chain?.id ?? 0).toString(16)}`]?.atomic?.status;

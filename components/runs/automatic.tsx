@@ -12,11 +12,11 @@ import { usePayees } from "@/lib/veil/book";
 import { feeFor, useContractSettings } from "@/lib/veil/contract-state";
 import { formatDisplay } from "@/lib/currency-store";
 import * as act from "@/lib/veil/actions";
-import { useAgentStatus } from "@/lib/veil/agent-client";
+import { invalidateAgent, useAgentStatus } from "@/lib/veil/agent-client";
 import { TOKENS } from "@/lib/veil/config";
 import type { LivePolicy } from "@/lib/veil/reads";
 import { runTotal, type Cadence, type PayRun } from "@/lib/veil/runs";
-import { CADENCE_NAME, isFinished, scheduleFromRun, useSchedules, type OnchainSchedule } from "@/lib/veil/schedules";
+import { CADENCE_NAME, invalidateSchedules, isFinished, scheduleFromRun, useSchedules, type OnchainSchedule } from "@/lib/veil/schedules";
 import { invalidateTokens } from "@/lib/veil/token-state";
 import { usePayroll } from "@/lib/veil/use-live";
 import { publicClient } from "@/lib/veil/clients";
@@ -51,8 +51,7 @@ export function AutomaticSheet({ owner, run, policies, runner, busy, onClose, on
 
   async function allowAgent() {
     if (!agent.status?.agent) return;
-    // The Agent status updates by itself once the change confirms, so there is nothing to reload.
-    await runner("auto-allow", () => act.setAgent(owner, agent.status!.agent!, true), "Auto Pay Agent allowed");
+    if (await runner("auto-allow", () => act.setAgent(owner, agent.status!.agent!, true), "Auto Pay Agent allowed")) invalidateAgent();
   }
 
   async function create() {
@@ -67,6 +66,7 @@ export function AutomaticSheet({ owner, run, policies, runner, busy, onClose, on
     }, `${run.name} is now automatic`);
     if (ok && PAYROLL_ADDRESS) {
       const id = Number(await publicClient.readContract({ address: PAYROLL_ADDRESS, abi: payrollAbi, functionName: "scheduleCount", args: [owner] }).catch(() => 0n));
+      invalidateSchedules();
       if (id > 0) onCreated(id, repeat);
       onClose();
     }
