@@ -22,7 +22,7 @@ import { usePayrollV2 } from "@/lib/veil/version";
 import { AutomaticSection, AutomaticSheet } from "./automatic";
 import { useContractSettings } from "@/lib/veil/contract-state";
 import { RunEditor } from "./run-editor";
-import { RunsTabs, TabIntro, type Tab } from "./runs-tabs";
+import { RunsTabs, type Tab } from "./runs-tabs";
 import { RunExecutor } from "./run-executor";
 
 const CADENCE = { once: "One time", daily: "Daily", weekly: "Weekly", monthly: "Monthly" } as const;
@@ -199,10 +199,7 @@ export function RunsPanel({ embedded = false }: { embedded?: boolean }) {
       )}
 
       {runs.length + schedules.length > 0 && (
-        <>
-          <RunsTabs current={current} counts={counts} onChange={setTab} />
-          <TabIntro tab={current} owner={address} />
-        </>
+        <RunsTabs current={current} counts={counts} onChange={setTab} />
       )}
 
       {v2 && current !== "saved" && <AutomaticSection show={current === "done" ? "done" : "ongoing"} owner={address} runner={run} busy={busy} onDeleted={(id) => runs.filter((r) => r.scheduleId === id).forEach((r) => save({ ...r, scheduleId: undefined }))} />}
